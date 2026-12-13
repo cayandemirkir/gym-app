@@ -83,7 +83,7 @@ If a change doesn't show, close the app fully and reopen it. For bigger changes,
 ## Training rules built in
 
 - **Rotation:** A Chest+Back → B Legs+Core → C Shoulders+Arms. Core on B (2) and C (1).
-- **Session:** warm-up cardio (5–10 min, machine rotates) → main block → core (B/C) → light full-body finisher. About 60 min.
+- **Session:** warm-up cardio (5–10 min, machine rotates) → main block → core (B/C) → short finisher (2 light moves × 2 rounds, ~5 min). About 60 min.
 - **Volume:** sessions 1–15: 5 exercises · 16–30: 6 · 31+: 7.
 - **Variety:** main lifts change every 4 weeks (so progress is measurable); accessories change every session.
 - **Progression:** prefilled targets, but you log what you actually did. All sets at the top of the range → weight up next time.
@@ -91,3 +91,9 @@ If a change doesn't show, close the app fully and reopen it. For bigger changes,
 - **Core ladder:** level up only after 2 successful sessions in a row; never automatically down; "Easy day" still counts.
 - **Safety:** nothing that loads the palm/wrist (no push-ups, palm planks, dips, straight-bar curls).
   Shoulder-risky moves (behind-neck, upright rows, overhead triceps) are excluded; presses use neutral grips.
+
+## Credits
+
+- Exercise animations: [ExerciseDB](https://github.com/ExerciseDB/exercisedb-api) open dataset (GIFs loaded from static.exercisedb.dev).
+- Exercise photos (fallback): [free-exercise-db](https://github.com/yuhonas/free-exercise-db), public domain.
+- Anatomy map polygons: [react-body-highlighter](https://github.com/giavinh79/react-body-highlighter), MIT License, Copyright (c) 2020 GV79.

@@ -1,5 +1,5 @@
 import { db } from './db.js';
-import { EX, EXERCISES, GROUPS, imgUrls } from './data/exercises.js';
+import { EX, EXERCISES, GROUPS, imgUrls, gifUrl } from './data/exercises.js';
 import { TEMPLATES, ROTATION, CORE_SKILLS, CORE_ORDER, SHOULDER_PREP, WARMUP_MACHINES } from './data/program.js';
 import * as E from './engine.js';
 import { muscleMap, muscleLegend } from './musclemap.js';
@@ -36,6 +36,12 @@ function saveActiveSoon() {
 
 // ───────── shared bits ─────────
 function anim(exId, cls = '') {
+  const gif = gifUrl(EX[exId]);
+  if (gif) return `<div class="anim gif ${cls}"><img src="${gif}" alt="" loading="lazy" onerror="this.parentNode.outerHTML=window.__photoAnim('${exId}','${cls}')"></div>`;
+  return photoAnim(exId, cls);
+}
+window.__photoAnim = (exId, cls) => photoAnim(exId, cls);
+function photoAnim(exId, cls = '') {
   const urls = imgUrls(EX[exId]);
   if (!urls.length) return `<div class="anim noimg ${cls}">${muscleMap(EX[exId]?.pm, EX[exId]?.sm)}</div>`;
   return `<div class="anim ${cls}"><img src="${urls[0]}" alt="" loading="lazy" onerror="this.parentNode.classList.add('noimg')"><img src="${urls[1]}" alt="" loading="lazy" onerror="this.remove()"></div>`;
@@ -273,7 +279,7 @@ function renderMore() {
   <section class="card"><h3>Program</h3><p class="muted small">Started ${fmtDate(s.startDate)}. Main lifts rotate every 4 weeks; accessories rotate every session.
     Phase 1 (sessions 1–15): 5 exercises · Phase 2 (16–30): 6 · Phase 3 (31+): 7.</p></section>
   <section class="card"><h3>Danger zone</h3><button class="btn danger" data-action="reset">Erase all data</button></section>
-  <p class="muted small center">Exercise images: free-exercise-db (public domain).</p>`;
+  <p class="muted small center">Animations: ExerciseDB · Photos: free-exercise-db (public domain) · Anatomy map: react-body-highlighter (MIT, © 2020 GV79).</p>`;
 }
 
 // ───────── sheet (bottom modal) ─────────

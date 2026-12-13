@@ -28,8 +28,8 @@ export const TEMPLATES = {
         options: ['back_extension', 'db_rdl', 'hip_thrust_machine'] },
     ],
     finishers: [
-      ['goblet_squat', 'db_lateral', 'rope_hammer_curl', 'rope_pushdown'],
-      ['leg_press', 'cable_lateral', 'db_hammer_curl', 'vbar_pushdown'],
+      ['goblet_squat', 'db_lateral'],
+      ['leg_press', 'rope_hammer_curl'],
     ],
   },
   B: {
@@ -50,8 +50,8 @@ export const TEMPLATES = {
         options: ['hip_abduction', 'cable_kickback', 'hip_adduction'] },
     ],
     finishers: [
-      ['cable_chest_press', 'seated_cable_row', 'db_lateral'],
-      ['chest_press_machine', 'lat_pulldown_vbar', 'face_pull'],
+      ['cable_chest_press', 'seated_cable_row'],
+      ['chest_press_machine', 'face_pull'],
     ],
   },
   C: {
@@ -73,14 +73,15 @@ export const TEMPLATES = {
         options: ['concentration_curl', 'single_arm_pushdown', 'cable_curl'] },
     ],
     finishers: [
-      ['goblet_squat', 'chest_press_machine', 'seated_cable_row'],
-      ['leg_extension', 'cable_chest_press', 'lat_pulldown_vbar', 'seated_leg_curl'],
+      ['goblet_squat', 'seated_cable_row'],
+      ['leg_extension', 'cable_chest_press'],
     ],
   },
 };
 
 export const ROTATION = ['A', 'B', 'C'];
-export const FINISHER = { rounds: 2, reps: [12, 15], rest: 45 };
+// Finisher: 2 moves × 2 rounds, light, ~5 minutes.
+export const FINISHER = { rounds: 2, reps: [12, 15], rest: 40 };
 
 // ───────── CORE LADDER ─────────
 // Four skills, each a ladder. Level 1 is deliberately easy.

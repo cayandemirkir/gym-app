@@ -165,5 +165,27 @@ export const EXERCISES = [
   E('stair_climber', 'Stair Climber', 'Stair machine', 'Cardio', ['glutes', 'quads'], ['calves'], 0, 0, 0, 'Stairmaster', ['Don\'t lean on the rails.'], 'min'),
 ];
 
+// Smooth animated demos (ExerciseDB open dataset, static.exercisedb.dev). Exercises without a good match
+// fall back to the 2-photo loop above.
+const GIF_BASE = 'https://static.exercisedb.dev/media/';
+const GIFS = {
+  chest_press_machine: 'DOoWcnA', db_bench_neutral: 'pP8wP2P', cable_chest_press: 'nIR4Rwl', incline_chest_press_machine: 'jHAnWmT',
+  incline_db_press_neutral: '8eqjhOl', pec_deck: 'v3xmPAR', cable_fly: 'Pr9Rhf4', low_cable_fly: 'FVmZVhk',
+  lat_pulldown_vbar: '4c9BhzB', lat_pulldown_underhand: 'xBYcQHj', one_arm_pulldown: 'U5INZY6', seated_cable_row: 'A3P4O0R',
+  row_machine: '7I6LNUG', incline_db_row: '7vG5o25', straight_arm_pulldown: 'DT14T9T', face_pull: 'wqNPGCg',
+  reverse_pec_deck: 'xiHiJcA', back_extension: 'zhMwOwE',
+  goblet_squat: 'yn8yg1r', leg_extension: 'my33uHU', split_squat_db: 'qx4fgX7', step_up_db: 'aXtJhlg',
+  seated_leg_curl: 'Zg3XY7P', lying_leg_curl: '17lJ1kr', db_rdl: 'rR0LJzx', hip_thrust_machine: 'aWedzZX',
+  hip_abduction: 'CHpahtl', hip_adduction: 'oHsrypV', standing_calf: 'ykUOVze', seated_calf: 'bOOdeyc', leg_press_calf: '7B4F5nZ',
+  shoulder_press_machine: '67n3r98', db_shoulder_press_neutral: 'f1jf47L', cable_lateral: 'myJeTAe', db_lateral: 'DsgkuIt',
+  lateral_machine: 'dRTfGZT', cable_ext_rotation: 'FWdVhcW',
+  ez_curl: '6TG6x2w', rope_hammer_curl: 'HPlPoQA', db_hammer_curl: '2NpxjC1', machine_curl: 'q6y3OhV', cable_curl: 'G08RZcQ',
+  concentration_curl: 'gvsWLQw', rope_pushdown: 'dU605di', vbar_pushdown: '9tvVVM9', db_kickback: 'W6PxUkg', single_arm_pushdown: 'qRZ5S1N',
+  dead_bug: 'iny3m5y', ab_crunch_machine: 'eXFXCY0', reverse_crunch: 'nCU1Ekp', cable_crunch: 'CUmLRTA', captain_knee_raise: '03lzqwk',
+  suitcase_carry: 'qPEzJjA', side_plank: 'RKjH6Lt',
+  treadmill: 'rjiM4L3', bike: 'a8VDgLw', cross_trainer: 'PCUYOMs', stair_climber: 'j9Q5crt',
+};
+export const gifUrl = (ex) => (ex && GIFS[ex.id] ? GIF_BASE + GIFS[ex.id] + '.gif' : null);
+
 export const EX = Object.fromEntries(EXERCISES.map(e => [e.id, e]));
 export const GROUPS = ['Chest', 'Back', 'Legs', 'Shoulders', 'Arms', 'Core', 'Cardio'];
