@@ -1,10 +1,25 @@
 // Program engine: picks today's workout, rotates exercises, calculates targets, runs the core ladder.
 import { EX } from './data/exercises.js';
-import { TEMPLATES, ROTATION, FINISHER, WARMUP_MACHINES, CORE_SKILLS, CORE_ORDER } from './data/program.js';
+import { TEMPLATES, ROTATION, FINISHER, WARMUP_MACHINES, CORE_SKILLS, CORE_ORDER, CORE_EXTRAS, CORE_TEMPLATE } from './data/program.js';
 
 export const todayISO = () => new Date().toISOString();
 const uid = () => Math.random().toString(36).slice(2, 10);
-const daysBetween = (a, b) => Math.floor((new Date(b) - new Date(a)) / 86400000);
+export const MAIN_BLOCK = 4;
+// Dates are stored as UTC ISO strings (unchanged, so old data keeps working) and shown in local time.
+const pad = (n) => String(n).padStart(2, '0');
+export const localDay = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+
+/** Checks a backup file before anything on the phone is touched. Returns it with safe defaults, or throws. */
+export function validateBackup(data) {
+  if (!data || data.app !== 'gymapp') throw new Error('Not a gym backup file');
+  if (!Array.isArray(data.sessions)) throw new Error('Backup has no sessions list');
+  for (const s of data.sessions) {
+    if (!s || typeof s.id !== 'string' || typeof s.date !== 'string' || !Array.isArray(s.items)) throw new Error('Backup has a broken session');
+  }
+  if (data.settings != null && typeof data.settings !== 'object') throw new Error('Backup settings are broken');
+  if (data.core != null && typeof data.core !== 'object') throw new Error('Backup core data is broken');
+  return { ...data, settings: data.settings || {}, core: data.core || {}, notes: data.notes || {} };
+}
 
 export const DEFAULT_SETTINGS = () => ({ startDate: todayISO(), excluded: [], pinned: {}, nextOverride: null, lastBackup: null });
 export const DEFAULT_CORE = () => ({
@@ -13,14 +28,23 @@ export const DEFAULT_CORE = () => ({
   pointer: 0, coreSessions: 0, streak: 0, best: 0, badges: [],
 });
 
+/** Saved core progress merged over the defaults, so skills added in a later version start at level 1. Nothing is dropped. */
+export function mergeCore(saved = {}) {
+  const def = DEFAULT_CORE();
+  return { ...def, ...saved, levels: { ...def.levels, ...(saved.levels || {}) }, wins: { ...def.wins, ...(saved.wins || {}) }, badges: saved.badges || def.badges };
+}
+
 export const done = (state) => state.sessions.filter(s => s.status === 'done').sort((a, b) => a.date.localeCompare(b.date));
+/** Finished A/B/C workouts only (core-only workouts don't move the rotation, phase or session number). */
+export const strengthDone = (state) => done(state).filter(s => ROTATION.includes(s.template));
+export const isCoreOnly = (sess) => sess.template === CORE_TEMPLATE;
 export const active = (state) => state.sessions.find(s => s.status === 'active');
 
 export function phaseFor(count) { return count < 15 ? 1 : count < 30 ? 2 : 3; }
 
 export function nextTemplate(state) {
   if (state.settings.nextOverride) return state.settings.nextOverride;
-  const d = done(state);
+  const d = strengthDone(state);
   if (!d.length) return 'A';
   const last = d[d.length - 1].template;
   return ROTATION[(ROTATION.indexOf(last) + 1) % ROTATION.length];
@@ -36,7 +60,9 @@ export function pickExercise(slot, state, occurrence) {
   const pin = state.settings.pinned[slot.id];
   if (pin && opts.includes(pin)) return pin;
   if (slot.role === 'main') {
-    const block = Math.max(0, Math.floor(daysBetween(state.settings.startDate, todayISO()) / 28));
+    // Main lifts change after this workout has been done MAIN_BLOCK times (≈4 weeks at 3 sessions a week).
+    // Counting sessions instead of calendar days means a break doesn't rotate a lift you never trained.
+    const block = Math.floor(occurrence / MAIN_BLOCK);
     return opts[block % opts.length];
   }
   return opts[occurrence % opts.length];
@@ -94,7 +120,7 @@ export function coreLevelDef(skill, level) {
 }
 
 export function coreItem(skill, state, easy = false) {
-  const lvl = state.core.levels[skill];
+  const lvl = state.core.levels[skill] || 1;
   const useLvl = easy ? Math.max(1, lvl - 1) : lvl;
   const def = coreLevelDef(skill, useLvl);
   const w = EX[def.ex].inc ? lastWeight(def.ex, state) : '';
@@ -109,7 +135,7 @@ export function coreItem(skill, state, easy = false) {
 // ───────── build a session ─────────
 export function buildSession(tplKey, state) {
   const tpl = TEMPLATES[tplKey];
-  const d = done(state);
+  const d = strengthDone(state);
   const occurrence = d.filter(s => s.template === tplKey).length;
   const phase = phaseFor(d.length);
   const items = [];
@@ -137,6 +163,29 @@ export function buildSession(tplKey, state) {
   };
 }
 
+/** Core-only workout: every ladder skill at your current level. */
+export function buildCoreSession(state) {
+  const n = done(state).filter(isCoreOnly).length;
+  return {
+    id: uid() + Date.now().toString(36), date: todayISO(), status: 'active', template: CORE_TEMPLATE, number: n + 1, phase: phaseFor(strengthDone(state).length),
+    warmup: { exId: 'treadmill', minutes: 0, done: true },
+    items: CORE_ORDER.map(k => coreItem(k, state)), startedAt: Date.now(), notes: '',
+  };
+}
+
+/** A core exercise you add yourself. A ladder skill keeps its level rules; any other move is just logged. */
+export function addedCoreItem(key, state) {
+  if (CORE_SKILLS[key]) return { ...coreItem(key, state), added: true };
+  const def = CORE_EXTRAS.find(x => x.ex === key) || { ex: key, sets: 3, target: EX[key]?.unit === 'sec' ? 30 : 10, unit: EX[key]?.unit === 'sec' ? 'sec' : 'reps' };
+  const w = EX[def.ex].inc ? lastWeight(def.ex, state) : '';
+  return {
+    uid: uid(), block: 'core', slotId: 'core_extra_' + def.ex, exId: def.ex, added: true,
+    unit: def.unit, side: !!def.side, rest: 60,
+    target: { r: def.target, note: 'Extra core move: log what you do' },
+    sets: Array.from({ length: def.sets }, () => ({ w, r: def.target, done: false })),
+  };
+}
+
 export function strengthItem(exId, slot, block, state) {
   const t = strengthTarget(exId, slot.reps, block, state);
   return {
@@ -154,9 +203,12 @@ export function slotFor(item) {
 export function alternatives(item, state) {
   let ids = [];
   if (item.block === 'core') {
-    const lvl = state.core.levels[item.coreSkill];
-    CORE_SKILLS[item.coreSkill].levels.slice(0, lvl).forEach(l => ids.push(l.ex));
+    if (CORE_SKILLS[item.coreSkill]) {
+      const lvl = state.core.levels[item.coreSkill] || 1;
+      CORE_SKILLS[item.coreSkill].levels.slice(0, lvl).forEach(l => ids.push(l.ex));
+    }
     CORE_ORDER.forEach(k => ids.push(CORE_SKILLS[k].levels[0].ex));
+    CORE_EXTRAS.forEach(x => ids.push(x.ex));
   } else {
     const slot = slotFor(item);
     if (slot) ids = slot.options.slice();
@@ -195,6 +247,7 @@ export function finishSession(sess, state) {
     for (const it of coreItems) {
       const doneSets = it.sets.filter(s => s.done);
       if (doneSets.length) anyDone = true;
+      if (!CORE_SKILLS[it.coreSkill]) continue; // extra move: logged, no level change
       if (it.easy || it.exId !== coreLevelDef(it.coreSkill, it.coreLevel).ex) continue; // easy day / swapped: no level change
       const hit = doneSets.length === it.sets.length && doneSets.every(s => +s.r >= it.target.r);
       if (hit) {
@@ -209,7 +262,8 @@ export function finishSession(sess, state) {
         core.wins[it.coreSkill] = 0;
       }
     }
-    core.pointer = (core.pointer + coreItems.length) % CORE_ORDER.length;
+    // Only the core slots of a B/C workout move the pointer; core-only workouts and added moves don't.
+    if (!isCoreOnly(sess)) core.pointer = (core.pointer + coreItems.filter(i => !i.added).length) % CORE_ORDER.length;
     if (anyDone) {
       core.coreSessions++;
       core.streak++;

@@ -1,17 +1,28 @@
 // Service worker: makes the app work offline in the gym.
+// It only caches app files and images. Your workout data lives in IndexedDB and is never touched here.
 // Bump VERSION whenever you change app files so phones pick up the update.
-const VERSION = 'v2';
+const VERSION = 'v4';
 const APP = 'gym-app-' + VERSION;
 const IMG = 'gym-img-v1';
+const IMG_MAX = 300; // keep the image cache from growing forever
+
+// Only real responses are cached: an error page must never replace a working file.
+const cacheable = (res) => res && (res.ok || res.type === 'opaque');
+async function trim(cache) {
+  const keys = await cache.keys();
+  for (let i = 0; i < keys.length - IMG_MAX; i++) await cache.delete(keys[i]);
+}
 const FILES = [
   './', './index.html', './manifest.webmanifest', './css/app.css',
-  './js/app.js', './js/db.js', './js/engine.js', './js/musclemap.js', './js/chart.js',
+  './js/app.js', './js/db.js', './js/engine.js', './js/musclemap.js', './js/chart.js', './js/gifplayer.js',
+  './fonts/manrope-latin.woff2', './fonts/manrope-latin-ext.woff2',
   './js/data/exercises.js', './js/data/program.js', './js/data/anatomy.js',
   './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png',
 ];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(APP).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
+  // cache: 'reload' skips the browser's HTTP cache, so a new version never stores an older copy of a file.
+  e.waitUntil(caches.open(APP).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {
@@ -25,16 +36,22 @@ self.addEventListener('fetch', (e) => {
   if (url.hostname === 'raw.githubusercontent.com' || url.hostname === 'static.exercisedb.dev') {
     e.respondWith(caches.open(IMG).then(async c => {
       const hit = await c.match(e.request);
-      if (hit) return hit;
-      try { const res = await fetch(e.request, { mode: 'no-cors' }); c.put(e.request, res.clone()); return res; }
+      // An opaque copy can't be read by the smooth player (a CORS request), so fetch a readable one in that case.
+      if (hit && !(hit.type === 'opaque' && e.request.mode === 'cors')) return hit;
+      try {
+        const res = await fetch(e.request); // keeps the page's mode: cors for animations, no-cors for photos
+        if (cacheable(res)) c.put(e.request, res.clone()).then(() => trim(c)).catch(() => {});
+        return res;
+      }
       catch (_) { return new Response('', { status: 404 }); }
     }));
     return;
   }
   // App files: network-first (so updates arrive), fall back to cache offline.
   if (url.origin === location.origin) {
-    e.respondWith(fetch(e.request).then(res => {
-      const copy = res.clone(); caches.open(APP).then(c => c.put(e.request, copy)); return res;
+    e.respondWith(fetch(e.request, { cache: 'no-cache' }).then(res => { // always ask the server if the file changed
+      if (res.ok) { const copy = res.clone(); caches.open(APP).then(c => c.put(e.request, copy)); }
+      return res;
     }).catch(() => caches.match(e.request, { ignoreSearch: true }).then(r => r || caches.match('./index.html'))));
   }
 });

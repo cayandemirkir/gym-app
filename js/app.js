@@ -1,24 +1,28 @@
 import { db } from './db.js';
-import { EX, EXERCISES, GROUPS, imgUrls, gifUrl } from './data/exercises.js';
-import { TEMPLATES, ROTATION, CORE_SKILLS, CORE_ORDER, SHOULDER_PREP, WARMUP_MACHINES } from './data/program.js';
+import { EX, EXERCISES, GROUPS, imgUrls, gifUrl, gifBackupUrl } from './data/exercises.js';
+import { TEMPLATES, ROTATION, CORE_SKILLS, CORE_ORDER, CORE_EXTRAS, SHOULDER_PREP, WARMUP_MACHINES } from './data/program.js';
 import * as E from './engine.js';
 import { muscleMap, muscleLegend } from './musclemap.js';
+import { hydrate } from './gifplayer.js';
 import { lineChart } from './chart.js';
 
 // ───────── state ─────────
 const state = { sessions: [], settings: E.DEFAULT_SETTINGS(), core: E.DEFAULT_CORE(), notes: {} };
-const view = { tab: 'today', detail: null, openUid: null, sheet: null, summary: null, libGroup: 'All', histMode: 'sessions' };
+const view = { tab: 'today', detail: null, openUid: null, sheet: null, summary: null, libGroup: 'All', histMode: 'sessions', slide: {} };
 const rest = { endAt: 0, label: '' };
 const $app = document.getElementById('app');
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmtDate = (iso, opts = { weekday: 'short', day: 'numeric', month: 'short' }) => new Date(iso).toLocaleDateString('en-GB', opts);
 const exName = (id) => (EX[id] ? EX[id].name : id);
+const tplLabel = (key) => (E.isCoreOnly({ template: key }) ? TEMPLATES[key].name : `${key} · ${TEMPLATES[key]?.name || ''}`);
+const clock = (ms) => { const t = Math.max(0, Math.floor(ms / 1000)); const h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60, sec = t % 60;
+  return (h ? `${h}:${String(m).padStart(2, '0')}` : String(m).padStart(2, '0')) + ':' + String(sec).padStart(2, '0'); };
 
 async function load() {
   state.sessions = await db.allSessions();
   state.settings = { ...E.DEFAULT_SETTINGS(), ...(await db.get('settings', {})) };
-  state.core = { ...E.DEFAULT_CORE(), ...(await db.get('core', {})) };
+  state.core = E.mergeCore(await db.get('core', {}));
   state.notes = await db.get('notes', {});
   if (!(await db.get('settings'))) await saveMeta();
   if (navigator.storage && navigator.storage.persist) { try { await navigator.storage.persist(); } catch (_) {} }
@@ -35,12 +39,19 @@ function saveActiveSoon() {
 }
 
 // ───────── shared bits ─────────
+// Large animations are decoded and played smoothly on a canvas (gifplayer.js); the <img> is the fallback.
+// If the GIF can't load, try the backup host, then the 2-photo animation.
 function anim(exId, cls = '') {
   const gif = gifUrl(EX[exId]);
-  if (gif) return `<div class="anim gif ${cls}"><img src="${gif}" alt="" loading="lazy" onerror="this.parentNode.outerHTML=window.__photoAnim('${exId}','${cls}')"></div>`;
-  return photoAnim(exId, cls);
+  if (!gif) return photoAnim(exId, cls);
+  const smooth = cls.includes('large') ? ` data-gif="${gif}"` : '';
+  return `<div class="anim gif ${cls}"${smooth}><img src="${gif}" alt="" loading="lazy" crossorigin="anonymous" onerror="window.__animErr(this,'${exId}','${cls}')"></div>`;
 }
-window.__photoAnim = (exId, cls) => photoAnim(exId, cls);
+window.__animErr = (img, exId, cls) => {
+  const backup = gifBackupUrl(EX[exId]);
+  if (backup && !img.dataset.backup) { img.dataset.backup = '1'; img.removeAttribute('crossorigin'); img.src = backup; return; }
+  img.parentNode.outerHTML = photoAnim(exId, cls);
+};
 function photoAnim(exId, cls = '') {
   const urls = imgUrls(EX[exId]);
   if (!urls.length) return `<div class="anim noimg ${cls}">${muscleMap(EX[exId]?.pm, EX[exId]?.sm)}</div>`;
@@ -61,8 +72,16 @@ function lastLine(exId, excludeId) {
   const unit = EX[exId].unit;
   return `<div class="last"><div class="last-title">Previous sessions</div>${h.map(x => `<div class="last-row"><span>${fmtDate(x.date, { day: 'numeric', month: 'short' })}</span><span>${x.sets.map(s => (+s.w ? `${+s.w}×` : '') + s.r + (unit === 'sec' ? 's' : '')).join(' · ')}</span></div>`).join('')}</div>`;
 }
-const tabbar = () => `<nav class="tabbar">${[['today', '🏋️', 'Today'], ['history', '📈', 'History'], ['core', '🎯', 'Core'], ['library', '📚', 'Library'], ['more', '⚙️', 'More']]
-  .map(([t, i, l]) => `<button class="${view.tab === t ? 'on' : ''}" data-action="tab" data-v="${t}"><span>${i}</span>${l}</button>`).join('')}</nav>`;
+const ICONS = {
+  today: '<path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11"/>',
+  history: '<path d="M4 19V5M4 19h16M8 15l3.5-4 3 2.5L20 7"/>',
+  core: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1" fill="currentColor"/>',
+  library: '<path d="M5 4.5h4v15H5zM10.5 4.5h4v15h-4zM16 5.5l3.4-.9 3.1 14.4-3.4.8z"/>',
+  more: '<circle cx="5" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="19" cy="12" r="1.6" fill="currentColor"/>',
+};
+const icon = (k) => `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[k]}</svg>`;
+const tabbar = () => `<nav class="tabbar">${[['today', 'Today'], ['history', 'History'], ['core', 'Core'], ['library', 'Library'], ['more', 'More']]
+  .map(([t, l]) => `<button class="${view.tab === t ? 'on' : ''}" data-action="tab" data-v="${t}">${icon(t)}${l}</button>`).join('')}</nav>`;
 
 // ───────── TODAY ─────────
 function renderToday() {
@@ -86,7 +105,8 @@ function renderToday() {
     <div class="hero-title">${TEMPLATES[next].name}</div>
     <div class="hero-meta">Warm-up · ${mainCount} exercises${coreCount ? ` (incl. ${coreCount} core)` : ''} · finisher · ~60 min</div>
     <button class="btn big" data-action="start" data-v="${next}">Start workout</button>
-    <div class="pick">Or choose: ${ROTATION.map(k => `<button class="pill ${k === next ? 'on' : ''}" data-action="start" data-v="${k}">${k} · ${TEMPLATES[k].name}</button>`).join('')}</div>
+    <div class="pick">Or choose: ${ROTATION.map(k => `<button class="pill ${k === next ? 'on' : ''}" data-action="start" data-v="${k}">${k} · ${TEMPLATES[k].name}</button>`).join('')}
+      <button class="pill" data-action="start-core">Core only · ~10 min</button></div>
   </section>
   <section class="card">
     <h3>Today's plan</h3>
@@ -113,20 +133,23 @@ function renderSession(s) {
   if (!view.openUid) { const firstOpen = s.items.find(i => i.sets.some(x => !x.done)); view.openUid = s.warmup.done ? firstOpen?.uid : 'warmup'; }
   let lastBlock = null;
   const blockTitle = { main: 'Main block', core: 'Core', finisher: `Finisher · ${2} rounds, light & quick` };
+  // a core move added after the finisher gets its own "Core" heading again
   const cards = s.items.map(it => {
     let head = '';
-    if (it.block !== lastBlock && !(it.block === 'core' && lastBlock === 'core')) { head = `<h2 class="block-h">${blockTitle[it.block]}</h2>`; lastBlock = it.block; }
+    if (it.block !== lastBlock) { head = `<h2 class="block-h">${blockTitle[it.block]}</h2>`; lastBlock = it.block; }
     return head + itemCard(it, s);
   }).join('');
   const total = s.items.reduce((n, i) => n + i.sets.length, 0);
   const doneN = s.items.reduce((n, i) => n + i.sets.filter(x => x.done).length, 0);
   const wOpen = view.openUid === 'warmup';
+  const coreOnly = E.isCoreOnly(s);
   return `
-  <header class="top row"><div><h1>${s.template} · ${tpl.name}</h1><div class="sub">Session ${s.number} · ${doneN}/${total} sets</div></div>
-    <button class="btn ghost sm" data-action="discard">✕</button></header>
+  <header class="top row session-top"><div><h1>${tplLabel(s.template)}</h1><div class="sub">${coreOnly ? 'Core' : 'Session'} ${s.number} · ${doneN}/${total} sets</div></div>
+    <div class="clock" aria-label="Workout time"><span class="clock-dot"></span><span id="clock">${clock(Date.now() - s.startedAt)}</span></div>
+    <button class="btn ghost sm" data-action="discard" aria-label="Discard workout">✕</button></header>
   <div class="progress"><div style="width:${total ? (doneN / total) * 100 : 0}%"></div></div>
-  <h2 class="block-h">Warm-up</h2>
-  <div class="card ex ${s.warmup.done ? 'complete' : ''}">
+  ${coreOnly ? '' : `<h2 class="block-h">Warm-up</h2>`}
+  ${coreOnly ? '' : `<div class="card ex ${s.warmup.done ? 'complete' : ''}">
     <div class="ex-head" data-action="toggle" data-uid="warmup">${anim(s.warmup.exId, 'thumb')}
       <div class="ex-title"><div class="ex-name">${exName(s.warmup.exId)}</div><div class="ex-sub">${s.warmup.minutes} min${tpl.shoulderPrep ? ' + shoulder prep' : ''}</div></div>
       <span class="check ${s.warmup.done ? 'on' : ''}">✓</span></div>
@@ -136,8 +159,9 @@ function renderSession(s) {
       ${tpl.shoulderPrep ? `<div class="prep"><b>Shoulder prep (right shoulder care)</b><ul>${SHOULDER_PREP.map(x => `<li>${x}</li>`).join('')}</ul></div>` : ''}
       <button class="btn" data-action="warm-done">${s.warmup.done ? 'Undo' : 'Warm-up done ✓'}</button>
     </div>` : ''}
-  </div>
+  </div>`}
   ${cards}
+  <button class="btn ghost add-core" data-action="add-core">+ Add core exercise</button>
   <div class="finish-wrap"><button class="btn big" data-action="finish">Finish workout</button></div>`;
 }
 
@@ -156,10 +180,10 @@ function itemCard(it, s) {
       <div class="ex-title"><div class="ex-name">${ex.name}</div><div class="ex-sub">${tgt} · ${doneN}/${it.sets.length}</div></div>
       <span class="check ${complete ? 'on' : ''}">✓</span></div>
     ${open ? `<div class="ex-body">
-      ${anim(it.exId, 'large')}
-      <div class="target-note">${it.block === 'core' ? `🎯 ${esc(it.target.note)}` : `🎯 ${esc(it.target.note)}`}</div>
+      ${swipeMedia(it.exId, it.uid)}
+      <div class="target-note">🎯 ${esc(it.target.note)}</div>
       <div class="actions">
-        <button class="btn ghost sm" data-action="info" data-v="${it.exId}">ⓘ How-to &amp; muscles</button>
+        <button class="btn ghost sm" data-action="info" data-v="${it.exId}">ⓘ How-to</button>
         <button class="btn ghost sm" data-action="swap" data-uid="${it.uid}">⇄ Swap</button>
         ${it.block === 'core' && !it.easy && it.coreLevel > 1 ? `<button class="btn ghost sm" data-action="easy" data-uid="${it.uid}">🌿 Easy day</button>` : ''}
       </div>
@@ -178,10 +202,20 @@ function itemCard(it, s) {
   </div>`;
 }
 
+/** Animation and muscle map side by side: swipe left to see the muscles. */
+function swipeMedia(exId, key) {
+  const ex = EX[exId]; const on = view.slide[key] || 0;
+  return `<div class="swipe" data-swipe="${key}">
+    <div class="slide">${anim(exId, 'large')}</div>
+    <div class="slide muscles">${muscleMap(ex.pm, ex.sm)}${muscleLegend(ex.pm, ex.sm)}</div>
+  </div>
+  <div class="swipe-dots" data-dots="${key}"><span class="${on ? '' : 'on'}"></span><span class="${on ? 'on' : ''}"></span><em>${on ? 'Muscles' : 'Swipe for muscles ›'}</em></div>`;
+}
+
 function renderSummary() {
   const { sess, events } = view.summary;
   const st = E.sessionStats(sess);
-  return `<header class="top"><h1>Workout done 🎉</h1><div class="sub">${sess.template} · ${TEMPLATES[sess.template].name}</div></header>
+  return `<header class="top"><h1>Workout done 🎉</h1><div class="sub">${tplLabel(sess.template)}</div></header>
   <section class="card stats"><div><b>${sess.durationMin}</b><span>min</span></div><div><b>${st.sets}</b><span>sets</span></div><div><b>${st.volume.toLocaleString('en')}</b><span>kg volume</span></div></section>
   ${events.length ? `<section class="card"><h3>Wins</h3><ul class="wins">${events.map(e => `<li>${e.type === 'pr' ? '🏆' : e.type === 'level' ? '⬆️' : '🏅'} ${esc(e.text)}</li>`).join('')}</ul></section>` : ''}
   <section class="card"><p>Next up: <b>${E.nextTemplate(state)} · ${TEMPLATES[E.nextTemplate(state)].name}</b>. Rest well, drink your protein shake. 💪</p></section>
@@ -202,15 +236,15 @@ function renderHistory() {
   }
   return `<header class="top"><h1>History</h1></header>${toggle}
     ${d.map(s => { const st = E.sessionStats(s); return `<div class="card row link" data-action="sess" data-v="${s.id}">
-      <div class="badge-l">${s.template}</div><div class="ex-title"><div class="ex-name">${TEMPLATES[s.template].name}</div>
+      <div class="badge-l ${E.isCoreOnly(s) ? 'core' : ''}">${E.isCoreOnly(s) ? '◎' : s.template}</div><div class="ex-title"><div class="ex-name">${TEMPLATES[s.template]?.name || s.template}</div>
       <div class="ex-sub">${fmtDate(s.date)} · ${st.sets} sets · ${st.volume.toLocaleString('en')} kg${s.durationMin ? ` · ${s.durationMin} min` : ''}</div></div><span class="chev">›</span></div>`; }).join('')}`;
 }
 function renderSessionDetail(id) {
   const s = state.sessions.find(x => x.id === id);
   if (!s) { view.detail = null; return renderHistory(); }
   return `<header class="top row"><button class="btn ghost sm" data-action="back">‹ Back</button><div class="sub">${fmtDate(s.date)}</div></header>
-  <h1 class="pad">${s.template} · ${TEMPLATES[s.template].name}</h1>
-  <div class="card"><div class="ex-sub">Warm-up: ${exName(s.warmup.exId)} · ${s.warmup.minutes} min ${s.warmup.done ? '✓' : ''}</div></div>
+  <h1 class="pad">${tplLabel(s.template)}</h1>
+  ${E.isCoreOnly(s) ? '' : `<div class="card"><div class="ex-sub">Warm-up: ${exName(s.warmup.exId)} · ${s.warmup.minutes} min ${s.warmup.done ? '✓' : ''}</div></div>`}
   ${s.items.map(it => `<div class="card link" data-action="ex" data-v="${it.exId}"><div class="ex-name">${exName(it.exId)} <span class="muted small">${it.block !== 'main' ? it.block : ''}</span></div>
     <div class="ex-sub">${it.sets.filter(x => x.done).map(x => (+x.w ? `${+x.w}×` : '') + x.r + (it.unit === 'sec' ? 's' : '')).join(' · ') || 'skipped'}</div></div>`).join('')}
   <button class="btn danger" data-action="del-sess" data-v="${s.id}">Delete this session</button>`;
@@ -238,19 +272,35 @@ function renderExercise(id) {
 // ───────── CORE ─────────
 function renderCore() {
   const c = state.core;
+  const a = E.active(state);
   const badges = [1, 5, 10, 25, 50, 100];
-  return `<header class="top"><h1>Core</h1><div class="sub">Small wins, every time. Core runs on workouts B and C.</div></header>
+  const addBtn = (key) => a ? `<button class="btn ghost sm" data-action="do-add-core" data-v="${key}">+ Add to workout</button>` : '';
+  return `<header class="top"><h1>Core</h1><div class="sub">Small wins, every time.</div></header>
+  <section class="card core-how"><h3>How to use it</h3><ol class="steps">
+    <li><b>Inside workouts B and C</b> core exercises are added for you. Open each one, do the set and tap <b>✓</b>.</li>
+    <li><b>Core on its own:</b> tap <b>Start core workout</b> below. You get one exercise from every skill at your level (about 10 minutes).</li>
+    <li><b>Your own pick:</b> during any workout, add any move from this page with <b>+ Add to workout</b>.</li></ol>
+    ${a ? `<button class="btn big" data-action="tab" data-v="today">Back to your workout (${clock(Date.now() - a.startedAt)})</button>`
+        : `<button class="btn big" data-action="start-core">Start core workout</button>`}
+  </section>
   <section class="card stats"><div><b>${c.streak}</b><span>streak</span></div><div><b>${c.best}</b><span>best streak</span></div><div><b>${c.coreSessions}</b><span>core sessions</span></div></section>
+  <h2 class="block-h">Skill ladders</h2>
+  ${CORE_ORDER.map(k => { const sk = CORE_SKILLS[k]; const lvl = c.levels[k] || 1; const def = E.coreLevelDef(k, lvl);
+    return `<section class="card core-skill"><div class="row"><div><h3>${sk.name}</h3><div class="muted small">${sk.why}</div></div><div class="lvl">L${lvl}</div></div>
+    <div class="dots">${sk.levels.map((_, i) => `<span class="${i < lvl ? 'on' : ''}"></span>`).join('')}</div>
+    <div class="row link" data-action="ex" data-v="${def.ex}">${anim(def.ex, 'thumb')}<div class="ex-title"><div class="ex-name">${exName(def.ex)}</div>
+      <div class="ex-sub">${def.sets} × ${def.target}${def.unit === 'sec' ? 's' : ''}${def.side ? ' each side' : ''} · ${lvl >= sk.levels.length ? 'Top level 🏆' : `${c.wins[k] || 0}/2 wins to next level`}</div></div><span class="chev">›</span></div>
+    ${a ? `<div class="actions">${addBtn(k)}</div>` : ''}</section>`; }).join('')}
+  <h2 class="block-h">More core moves</h2>
+  <section class="card"><p class="muted small">Free choice: no levels, just log what you do. ${a ? '' : 'Start a workout first to add them.'}</p>
+  ${CORE_EXTRAS.map(x => `<div class="row extra"><div class="row link grow" data-action="ex" data-v="${x.ex}">${anim(x.ex, 'thumb')}<div class="ex-title"><div class="ex-name">${exName(x.ex)}</div>
+    <div class="ex-sub">${x.sets} × ${x.target}${x.unit === 'sec' ? 's' : ''}${x.side ? ' each side' : ''}</div></div></div>${a ? `<button class="btn ghost sm" data-action="do-add-core" data-v="${x.ex}">+ Add</button>` : ''}</div>`).join('')}
+  </section>
   <section class="card"><h3>How the ladder works</h3><ul class="tips">
     <li>Each skill starts at an easy level 1.</li>
     <li>Hit the target in <b>2 sessions in a row</b> and the next level unlocks.</li>
     <li>You never get moved down. Tired? Tap <b>🌿 Easy day</b>: it still counts.</li>
     <li>A shorter hold is never a failure. Log what you did; it's still progress.</li></ul></section>
-  ${CORE_ORDER.map(k => { const sk = CORE_SKILLS[k]; const lvl = c.levels[k]; const def = E.coreLevelDef(k, lvl);
-    return `<section class="card core-skill"><div class="row"><div><h3>${sk.name}</h3><div class="muted small">${sk.why}</div></div><div class="lvl">L${lvl}</div></div>
-    <div class="dots">${sk.levels.map((_, i) => `<span class="${i < lvl ? 'on' : ''}"></span>`).join('')}</div>
-    <div class="row link" data-action="ex" data-v="${def.ex}">${anim(def.ex, 'thumb')}<div class="ex-title"><div class="ex-name">${exName(def.ex)}</div>
-      <div class="ex-sub">${def.sets} × ${def.target}${def.unit === 'sec' ? 's' : ''}${def.side ? ' each side' : ''} · ${lvl >= sk.levels.length ? 'Top level 🏆' : `${c.wins[k] || 0}/2 wins to next level`}</div></div></div></section>`; }).join('')}
   <section class="card"><h3>Badges</h3><div class="badges">${badges.map(n => `<div class="bdg ${c.badges.includes('core' + n) ? 'on' : ''}"><b>${n}</b><span>core sessions</span></div>`).join('')}</div></section>`;
 }
 
@@ -276,10 +326,10 @@ function renderMore() {
     <label class="btn ghost">Import backup<input type="file" accept="application/json,.json" data-field="import" hidden></label></div>
     <p class="muted small" id="persist"></p></section>
   <section class="card"><h3>Not in my gym</h3>${s.excluded.length ? s.excluded.map(id => `<div class="row"><span>${exName(id)}</span><button class="btn ghost sm" data-action="exclude" data-v="${id}">Restore</button></div>`).join('') : '<p class="muted small">Nothing excluded. Mark an exercise from its page or from the Swap sheet.</p>'}</section>
-  <section class="card"><h3>Program</h3><p class="muted small">Started ${fmtDate(s.startDate)}. Main lifts rotate every 4 weeks; accessories rotate every session.
+  <section class="card"><h3>Program</h3><p class="muted small">Started ${fmtDate(s.startDate)}. Main lifts rotate after you've done that workout ${E.MAIN_BLOCK} times (about 4 weeks); accessories rotate every session.
     Phase 1 (sessions 1–15): 5 exercises · Phase 2 (16–30): 6 · Phase 3 (31+): 7.</p></section>
   <section class="card"><h3>Danger zone</h3><button class="btn danger" data-action="reset">Erase all data</button></section>
-  <p class="muted small center">Animations: ExerciseDB · Photos: free-exercise-db (public domain) · Anatomy map: react-body-highlighter (MIT, © 2020 GV79).</p>`;
+  <p class="muted small center">Animations: ExerciseDB media © Gym visual (gymvisual.com) · Photos: free-exercise-db (public domain) · Anatomy map: react-body-highlighter (MIT, © 2020 GV79) · Font: Manrope (OFL).</p>`;
 }
 
 // ───────── sheet (bottom modal) ─────────
@@ -299,7 +349,16 @@ function renderSheet() {
         return `<div class="card row link ${out ? 'dim' : ''}" data-action="do-swap" data-v="${id}">${anim(id, 'thumb')}<div class="ex-title"><div class="ex-name">${ex.name}</div><div class="ex-sub">${ex.equip}${out ? ' · marked not in gym' : ''}</div></div></div>`; }).join('')}
       <button class="btn ghost" data-action="exclude-swap" data-v="${it.exId}">“${EX[it.exId].name}” isn't in my gym</button>`;
   } else if (sh.type === 'confirm') {
-    body = `<h2>${sh.title}</h2><p>${sh.text}</p><div class="actions"><button class="btn ${sh.danger ? 'danger' : ''}" data-action="confirm-yes">${sh.yes}</button><button class="btn ghost" data-action="close-sheet">Cancel</button></div>`;
+    body = `<h2>${sh.title}</h2><p>${sh.text}</p><div class="actions stack"><button class="btn ${sh.danger ? 'danger' : ''}" data-action="confirm-yes">${sh.yes}</button>
+      ${sh.alt ? `<button class="btn danger-ghost" data-action="confirm-alt">${sh.alt.label}</button>` : ''}<button class="btn ghost" data-action="close-sheet">Cancel</button></div>`;
+  } else if (sh.type === 'add-core') {
+    const c = state.core;
+    body = `<h2>Add a core exercise</h2><p class="muted small">It's added at the end of today's workout.</p>
+      <h3 class="block-h">Your ladders</h3>
+      ${CORE_ORDER.map(k => { const def = E.coreLevelDef(k, c.levels[k] || 1);
+        return `<div class="card row link" data-action="do-add-core" data-v="${k}">${anim(def.ex, 'thumb')}<div class="ex-title"><div class="ex-name">${CORE_SKILLS[k].name}: ${exName(def.ex)}</div><div class="ex-sub">Level ${c.levels[k] || 1} · ${def.sets} × ${def.target}${def.unit === 'sec' ? 's' : ''}</div></div><span class="chev">+</span></div>`; }).join('')}
+      <h3 class="block-h">More moves</h3>
+      ${CORE_EXTRAS.map(x => `<div class="card row link" data-action="do-add-core" data-v="${x.ex}">${anim(x.ex, 'thumb')}<div class="ex-title"><div class="ex-name">${exName(x.ex)}</div><div class="ex-sub">${x.sets} × ${x.target}${x.unit === 'sec' ? 's' : ''}${x.side ? ' each side' : ''}</div></div><span class="chev">+</span></div>`).join('')}`;
   }
   return `<div class="overlay" data-action="close-sheet"></div><div class="sheet"><div class="grab"></div>${body}</div>`;
 }
@@ -319,8 +378,19 @@ function render() {
   $app.innerHTML = `<main>${main}</main>${restBar()}${tabbar()}${renderSheet()}`;
   document.body.classList.toggle('noscroll', !!view.sheet);
   if (view.tab === 'more' && !view.detail) showPersist();
+  $app.querySelectorAll('[data-swipe]').forEach(el => { if (view.slide[el.dataset.swipe]) el.scrollLeft = el.scrollWidth; });
+  hydrate($app);
   tickRest();
 }
+// swipe carousel: remember which slide is showing and update the dots
+document.addEventListener('scroll', (e) => {
+  const el = e.target; if (!el.dataset || !el.dataset.swipe) return;
+  const on = el.scrollLeft > el.clientWidth / 2 ? 1 : 0; const key = el.dataset.swipe;
+  if ((view.slide[key] || 0) === on) return;
+  view.slide[key] = on;
+  const dots = document.querySelector(`[data-dots="${key}"]`);
+  if (dots) { dots.children[0].className = on ? '' : 'on'; dots.children[1].className = on ? 'on' : ''; dots.querySelector('em').textContent = on ? 'Muscles' : 'Swipe for muscles ›'; }
+}, true);
 async function showPersist() {
   const el = document.getElementById('persist'); if (!el || !navigator.storage?.persisted) return;
   const p = await navigator.storage.persisted();
@@ -337,10 +407,14 @@ function tickRest() {
   document.getElementById('rest-t').textContent = `Rest ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
   document.getElementById('rest-l').textContent = rest.label;
 }
-setInterval(tickRest, 500);
+function tickClock() {
+  const el = document.getElementById('clock'); const a = E.active(state);
+  if (el && a) el.textContent = clock(Date.now() - a.startedAt);
+}
+setInterval(() => { tickRest(); tickClock(); }, 500);
 
 // ───────── actions ─────────
-function confirmSheet(title, text, yes, fn, danger = false) { view.sheet = { type: 'confirm', title, text, yes, fn, danger }; render(); }
+function confirmSheet(title, text, yes, fn, danger = false, alt = null) { view.sheet = { type: 'confirm', title, text, yes, fn, danger, alt }; render(); }
 const findItem = (uid) => E.active(state).items.find(i => i.uid === uid);
 
 const actions = {
@@ -351,6 +425,19 @@ const actions = {
     state.sessions.push(sess); view.openUid = null; await db.putSession(sess);
     if (state.settings.nextOverride) { state.settings.nextOverride = null; await saveMeta(); }
     window.scrollTo(0, 0);
+  },
+  'start-core': async () => {
+    if (E.active(state)) { view.tab = 'today'; return; }
+    const sess = E.buildCoreSession(state);
+    state.sessions.push(sess); view.openUid = null; await db.putSession(sess);
+    view.tab = 'today'; view.detail = null; window.scrollTo(0, 0);
+  },
+  'add-core': () => { view.sheet = { type: 'add-core' }; },
+  'do-add-core': (v) => {
+    const a = E.active(state); if (!a) return;
+    const it = E.addedCoreItem(v, state); a.items.push(it);
+    view.sheet = null; view.openUid = it.uid; view.tab = 'today'; view.detail = null; saveActiveSoon();
+    setTimeout(() => document.querySelector(`[data-uid="${it.uid}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
   },
   toggle: (_, el) => { const u = el.dataset.uid; view.openUid = view.openUid === u ? '__none' : u; },
   'warm-machine': (v) => { E.active(state).warmup.exId = v; saveActiveSoon(); },
@@ -398,14 +485,16 @@ const actions = {
   },
   finish: () => {
     const a = E.active(state); const left = a.items.reduce((n, i) => n + i.sets.filter(x => !x.done).length, 0);
-    confirmSheet('Finish workout?', left ? `${left} set(s) are not ticked. They'll be saved as skipped, and that's fine.` : 'Great work. Save this session?', 'Save workout', async () => {
+    confirmSheet('Finish workout?', `${clock(Date.now() - a.startedAt)} so far. ${left ? `${left} set(s) are not ticked. They'll be saved as skipped, and that's fine.` : 'Great work. Save this session?'}`, 'Save workout', async () => {
       const events = E.finishSession(a, state);
       await db.putSession(a); await saveMeta();
       view.summary = { sess: a, events }; view.openUid = null; rest.endAt = 0; window.scrollTo(0, 0);
-    });
+    }, false, { label: 'Discard, don\'t save', fn: () => actions.discard() });
   },
-  discard: () => confirmSheet('Discard this workout?', 'Nothing from this session will be saved.', 'Discard', async () => {
-    const a = E.active(state); state.sessions = state.sessions.filter(s => s !== a); await db.deleteSession(a.id); view.openUid = null; rest.endAt = 0;
+  // Only ever deletes the workout that is in progress right now; finished sessions are never touched here.
+  discard: () => confirmSheet('Discard this workout?', 'Nothing from this session will be saved. Your earlier workouts stay as they are.', 'Discard workout', async () => {
+    const a = E.active(state); if (!a) return;
+    state.sessions = state.sessions.filter(s => s !== a); await db.deleteSession(a.id); view.openUid = null; view.slide = {}; rest.endAt = 0;
   }, true),
   'close-summary': () => { view.summary = null; },
   'hist-mode': (v) => { view.histMode = v; },
@@ -418,7 +507,7 @@ const actions = {
   override: async (v) => { state.settings.nextOverride = v === 'auto' ? null : v; await saveMeta(); },
   export: async () => {
     const data = { app: 'gymapp', version: 1, exportedAt: new Date().toISOString(), sessions: state.sessions, settings: state.settings, core: state.core, notes: state.notes };
-    const name = `gym-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    const name = `gym-backup-${E.localDay()}.json`;
     const file = new File([JSON.stringify(data)], name, { type: 'application/json' });
     try {
       if (navigator.canShare && navigator.canShare({ files: [file] })) await navigator.share({ files: [file], title: 'Gym backup' });
@@ -433,6 +522,7 @@ const actions = {
   'rest-skip': () => { rest.endAt = 0; document.getElementById('rest')?.classList.add('hidden'); },
   'close-sheet': () => { view.sheet = null; },
   'confirm-yes': async () => { const fn = view.sheet.fn; view.sheet = null; await fn(); },
+  'confirm-alt': async () => { const fn = view.sheet.alt.fn; view.sheet = null; await fn(); },
 };
 
 document.addEventListener('click', async (e) => {
@@ -461,15 +551,14 @@ document.addEventListener('change', async (e) => {
   if (e.target.dataset.field !== 'import') return;
   const file = e.target.files[0]; if (!file) return;
   try {
-    const data = JSON.parse(await file.text());
-    if (data.app !== 'gymapp') throw new Error('Not a gym backup file');
-    confirmSheet('Import backup?', `This replaces the data on this phone with the backup from ${fmtDate(data.exportedAt)} (${data.sessions.length} sessions).`, 'Import', async () => {
-      await db.clearAll();
-      for (const s of data.sessions) await db.putSession(s);
-      await db.set('settings', data.settings); await db.set('core', data.core); await db.set('notes', data.notes || {});
+    const data = E.validateBackup(JSON.parse(await file.text()));
+    confirmSheet('Import backup?', `This replaces the data on this phone with the backup from ${fmtDate(data.exportedAt)} (${data.sessions.length} sessions). If you're not sure, export a backup of the current data first.`, 'Import', async () => {
+      try { await db.replaceAll(data); }
+      catch (err) { alert('Could not import, your data was not changed: ' + err.message); return; }
       await load();
     });
-  } catch (err) { alert('Could not import: ' + err.message); }
+  } catch (err) { alert('Could not import, your data was not changed: ' + err.message); }
+  finally { e.target.value = ''; }
 });
 
 // ───────── boot ─────────

@@ -77,6 +77,8 @@ export const TEMPLATES = {
       ['leg_extension', 'cable_chest_press'],
     ],
   },
+  // Core-only workout from the Core tab: every ladder skill at your level, no warm-up, no finisher.
+  CORE: { name: 'Core workout', shoulderPrep: false, slots: [], finishers: [[]] },
 };
 
 export const ROTATION = ['A', 'B', 'C'];
@@ -134,8 +136,40 @@ export const CORE_SKILLS = {
       { ex: 'suitcase_carry', sets: 3, target: 40, unit: 'sec', side: true },
     ],
   },
+  lower: {
+    name: 'Lower abs', why: 'The lower part of the belly and hip control. Flat-back, wrist-free moves.',
+    levels: [
+      { ex: 'heel_taps', sets: 2, target: 10, unit: 'reps', side: true },
+      { ex: 'heel_taps', sets: 3, target: 12, unit: 'reps', side: true },
+      { ex: 'flutter_kicks', sets: 2, target: 20, unit: 'sec' },
+      { ex: 'flutter_kicks', sets: 3, target: 30, unit: 'sec' },
+      { ex: 'lying_leg_raise', sets: 3, target: 8, unit: 'reps' },
+      { ex: 'lying_leg_raise', sets: 3, target: 12, unit: 'reps' },
+    ],
+  },
 };
-export const CORE_ORDER = ['brace', 'flexion', 'antirot', 'lateral'];
+// New skills are only ever added at the END of this list, so saved core progress keeps pointing at the right skill.
+export const CORE_ORDER = ['brace', 'flexion', 'antirot', 'lateral', 'lower'];
+
+// Extra core moves you can add to any workout from the Core tab or the "+ Add core exercise" button.
+// They are logged like any other exercise but don't move the ladder levels.
+export const CORE_EXTRAS = [
+  { ex: 'plank', sets: 3, target: 30, unit: 'sec' },
+  { ex: 'side_plank', sets: 2, target: 20, unit: 'sec', side: true },
+  { ex: 'dead_bug', sets: 3, target: 8, unit: 'reps', side: true },
+  { ex: 'russian_twist', sets: 3, target: 12, unit: 'reps', side: true },
+  { ex: 'bicycle_crunch', sets: 3, target: 12, unit: 'reps', side: true },
+  { ex: 'heel_taps', sets: 3, target: 12, unit: 'reps', side: true },
+  { ex: 'flutter_kicks', sets: 3, target: 30, unit: 'sec' },
+  { ex: 'lying_leg_raise', sets: 3, target: 10, unit: 'reps' },
+  { ex: 'reverse_crunch', sets: 3, target: 10, unit: 'reps' },
+  { ex: 'db_side_bend', sets: 2, target: 12, unit: 'reps', side: true },
+  { ex: 'pallof_press', sets: 2, target: 10, unit: 'reps', side: true },
+  { ex: 'cable_crunch', sets: 3, target: 12, unit: 'reps' },
+];
+
+// A core-only workout (started from the Core tab). Not part of the A → B → C rotation.
+export const CORE_TEMPLATE = 'CORE';
 
 export const SHOULDER_PREP = [
   'Cable external rotation: 1 × 15 each arm, very light',

@@ -39,6 +39,24 @@ export const db = {
   },
   set: (key, value) => tx('kv', 'readwrite', s => s.put({ key, value })),
   allKv: () => tx('kv', 'readonly', s => s.getAll()),
+  /** Replace everything with a backup in ONE transaction: if any write fails, nothing is deleted. */
+  async replaceAll({ sessions, settings, core, notes }) {
+    const d = await open();
+    return new Promise((resolve, reject) => {
+      const t = d.transaction(['sessions', 'kv'], 'readwrite');
+      const ss = t.objectStore('sessions'); const kv = t.objectStore('kv');
+      try {
+        ss.clear(); kv.clear();
+        for (const s of sessions) ss.put(s);
+        kv.put({ key: 'settings', value: settings });
+        kv.put({ key: 'core', value: core });
+        kv.put({ key: 'notes', value: notes || {} });
+      } catch (err) { t.abort(); reject(err); return; }
+      t.oncomplete = () => resolve();
+      t.onerror = () => reject(t.error);
+      t.onabort = () => reject(t.error || new Error('Import cancelled, nothing was changed'));
+    });
+  },
   async clearAll() {
     await tx('sessions', 'readwrite', s => s.clear());
     await tx('kv', 'readwrite', s => s.clear());
