@@ -3,9 +3,6 @@
 
 export const THEMES = [
   { id: 'ember', name: 'Ember', note: 'Dark · orange', bar: '#0f1218', swatch: ['#0f1218', '#181c25', '#ff7a45'] },
-  { id: 'ocean', name: 'Ocean', note: 'Dark · blue', bar: '#0b1220', swatch: ['#0b1220', '#121c2e', '#38bdf8'] },
-  { id: 'slate', name: 'Slate', note: 'Mid-tone · amber', bar: '#3b4250', swatch: ['#3b4250', '#485061', '#ffb454'] },
-  { id: 'daylight', name: 'Daylight', note: 'Light · orange', bar: '#f4f5f8', swatch: ['#f4f5f8', '#ffffff', '#f2581c'] },
   { id: 'sand', name: 'Sand', note: 'Light · green', bar: '#f6f1ea', swatch: ['#f6f1ea', '#fffdf9', '#0f766e'] },
 ];
 

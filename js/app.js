@@ -32,6 +32,7 @@ async function load() {
   state.core = E.mergeCore(await db.get('core', {}));
   state.notes = await db.get('notes', {});
   if (!FONTS.some(f => f.id === state.settings.font)) state.settings.font = 'sf'; // a font that was removed → iPhone font
+  if (!THEMES.some(t => t.id === state.settings.theme)) state.settings.theme = 'ember'; // a theme that was removed → Ember
   state.settings.profile = { ...E.DEFAULT_PROFILE(), ...(state.settings.profile || {}) };
   applyLook(state.settings);
   if (!(await db.get('settings'))) await saveMeta();
@@ -303,7 +304,8 @@ function renderHistory() {
         <summary><span>${MONTHS[m]}</span><span class="muted small">${list.length} workout${list.length === 1 ? '' : 's'}</span></summary>${list.map(sessRow).join('')}</details>`; }).join('');
     return `<details class="grp year" data-grp="${y}" ${isOpen(String(y), y === curY) ? 'open' : ''}><summary><span>${y}</span><span class="muted small">${n} workout${n === 1 ? '' : 's'}</span></summary>${months}</details>`;
   }).join('');
-  return `<header class="top"><h1>History</h1></header>${toggle}${calendar(d)}<h2 class="block-h">All workouts</h2>${groups}`;
+  return `<header class="top"><h1>History</h1></header>${toggle}${calendar(d)}
+    <details class="grp all" data-grp="all" ${isOpen('all', true) ? 'open' : ''}><summary><span>All workouts</span><span class="muted small">${d.length} total</span></summary>${groups}</details>`;
 }
 function renderSessionDetail(id) {
   const s = state.sessions.find(x => x.id === id);
@@ -380,6 +382,9 @@ function renderCoreLog() {
   return `<header class="top row"><button class="btn ghost sm" data-action="core-close">‹ Core</button><div class="sub">${skill ? `${skill.name} · Level ${it.coreLevel}` : 'Extra core move'}</div></header>
   <h1 class="pad">${ex.name}</h1>
   <div class="pad muted">${it.sets.length} × ${it.target.r}${it.unit === 'sec' ? ' s' : ''}${it.side ? ' each side' : ''}${hasW ? ' · add weight if you use one' : ''}</div>
+  <section class="card core-media">${swipeMedia(it.exId, 'core-' + it.exId)}
+    <ul class="tips compact">${ex.tips.map(t => `<li>${esc(t)}</li>`).join('')}</ul></section>
+  <h2 class="block-h">Your sets today</h2>
   <section class="card">
     ${state.notes[it.exId] ? `<div class="setup">📝 My note: ${esc(state.notes[it.exId])}</div>` : ''}
     ${lastLine(it.exId)}
@@ -389,10 +394,7 @@ function renderCoreLog() {
     <p class="muted small">Tick ✓ for each set you did. Change the number first if you did more or less.</p>
   </section>
   <button class="btn big" data-action="core-log" ${doneN ? '' : 'disabled'}>${doneN ? `Log ${doneN} set${doneN === 1 ? '' : 's'}` : 'Tick a set to log it'}</button>
-  <p class="muted small center">${a ? "Goes into the workout you're doing now." : "Saved to today's workout in History (a new core session if you haven't trained today)."}</p>
-  <h2 class="block-h">How to</h2>
-  <section class="card">${swipeMedia(it.exId, 'core-' + it.exId)}
-    <ul class="tips compact">${ex.tips.map(t => `<li>${esc(t)}</li>`).join('')}</ul></section>`;
+  <p class="muted small center">${a ? "Goes into the workout you're doing now." : "Saved to today's workout in History (a new core session if you haven't trained today)."}</p>`;
 }
 
 // ───────── LIBRARY ─────────

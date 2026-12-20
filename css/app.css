@@ -221,32 +221,6 @@ textarea { width: 100%; min-height: 70px; background: var(--card2); color: var(-
 .badge-l.core { background: var(--ok); }
 
 /* ───────── themes ───────── */
-[data-theme="ocean"] {
-  --bg: #0b1220; --card: #121c2e; --card2: #1a2740; --line: #24334f;
-  --text: #e8f0fb; --muted: #8597b3; --accent: #38bdf8; --accent-soft: rgba(56,189,248,.35); --on-accent: #04121c;
-  --ok: #34d399; --warn: #fbbf24; --danger: #fb7185; --finisher: #a78bfa;
-  --hero-a: #0f2a44; --hero-b: #111a2b; --hero-line: #1d3a5c; --last-bg: #0e1726; --tabbar-bg: rgba(11,18,32,.94);
-  --mm-a: #18253b; --mm-b: #0d1524; --mm-line: #1f2d47; --mm-stroke: #0c1422; --mm-base: #1f2c44; --mm-mid: #2a3a57; --mm-label: #6b7fa0;
-  --hl1: #7dd3fc; --hl2: #0ea5e9; --hl-glow: rgba(56,189,248,.7); --hl-text: #031420; --sec: #1f6f96; --sec-bg: rgba(31,111,150,.4); --sec-text: #bfe6fb; --hl-stroke: #062033;
-}
-[data-theme="slate"] {
-  --bg: #3b4250; --card: #485061; --card2: #545d70; --line: #616a7e;
-  --text: #f4f6fa; --muted: #c3c9d5; --accent: #ffb454; --accent-soft: rgba(255,180,84,.35); --on-accent: #241a0c; --on-ok: #0f2418;
-  --ok: #5ee59a; --warn: #ffd166; --danger: #ff8a8a; --finisher: #a5b4fc;
-  --hero-a: #5a5042; --hero-b: #454d5d; --hero-line: #6b6250; --last-bg: #414857; --tabbar-bg: rgba(59,66,80,.94);
-  --mm-a: #525b6d; --mm-b: #3f4655; --mm-line: #5c6578; --mm-stroke: #3b4250; --mm-base: #626b80; --mm-mid: #707a90; --mm-label: #b6bdca;
-  --hl1: #ffd08a; --hl2: #ff9f2e; --hl-glow: rgba(255,170,70,.6); --hl-text: #2a1b05; --sec: #b9824a; --sec-bg: rgba(185,130,74,.4); --sec-text: #ffe3c2; --hl-stroke: #4a3518;
-  --shadow: rgba(0,0,0,.3); --overlay: rgba(20,24,32,.5);
-}
-[data-theme="daylight"] {
-  --bg: #f4f5f8; --card: #ffffff; --card2: #eef0f4; --line: #dfe3ea;
-  --text: #141821; --muted: #667085; --accent: #f2581c; --accent-soft: rgba(242,88,28,.25); --on-accent: #ffffff; --on-ok: #ffffff;
-  --ok: #16a34a; --warn: #b7791f; --danger: #dc2626; --finisher: #4f5bd5;
-  --hero-a: #ffe9dd; --hero-b: #ffffff; --hero-line: #f6d2bf; --last-bg: #f4f5f8; --tabbar-bg: rgba(255,255,255,.92);
-  --mm-a: #ffffff; --mm-b: #eef0f4; --mm-line: #e3e7ee; --mm-stroke: #f7f8fa; --mm-base: #d9dee6; --mm-mid: #c5ccd7; --mm-label: #98a2b3;
-  --hl1: #ff9a62; --hl2: #f2581c; --hl-glow: rgba(242,88,28,.45); --hl-text: #ffffff; --sec: #f5b394; --sec-bg: #fde3d6; --sec-text: #9a3412; --hl-stroke: #c2410c;
-  --shadow: rgba(16,24,40,.14); --overlay: rgba(16,24,40,.35);
-}
 [data-theme="sand"] {
   --bg: #f6f1ea; --card: #fffdf9; --card2: #f0e9df; --line: #e4d9ca;
   --text: #2a2118; --muted: #7a6a58; --accent: #0f766e; --accent-soft: rgba(15,118,110,.25); --on-accent: #ffffff; --on-ok: #ffffff;
@@ -256,9 +230,9 @@ textarea { width: 100%; min-height: 70px; background: var(--card2); color: var(-
   --hl1: #2dd4bf; --hl2: #0f766e; --hl-glow: rgba(15,118,110,.4); --hl-text: #ffffff; --sec: #9fd6cc; --sec-bg: #d7efe9; --sec-text: #115e59; --hl-stroke: #0b4f4a;
   --shadow: rgba(60,40,20,.14); --overlay: rgba(42,33,24,.35);
 }
-[data-theme="daylight"] .btn.ghost, [data-theme="sand"] .btn.ghost { border: 1px solid var(--line); }
-[data-theme="daylight"] .card, [data-theme="sand"] .card { box-shadow: 0 1px 2px var(--shadow); }
-[data-theme="daylight"] .hero-title, [data-theme="sand"] .hero-title { color: var(--text); }
+[data-theme="sand"] .btn.ghost { border: 1px solid var(--line); }
+[data-theme="sand"] .card { box-shadow: 0 1px 2px var(--shadow); }
+[data-theme="sand"] .hero-title { color: var(--text); }
 
 /* appearance picker */
 .themes { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
@@ -314,3 +288,13 @@ details.grp[open] > .card { margin-top: 8px; }
 .prof select { background: var(--card2); color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 12px 8px; font: inherit; font-size: 16px; font-weight: 700; }
 
 .core-log-btn { margin-bottom: 6px; }
+details.all { margin-top: 18px; }
+details.all > summary { font-size: 17px; }
+details.all > details.year { margin-top: 8px; }
+.core-media .anim.large { max-height: 280px; }
+.core-media .swipe .slide.muscles .musclemap { max-height: 220px; }
+/* keep both swipe slides about the same height so there's no empty gap under the animation */
+.swipe .slide .anim.large { aspect-ratio: 1 / 1; max-height: 330px; }
+.swipe .slide.muscles .musclemap { max-height: 230px; }
+.core-media .swipe .slide .anim.large { max-height: 300px; }
+.core-media .swipe .slide.muscles .musclemap { max-height: 200px; }
