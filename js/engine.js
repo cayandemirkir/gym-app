@@ -21,7 +21,7 @@ export function validateBackup(data) {
   return { ...data, settings: data.settings || {}, core: data.core || {}, notes: data.notes || {} };
 }
 
-export const DEFAULT_SETTINGS = () => ({ startDate: todayISO(), excluded: [], pinned: {}, nextOverride: null, lastBackup: null, theme: 'ember', font: 'manrope' });
+export const DEFAULT_SETTINGS = () => ({ startDate: todayISO(), excluded: [], pinned: {}, nextOverride: null, lastBackup: null, theme: 'ember', font: 'sf', profile: DEFAULT_PROFILE() });
 export const DEFAULT_CORE = () => ({
   levels: Object.fromEntries(CORE_ORDER.map(k => [k, 1])),
   wins: Object.fromEntries(CORE_ORDER.map(k => [k, 0])),
@@ -242,43 +242,119 @@ export function finishSession(sess, state) {
   // Core ladder
   const coreItems = sess.items.filter(i => i.block === 'core');
   if (coreItems.length) {
-    const core = state.core;
-    let anyDone = false;
-    for (const it of coreItems) {
-      const doneSets = it.sets.filter(s => s.done);
-      if (doneSets.length) anyDone = true;
-      if (!CORE_SKILLS[it.coreSkill]) continue; // extra move: logged, no level change
-      if (it.easy || it.exId !== coreLevelDef(it.coreSkill, it.coreLevel).ex) continue; // easy day / swapped: no level change
-      const hit = doneSets.length === it.sets.length && doneSets.every(s => +s.r >= it.target.r);
-      if (hit) {
-        core.wins[it.coreSkill] = (core.wins[it.coreSkill] || 0) + 1;
-        const max = CORE_SKILLS[it.coreSkill].levels.length;
-        if (core.wins[it.coreSkill] >= 2 && core.levels[it.coreSkill] < max) {
-          core.levels[it.coreSkill]++;
-          core.wins[it.coreSkill] = 0;
-          events.push({ type: 'level', text: `${CORE_SKILLS[it.coreSkill].name} → Level ${core.levels[it.coreSkill]} unlocked` });
-        }
-      } else {
-        core.wins[it.coreSkill] = 0;
-      }
-    }
+    events.push(...ladderUpdate(coreItems, state));
     // Only the core slots of a B/C workout move the pointer; core-only workouts and added moves don't.
-    if (!isCoreOnly(sess)) core.pointer = (core.pointer + coreItems.filter(i => !i.added).length) % CORE_ORDER.length;
-    if (anyDone) {
-      core.coreSessions++;
-      core.streak++;
-      core.best = Math.max(core.best, core.streak);
-      for (const n of [1, 5, 10, 25, 50, 100]) {
-        const id = 'core' + n;
-        if (core.coreSessions >= n && !core.badges.includes(id)) { core.badges.push(id); events.push({ type: 'badge', text: `Badge: ${n} core session${n > 1 ? 's' : ''} done` }); }
-      }
-    } else {
-      core.streak = 0;
-    }
+    if (!isCoreOnly(sess)) state.core.pointer = (state.core.pointer + coreItems.filter(i => !i.added).length) % CORE_ORDER.length;
+    events.push(...countCoreSession(coreItems.some(it => it.sets.some(x => x.done)), state));
   }
   sess.status = 'done';
-  sess.durationMin = Math.round((Date.now() - sess.startedAt) / 60000);
+  sess.endedAt = Date.now();
+  sess.durationMin = Math.round((sess.endedAt - sess.startedAt) / 60000);
   return events;
+}
+
+/** Ladder rules for finished core items: 2 full hits in a row → next level. Never moves down. */
+function ladderUpdate(items, state) {
+  const events = []; const core = state.core;
+  for (const it of items) {
+    if (!CORE_SKILLS[it.coreSkill]) continue; // extra move: logged, no level change
+    if (it.easy || it.exId !== coreLevelDef(it.coreSkill, it.coreLevel).ex) continue; // easy day / swapped: no level change
+    const doneSets = it.sets.filter(s => s.done);
+    const hit = doneSets.length === it.sets.length && doneSets.every(s => +s.r >= it.target.r);
+    if (hit) {
+      core.wins[it.coreSkill] = (core.wins[it.coreSkill] || 0) + 1;
+      const max = CORE_SKILLS[it.coreSkill].levels.length;
+      if (core.wins[it.coreSkill] >= 2 && (core.levels[it.coreSkill] || 1) < max) {
+        core.levels[it.coreSkill] = (core.levels[it.coreSkill] || 1) + 1;
+        core.wins[it.coreSkill] = 0;
+        events.push({ type: 'level', text: `${CORE_SKILLS[it.coreSkill].name} → Level ${core.levels[it.coreSkill]} unlocked` });
+      }
+    } else {
+      core.wins[it.coreSkill] = 0;
+    }
+  }
+  return events;
+}
+
+function countCoreSession(anyDone, state) {
+  const events = []; const core = state.core;
+  if (anyDone) {
+    core.coreSessions++;
+    core.streak++;
+    core.best = Math.max(core.best, core.streak);
+    for (const n of [1, 5, 10, 25, 50, 100]) {
+      const id = 'core' + n;
+      if (core.coreSessions >= n && !core.badges.includes(id)) { core.badges.push(id); events.push({ type: 'badge', text: `Badge: ${n} core session${n > 1 ? 's' : ''} done` }); }
+    }
+  } else core.streak = 0;
+  return events;
+}
+
+/**
+ * Logs one core exercise done from the Core tab.
+ * - A workout in progress: the exercise is added to it (and counted when you finish that workout).
+ * - Otherwise: added to today's finished workout, or saved as a new "Core" session for today.
+ * Returns { session, where: 'active' | 'today' | 'new', events }.
+ */
+export function logCoreItem(item, state, startedAt = Date.now()) {
+  const it = { ...item, added: true };
+  const a = active(state);
+  if (a) { a.items.push(it); return { session: a, where: 'active', events: [] }; }
+  const mins = Math.max(1, Math.round((Date.now() - startedAt) / 60000));
+  const today = localDay();
+  const todays = done(state).filter(s => localDay(new Date(s.date)) === today);
+  let sess = todays[todays.length - 1];
+  const events = ladderUpdate([it], state);
+  const anyDone = it.sets.some(x => x.done);
+  if (sess) {
+    const hadCore = sess.items.some(i => i.block === 'core' && i.sets.some(x => x.done));
+    sess.items.push(it);
+    sess.coreMin = (sess.coreMin || 0) + mins; // extra time, counted for calories; the workout's own duration stays as it was
+    if (!hadCore && anyDone) events.push(...countCoreSession(true, state));
+    return { session: sess, where: 'today', events };
+  }
+  sess = {
+    id: uid() + Date.now().toString(36), date: new Date(startedAt).toISOString(), status: 'done', template: CORE_TEMPLATE,
+    number: done(state).filter(isCoreOnly).length + 1, phase: phaseFor(strengthDone(state).length),
+    warmup: { exId: 'treadmill', minutes: 0, done: true }, items: [it], startedAt, endedAt: Date.now(), durationMin: mins, notes: '',
+  };
+  state.sessions.push(sess);
+  if (anyDone) events.push(...countCoreSession(true, state));
+  return { session: sess, where: 'new', events };
+}
+
+// ───────── time & calories ─────────
+// Calories are an estimate: MET × your resting burn × time (2024 Adult Compendium of Physical Activities).
+export const MET = {
+  strength: 3.5, // 02054 resistance training, multiple exercises, 8–15 reps
+  core: 2.8, // 02024 curl-ups, crunches, plank, light effort
+  warmup: { treadmill: 4.3, bike: 5.0, recumbent_bike: 4.0, rower: 5.0, cross_trainer: 5.0, stair_climber: 9.3 },
+};
+export const DEFAULT_PROFILE = () => ({ age: 34, heightCm: 169, weightKg: 68, sex: '' });
+
+/** Calories burned per hour at rest. With sex given: revised Harris-Benedict; otherwise the standard 1 kcal/kg/h. */
+export function restKcalPerHour(p = DEFAULT_PROFILE()) {
+  const w = +p.weightKg || 70, h = +p.heightCm || 170, a = +p.age || 35;
+  if (p.sex === 'm') return (88.362 + 13.397 * w + 4.799 * h - 5.677 * a) / 24;
+  if (p.sex === 'f') return (447.593 + 9.247 * w + 3.098 * h - 4.330 * a) / 24;
+  return w;
+}
+
+/** Minutes trained: end − start when both were saved, else the duration older versions stored. */
+export function sessionMinutes(s) {
+  if (s.endedAt != null && s.startedAt != null) return Math.max(0, Math.round((s.endedAt - s.startedAt) / 60000));
+  return typeof s.durationMin === 'number' ? s.durationMin : null;
+}
+
+export function sessionCalories(s, profile) {
+  const mins = sessionMinutes(s);
+  if (mins == null) return null;
+  const rph = restKcalPerHour(profile);
+  const core = isCoreOnly(s);
+  const warm = !core && s.warmup?.done ? Math.min(+s.warmup.minutes || 0, mins) : 0;
+  const warmMet = MET.warmup[s.warmup?.exId] || 4.3;
+  const kcal = rph * (warmMet * warm + (core ? MET.core : MET.strength) * (mins - warm) + MET.core * (s.coreMin || 0)) / 60;
+  return Math.round(kcal);
 }
 
 export function sessionStats(sess) {

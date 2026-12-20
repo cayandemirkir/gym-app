@@ -9,22 +9,30 @@ import { lineChart } from './chart.js';
 
 // ───────── state ─────────
 const state = { sessions: [], settings: E.DEFAULT_SETTINGS(), core: E.DEFAULT_CORE(), notes: {} };
-const view = { tab: 'today', detail: null, openUid: null, sheet: null, summary: null, libGroup: 'All', histMode: 'sessions', slide: {} };
+const view = { tab: 'today', detail: null, openUid: null, sheet: null, summary: null, libGroup: 'All', histMode: 'sessions', slide: {}, histOpen: {}, cal: null, calDay: null, coreDraft: null, toast: null };
 const rest = { endAt: 0, label: '' };
+const hold = { endAt: 0, secs: 0, uid: null, startAt: 0 }; // countdown timer for timed holds (plank etc.)
 const $app = document.getElementById('app');
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmtDate = (iso, opts = { weekday: 'short', day: 'numeric', month: 'short' }) => new Date(iso).toLocaleDateString('en-GB', opts);
+const fmtTime = (ms) => new Date(ms).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+const mmss = (sec) => `${Math.floor(sec / 60)}:${String(Math.max(0, sec) % 60).padStart(2, '0')}`;
+/** "52 min · ~310 kcal" for a finished session (old sessions without times show what they have). */
+function timeKcal(s) {
+  const m = E.sessionMinutes(s); const k = E.sessionCalories(s, state.settings.profile);
+  return [m != null ? `${m} min` : '', k ? `~${k} kcal` : ''].filter(Boolean).join(' · ');
+}
 const exName = (id) => (EX[id] ? EX[id].name : id);
 const tplLabel = (key) => (E.isCoreOnly({ template: key }) ? TEMPLATES[key].name : `${key} · ${TEMPLATES[key]?.name || ''}`);
-const clock = (ms) => { const t = Math.max(0, Math.floor(ms / 1000)); const h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60, sec = t % 60;
-  return (h ? `${h}:${String(m).padStart(2, '0')}` : String(m).padStart(2, '0')) + ':' + String(sec).padStart(2, '0'); };
 
 async function load() {
   state.sessions = await db.allSessions();
   state.settings = { ...E.DEFAULT_SETTINGS(), ...(await db.get('settings', {})) };
   state.core = E.mergeCore(await db.get('core', {}));
   state.notes = await db.get('notes', {});
+  if (!FONTS.some(f => f.id === state.settings.font)) state.settings.font = 'sf'; // a font that was removed → iPhone font
+  state.settings.profile = { ...E.DEFAULT_PROFILE(), ...(state.settings.profile || {}) };
   applyLook(state.settings);
   if (!(await db.get('settings'))) await saveMeta();
   if (navigator.storage && navigator.storage.persist) { try { await navigator.storage.persist(); } catch (_) {} }
@@ -107,8 +115,7 @@ function renderToday() {
     <div class="hero-title">${TEMPLATES[next].name}</div>
     <div class="hero-meta">Warm-up · ${mainCount} exercises${coreCount ? ` (incl. ${coreCount} core)` : ''} · finisher · ~60 min</div>
     <button class="btn big" data-action="start" data-v="${next}">Start workout</button>
-    <div class="pick">Or choose: ${ROTATION.map(k => `<button class="pill ${k === next ? 'on' : ''}" data-action="start" data-v="${k}">${k} · ${TEMPLATES[k].name}</button>`).join('')}
-      <button class="pill" data-action="start-core">Core only · ~10 min</button></div>
+    <div class="pick">Or choose: ${ROTATION.map(k => `<button class="pill ${k === next ? 'on' : ''}" data-action="start" data-v="${k}">${k} · ${TEMPLATES[k].name}</button>`).join('')}</div>
   </section>
   <section class="card">
     <h3>Today's plan</h3>
@@ -147,7 +154,6 @@ function renderSession(s) {
   const coreOnly = E.isCoreOnly(s);
   return `
   <header class="top row session-top"><div><h1>${tplLabel(s.template)}</h1><div class="sub">${coreOnly ? 'Core' : 'Session'} ${s.number} · ${doneN}/${total} sets</div></div>
-    <div class="clock" aria-label="Workout time"><span class="clock-dot"></span><span id="clock">${clock(Date.now() - s.startedAt)}</span></div>
     <button class="btn ghost sm" data-action="discard" aria-label="Discard workout">✕</button></header>
   <div class="progress"><div style="width:${total ? (doneN / total) * 100 : 0}%"></div></div>
   ${coreOnly ? '' : `<h2 class="block-h">Warm-up</h2>`}
@@ -189,19 +195,34 @@ function itemCard(it, s) {
         <button class="btn ghost sm" data-action="swap" data-uid="${it.uid}">⇄ Swap</button>
         ${it.block === 'core' && !it.easy && it.coreLevel > 1 ? `<button class="btn ghost sm" data-action="easy" data-uid="${it.uid}">🌿 Easy day</button>` : ''}
       </div>
-      ${state.notes[it.exId] ? `<div class="setup">⚙️ My setup: ${esc(state.notes[it.exId])}</div>` : ''}
+      ${state.notes[it.exId] ? `<div class="setup">📝 My note: ${esc(state.notes[it.exId])}</div>` : ''}
       ${lastLine(it.exId, s.id)}
-      <table class="sets"><thead><tr><th>Set</th>${hasW ? '<th>kg</th>' : ''}<th>${unitLbl}</th><th></th></tr></thead><tbody>
-      ${it.sets.map((st, i) => `<tr class="${st.done ? 'done' : ''}"><td>${i + 1}</td>
-        ${hasW ? `<td><input type="number" inputmode="decimal" step="0.25" class="num" data-field="w" data-uid="${it.uid}" data-i="${i}" value="${st.w}" placeholder="kg"></td>` : ''}
-        <td><input type="number" inputmode="numeric" class="num" data-field="r" data-uid="${it.uid}" data-i="${i}" value="${st.r}"></td>
-        <td><button class="setbtn ${st.done ? 'on' : ''}" data-action="set-done" data-uid="${it.uid}" data-i="${i}">✓</button></td></tr>`).join('')}
-      </tbody></table>
+      ${setsTable(it, hasW)}
       <div class="actions"><button class="btn ghost sm" data-action="add-set" data-uid="${it.uid}">+ Set</button>
         ${it.sets.length > 1 ? `<button class="btn ghost sm" data-action="rm-set" data-uid="${it.uid}">− Set</button>` : ''}</div>
       ${it.block === 'core' ? '<p class="muted small">Every finished set counts. Stopping a hold early is fine: write the seconds you did.</p>' : ''}
     </div>` : ''}
   </div>`;
+}
+
+function setsTable(it, hasW) {
+  const unitLbl = it.unit === 'sec' ? 'sec' : 'reps';
+  return `${it.unit === 'sec' ? holdBox(it) : ''}
+    <table class="sets"><thead><tr><th>Set</th>${hasW ? '<th>kg</th>' : ''}<th>${unitLbl}</th><th></th></tr></thead><tbody>
+    ${it.sets.map((st, i) => `<tr class="${st.done ? 'done' : ''}"><td>${i + 1}</td>
+      ${hasW ? `<td><input type="number" inputmode="decimal" step="0.25" class="num" data-field="w" data-uid="${it.uid}" data-i="${i}" value="${st.w}" placeholder="kg"></td>` : ''}
+      <td><input type="number" inputmode="numeric" class="num" data-field="r" data-uid="${it.uid}" data-i="${i}" value="${st.r}"></td>
+      <td><button class="setbtn ${st.done ? 'on' : ''}" data-action="set-done" data-uid="${it.uid}" data-i="${i}">✓</button></td></tr>`).join('')}
+    </tbody></table>`;
+}
+/** Countdown for timed holds: pick 30 s, 45 s or 1 min; when it reaches 0 the next set is ticked with that time. */
+function holdBox(it) {
+  const running = hold.endAt > Date.now() && hold.uid === it.uid;
+  if (running) return `<div class="hold run"><div><div class="muted small">Hold · set ${it.sets.findIndex(x => !x.done) + 1}</div><b id="hold-t">${mmss(Math.ceil((hold.endAt - Date.now()) / 1000))}</b></div>
+    <button class="btn ghost sm" data-action="hold-stop">Stop &amp; log</button><button class="btn ghost sm" data-action="hold-cancel">✕</button></div>`;
+  const next = it.sets.findIndex(x => !x.done);
+  if (next < 0) return '';
+  return `<div class="hold"><span class="muted small">Timer for set ${next + 1}</span><div class="hold-btns">${[30, 45, 60].map(n => `<button class="btn sm" data-action="hold" data-uid="${it.uid}" data-v="${n}">${n === 60 ? '1 min' : n + ' s'}</button>`).join('')}</div></div>`;
 }
 
 /** Animation and muscle map side by side: swipe left to see the muscles. */
@@ -218,13 +239,46 @@ function renderSummary() {
   const { sess, events } = view.summary;
   const st = E.sessionStats(sess);
   return `<header class="top"><h1>Workout done 🎉</h1><div class="sub">${tplLabel(sess.template)}</div></header>
-  <section class="card stats"><div><b>${sess.durationMin}</b><span>min</span></div><div><b>${st.sets}</b><span>sets</span></div><div><b>${st.volume.toLocaleString('en')}</b><span>kg volume</span></div></section>
+  <section class="card stats"><div><b>${E.sessionMinutes(sess) ?? '–'}</b><span>min</span></div><div><b>~${E.sessionCalories(sess, state.settings.profile) ?? '–'}</b><span>kcal burned</span></div><div><b>${st.sets}</b><span>sets</span></div></section>
+  ${sess.endedAt ? `<p class="muted small center">${fmtTime(sess.startedAt)} → ${fmtTime(sess.endedAt)} · calories are an estimate for ${state.settings.profile.weightKg} kg</p>` : ''}
   ${events.length ? `<section class="card"><h3>Wins</h3><ul class="wins">${events.map(e => `<li>${e.type === 'pr' ? '🏆' : e.type === 'level' ? '⬆️' : '🏅'} ${esc(e.text)}</li>`).join('')}</ul></section>` : ''}
   <section class="card"><p>Next up: <b>${E.nextTemplate(state)} · ${TEMPLATES[E.nextTemplate(state)].name}</b>. Rest well, drink your protein shake. 💪</p></section>
   <button class="btn big" data-action="close-summary">Done</button>`;
 }
 
 // ───────── HISTORY ─────────
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const dayKey = (d) => E.localDay(d);
+function sessRow(s) {
+  const st = E.sessionStats(s);
+  return `<div class="card row link" data-action="sess" data-v="${s.id}">
+    <div class="badge-l ${E.isCoreOnly(s) ? 'core' : ''}">${E.isCoreOnly(s) ? '◎' : s.template}</div><div class="ex-title"><div class="ex-name">${TEMPLATES[s.template]?.name || s.template}</div>
+    <div class="ex-sub">${fmtDate(s.date)} · ${[timeKcal(s), `${st.sets} sets`].filter(Boolean).join(' · ')}</div></div><span class="chev">›</span></div>`;
+}
+function calendar(d) {
+  const now = new Date();
+  const cal = view.cal || (view.cal = { y: now.getFullYear(), m: now.getMonth() });
+  const byDay = {};
+  for (const s of d) (byDay[dayKey(new Date(s.date))] ||= []).push(s);
+  const first = new Date(cal.y, cal.m, 1); const lead = (first.getDay() + 6) % 7; const days = new Date(cal.y, cal.m + 1, 0).getDate();
+  const today = dayKey(now);
+  let cells = '';
+  for (let i = 0; i < lead; i++) cells += '<span></span>';
+  for (let n = 1; n <= days; n++) {
+    const k = dayKey(new Date(cal.y, cal.m, n)); const list = byDay[k] || [];
+    cells += `<button class="day ${list.length ? 'has' : ''} ${k === today ? 'today' : ''} ${k === view.calDay ? 'sel' : ''}" ${list.length ? `data-action="cal-day" data-v="${k}"` : 'disabled'}>
+      <span>${n}</span>${list.length ? `<i class="${list.every(E.isCoreOnly) ? 'core' : ''}"></i>` : ''}</button>`;
+  }
+  const count = Object.keys(byDay).filter(k => k.startsWith(`${cal.y}-${String(cal.m + 1).padStart(2, '0')}`)).length;
+  const picked = view.calDay && byDay[view.calDay];
+  return `<section class="card cal">
+    <div class="cal-head"><button class="btn ghost sm" data-action="cal-move" data-v="-1" aria-label="Previous month">‹</button>
+      <div><b>${MONTHS[cal.m]} ${cal.y}</b><div class="muted small">${count} training day${count === 1 ? '' : 's'}</div></div>
+      <button class="btn ghost sm" data-action="cal-move" data-v="1" aria-label="Next month">›</button></div>
+    <div class="cal-grid">${['M', 'T', 'W', 'T', 'F', 'S', 'S'].map(x => `<em>${x}</em>`).join('')}${cells}</div>
+  </section>
+  ${picked ? `<h2 class="block-h">${fmtDate(view.calDay + 'T12:00:00', { weekday: 'long', day: 'numeric', month: 'long' })}</h2>${picked.map(sessRow).join('')}` : ''}`;
+}
 function renderHistory() {
   if (view.detail?.type === 'session') return renderSessionDetail(view.detail.id);
   const d = E.done(state).slice().reverse();
@@ -236,16 +290,27 @@ function renderHistory() {
       ${ids.map(id => { const h = E.history(id, state); if (!h.length) return ''; const best = E.bestE1rm(id, state);
         return `<div class="card row link" data-action="ex" data-v="${id}">${anim(id, 'thumb')}<div class="ex-title"><div class="ex-name">${exName(id)}</div><div class="ex-sub">${h.length} sessions${best ? ` · best est. 1RM ${Math.round(best)} kg` : ''}</div></div><span class="chev">›</span></div>`; }).join('')}`;
   }
-  return `<header class="top"><h1>History</h1></header>${toggle}
-    ${d.map(s => { const st = E.sessionStats(s); return `<div class="card row link" data-action="sess" data-v="${s.id}">
-      <div class="badge-l ${E.isCoreOnly(s) ? 'core' : ''}">${E.isCoreOnly(s) ? '◎' : s.template}</div><div class="ex-title"><div class="ex-name">${TEMPLATES[s.template]?.name || s.template}</div>
-      <div class="ex-sub">${fmtDate(s.date)} · ${st.sets} sets · ${st.volume.toLocaleString('en')} kg${s.durationMin ? ` · ${s.durationMin} min` : ''}</div></div><span class="chev">›</span></div>`; }).join('')}`;
+  // Group by year → month. This month (and year) start open, older ones start closed.
+  const now = new Date(); const curY = now.getFullYear(); const curM = now.getMonth();
+  const years = new Map();
+  for (const s of d) { const t = new Date(s.date); const y = t.getFullYear(), m = t.getMonth();
+    if (!years.has(y)) years.set(y, new Map()); const ms = years.get(y); if (!ms.has(m)) ms.set(m, []); ms.get(m).push(s); }
+  const isOpen = (key, def) => (key in view.histOpen ? view.histOpen[key] : def);
+  const groups = [...years].map(([y, ms]) => {
+    const n = [...ms.values()].reduce((a, l) => a + l.length, 0);
+    const months = [...ms].map(([m, list]) => { const key = `${y}-${m}`;
+      return `<details class="grp month" data-grp="${key}" ${isOpen(key, y === curY && m === curM) ? 'open' : ''}>
+        <summary><span>${MONTHS[m]}</span><span class="muted small">${list.length} workout${list.length === 1 ? '' : 's'}</span></summary>${list.map(sessRow).join('')}</details>`; }).join('');
+    return `<details class="grp year" data-grp="${y}" ${isOpen(String(y), y === curY) ? 'open' : ''}><summary><span>${y}</span><span class="muted small">${n} workout${n === 1 ? '' : 's'}</span></summary>${months}</details>`;
+  }).join('');
+  return `<header class="top"><h1>History</h1></header>${toggle}${calendar(d)}<h2 class="block-h">All workouts</h2>${groups}`;
 }
 function renderSessionDetail(id) {
   const s = state.sessions.find(x => x.id === id);
   if (!s) { view.detail = null; return renderHistory(); }
   return `<header class="top row"><button class="btn ghost sm" data-action="back">‹ Back</button><div class="sub">${fmtDate(s.date)}</div></header>
   <h1 class="pad">${tplLabel(s.template)}</h1>
+  ${timeKcal(s) ? `<div class="pad muted">${s.endedAt ? `${fmtTime(s.startedAt)} → ${fmtTime(s.endedAt)} · ` : ''}${timeKcal(s)}</div>` : ''}
   ${E.isCoreOnly(s) ? '' : `<div class="card"><div class="ex-sub">Warm-up: ${exName(s.warmup.exId)} · ${s.warmup.minutes} min ${s.warmup.done ? '✓' : ''}</div></div>`}
   ${s.items.map(it => `<div class="card link" data-action="ex" data-v="${it.exId}"><div class="ex-name">${exName(it.exId)} <span class="muted small">${it.block !== 'main' ? it.block : ''}</span></div>
     <div class="ex-sub">${it.sets.filter(x => x.done).map(x => (+x.w ? `${+x.w}×` : '') + x.r + (it.unit === 'sec' ? 's' : '')).join(' · ') || 'skipped'}</div></div>`).join('')}
@@ -265,7 +330,8 @@ function renderExercise(id) {
   ${anim(id, 'large')}
   <section class="card"><h3>Muscles worked</h3>${muscleMap(ex.pm, ex.sm)}${muscleLegend(ex.pm, ex.sm)}</section>
   <section class="card"><h3>How to</h3><div class="tags">${safety(ex)}</div><ul class="tips">${ex.tips.map(t => `<li>${esc(t)}</li>`).join('')}</ul></section>
-  <section class="card"><h3>My machine setup</h3><textarea data-field="note" data-v="${id}" placeholder="e.g. seat 4, back pad 2, handles neutral">${esc(state.notes[id] || '')}</textarea></section>
+  <section class="card"><h3>My notes</h3><p class="muted small">Anything you want to remember for this exercise next time, like the seat height or pin number on the machine. It shows up inside your workout.</p>
+    <textarea data-field="note" data-v="${id}" placeholder="e.g. seat 4, back pad 2, use the left machine">${esc(state.notes[id] || '')}</textarea></section>
   <section class="card"><h3>Progress <span class="muted small">${isTime ? '(best set)' : '(estimated 1-rep max)'}</span></h3>${lineChart(points, { unit: ex.unit === 'sec' ? 's' : isTime ? 'min' : 'kg' })}</section>
   ${h.length ? `<section class="card"><h3>All sessions</h3>${h.slice().reverse().map(x => `<div class="last-row"><span>${fmtDate(x.date, { day: 'numeric', month: 'short', year: '2-digit' })}</span><span>${x.sets.map(s => (+s.w ? `${+s.w}×` : '') + s.r).join(' · ')}</span></div>`).join('')}</section>` : ''}
   <button class="btn ${excluded ? '' : 'ghost'}" data-action="exclude" data-v="${id}">${excluded ? '✓ Marked as not in my gym (tap to restore)' : 'Not available in my gym'}</button>`;
@@ -273,37 +339,60 @@ function renderExercise(id) {
 
 // ───────── CORE ─────────
 function renderCore() {
+  if (view.detail?.type === 'core') return renderCoreLog();
   const c = state.core;
   const a = E.active(state);
   const badges = [1, 5, 10, 25, 50, 100];
-  const addBtn = (key) => a ? `<button class="btn ghost sm" data-action="do-add-core" data-v="${key}">+ Add to workout</button>` : '';
-  return `<header class="top"><h1>Core</h1><div class="sub">Small wins, every time.</div></header>
-  <section class="card core-how"><h3>How to use it</h3><ol class="steps">
-    <li><b>Inside workouts B and C</b> core exercises are added for you. Open each one, do the set and tap <b>✓</b>.</li>
-    <li><b>Core on its own:</b> tap <b>Start core workout</b> below. You get one exercise from every skill at your level (about 10 minutes).</li>
-    <li><b>Your own pick:</b> during any workout, add any move from this page with <b>+ Add to workout</b>.</li></ol>
-    ${a ? `<button class="btn big" data-action="tab" data-v="today">Back to your workout (${clock(Date.now() - a.startedAt)})</button>`
-        : `<button class="btn big" data-action="start-core">Start core workout</button>`}
-  </section>
+  const today = E.localDay();
+  const doneToday = new Set(E.done(state).filter(s => E.localDay(new Date(s.date)) === today).flatMap(s => s.items.filter(i => i.block === 'core' && i.sets.some(x => x.done)).map(i => i.exId)));
+  const tick = (ex) => (doneToday.has(ex) ? '<span class="tag ok">✓ today</span>' : '');
+  return `<header class="top"><h1>Core</h1><div class="sub">Tap any exercise to do it and log it.</div></header>
+  <section class="card core-how"><ol class="steps">
+    <li><b>Pick an exercise</b> below and open it.</li>
+    <li>Do your sets and enter the reps${''} (or use the <b>timer</b> for holds like the plank).</li>
+    <li>Tap <b>Log</b>. It's saved in ${a ? "the workout you're doing now" : "today's workout, or as a new core session in History if you haven't trained today"}.</li></ol></section>
   <section class="card stats"><div><b>${c.streak}</b><span>streak</span></div><div><b>${c.best}</b><span>best streak</span></div><div><b>${c.coreSessions}</b><span>core sessions</span></div></section>
   <h2 class="block-h">Skill ladders</h2>
   ${CORE_ORDER.map(k => { const sk = CORE_SKILLS[k]; const lvl = c.levels[k] || 1; const def = E.coreLevelDef(k, lvl);
-    return `<section class="card core-skill"><div class="row"><div><h3>${sk.name}</h3><div class="muted small">${sk.why}</div></div><div class="lvl">L${lvl}</div></div>
+    return `<section class="card core-skill link" data-action="core-open" data-v="${k}"><div class="row"><div><h3>${sk.name} ${tick(def.ex)}</h3><div class="muted small">${sk.why}</div></div><div class="lvl">L${lvl}</div></div>
     <div class="dots">${sk.levels.map((_, i) => `<span class="${i < lvl ? 'on' : ''}"></span>`).join('')}</div>
-    <div class="row link" data-action="ex" data-v="${def.ex}">${anim(def.ex, 'thumb')}<div class="ex-title"><div class="ex-name">${exName(def.ex)}</div>
-      <div class="ex-sub">${def.sets} × ${def.target}${def.unit === 'sec' ? 's' : ''}${def.side ? ' each side' : ''} · ${lvl >= sk.levels.length ? 'Top level 🏆' : `${c.wins[k] || 0}/2 wins to next level`}</div></div><span class="chev">›</span></div>
-    ${a ? `<div class="actions">${addBtn(k)}</div>` : ''}</section>`; }).join('')}
+    <div class="row">${anim(def.ex, 'thumb')}<div class="ex-title"><div class="ex-name">${exName(def.ex)}</div>
+      <div class="ex-sub">${def.sets} × ${def.target}${def.unit === 'sec' ? 's' : ''}${def.side ? ' each side' : ''} · ${lvl >= sk.levels.length ? 'Top level 🏆' : `${c.wins[k] || 0}/2 wins to next level`}</div></div><span class="chev">›</span></div></section>`; }).join('')}
   <h2 class="block-h">More core moves</h2>
-  <section class="card"><p class="muted small">Free choice: no levels, just log what you do. ${a ? '' : 'Start a workout first to add them.'}</p>
-  ${CORE_EXTRAS.map(x => `<div class="row extra"><div class="row link grow" data-action="ex" data-v="${x.ex}">${anim(x.ex, 'thumb')}<div class="ex-title"><div class="ex-name">${exName(x.ex)}</div>
-    <div class="ex-sub">${x.sets} × ${x.target}${x.unit === 'sec' ? 's' : ''}${x.side ? ' each side' : ''}</div></div></div>${a ? `<button class="btn ghost sm" data-action="do-add-core" data-v="${x.ex}">+ Add</button>` : ''}</div>`).join('')}
+  <section class="card"><p class="muted small">Free choice: no levels, just log what you do.</p>
+  ${CORE_EXTRAS.map(x => `<div class="row extra link" data-action="core-open" data-v="${x.ex}">${anim(x.ex, 'thumb')}<div class="ex-title"><div class="ex-name">${exName(x.ex)} ${tick(x.ex)}</div>
+    <div class="ex-sub">${x.sets} × ${x.target}${x.unit === 'sec' ? 's' : ''}${x.side ? ' each side' : ''}</div></div><span class="chev">›</span></div>`).join('')}
   </section>
   <section class="card"><h3>How the ladder works</h3><ul class="tips">
     <li>Each skill starts at an easy level 1.</li>
     <li>Hit the target in <b>2 sessions in a row</b> and the next level unlocks.</li>
-    <li>You never get moved down. Tired? Tap <b>🌿 Easy day</b>: it still counts.</li>
-    <li>A shorter hold is never a failure. Log what you did; it's still progress.</li></ul></section>
+    <li>You never get moved down. A shorter hold is never a failure: log what you did.</li></ul></section>
   <section class="card"><h3>Badges</h3><div class="badges">${badges.map(n => `<div class="bdg ${c.badges.includes('core' + n) ? 'on' : ''}"><b>${n}</b><span>core sessions</span></div>`).join('')}</div></section>`;
+}
+
+/** One core exercise: enter today's sets (weight only where it applies, timer for holds), then Log. */
+function renderCoreLog() {
+  const dr = view.coreDraft; const it = dr.item; const ex = EX[it.exId];
+  const skill = CORE_SKILLS[dr.key];
+  const hasW = ex.inc > 0;
+  const a = E.active(state);
+  const doneN = it.sets.filter(x => x.done).length;
+  return `<header class="top row"><button class="btn ghost sm" data-action="core-close">‹ Core</button><div class="sub">${skill ? `${skill.name} · Level ${it.coreLevel}` : 'Extra core move'}</div></header>
+  <h1 class="pad">${ex.name}</h1>
+  <div class="pad muted">${it.sets.length} × ${it.target.r}${it.unit === 'sec' ? ' s' : ''}${it.side ? ' each side' : ''}${hasW ? ' · add weight if you use one' : ''}</div>
+  <section class="card">
+    ${state.notes[it.exId] ? `<div class="setup">📝 My note: ${esc(state.notes[it.exId])}</div>` : ''}
+    ${lastLine(it.exId)}
+    ${setsTable(it, hasW)}
+    <div class="actions"><button class="btn ghost sm" data-action="add-set" data-uid="${it.uid}">+ Set</button>
+      ${it.sets.length > 1 ? `<button class="btn ghost sm" data-action="rm-set" data-uid="${it.uid}">− Set</button>` : ''}</div>
+    <p class="muted small">Tick ✓ for each set you did. Change the number first if you did more or less.</p>
+  </section>
+  <button class="btn big" data-action="core-log" ${doneN ? '' : 'disabled'}>${doneN ? `Log ${doneN} set${doneN === 1 ? '' : 's'}` : 'Tick a set to log it'}</button>
+  <p class="muted small center">${a ? "Goes into the workout you're doing now." : "Saved to today's workout in History (a new core session if you haven't trained today)."}</p>
+  <h2 class="block-h">How to</h2>
+  <section class="card">${swipeMedia(it.exId, 'core-' + it.exId)}
+    <ul class="tips compact">${ex.tips.map(t => `<li>${esc(t)}</li>`).join('')}</ul></section>`;
 }
 
 // ───────── LIBRARY ─────────
@@ -328,7 +417,16 @@ function renderMore() {
       <b>${t.name}</b><span>${t.note}</span></button>`).join('')}</div>
     <h3 class="block-h">Font</h3>
     ${FONTS.map(f => `<button class="font-opt ${s.font === f.id ? 'on' : ''}" data-action="look-font" data-v="${f.id}" style="font-family:${f.family.replace(/"/g, "'")}">
-      <span><span class="fname">${f.name}</span><br><span class="fsample">Chest Press · 3 × 10 · 42.5 kg</span></span><span class="fbig">Aa 12</span></button>`).join('')}
+      <span><span class="fname">${f.name}</span>${f.note ? `<span class="fnote">${f.note}</span>` : ''}<br><span class="fsample">Chest Press · 3 × 10 · 42.5 kg</span></span><span class="fbig">Aa 12</span></button>`).join('')}
+  </section>
+  <section class="card"><h3>Me</h3><p class="muted small">Used only to estimate calories. Stays on this phone.</p>
+    <div class="prof">
+      <label>Age<input type="number" inputmode="numeric" class="num" data-field="prof" data-k="age" value="${s.profile.age}"></label>
+      <label>Height (cm)<input type="number" inputmode="numeric" class="num" data-field="prof" data-k="heightCm" value="${s.profile.heightCm}"></label>
+      <label>Weight (kg)<input type="number" inputmode="decimal" step="0.1" class="num" data-field="prof" data-k="weightKg" value="${s.profile.weightKg}"></label>
+      <label>Sex<select data-field="prof" data-k="sex">${[['', 'Not set'], ['m', 'Male'], ['f', 'Female']].map(([v, l]) => `<option value="${v}" ${s.profile.sex === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+    </div>
+    <p class="muted small">Calories = activity MET (2024 Compendium: weight training 3.5, core 2.8, cardio warm-up 4–9) × your resting burn × minutes. With sex set, resting burn uses the Harris-Benedict formula with your age and height.</p>
   </section>
   <section class="card"><h3>Backup</h3><p class="muted small">Your data lives only on this iPhone. Export a backup now and then (save it to Files / iCloud Drive).
     ${s.lastBackup ? `Last backup: ${fmtDate(s.lastBackup)}.` : 'No backup yet.'}</p>
@@ -380,18 +478,22 @@ const restBar = () => `<div id="rest" class="rest ${rest.endAt > Date.now() ? ''
 function render() {
   let main;
   if (view.detail?.type === 'ex') main = renderExercise(view.detail.id);
+  else if (view.detail?.type === 'core') main = renderCore();
   else if (view.tab === 'today') main = renderToday();
   else if (view.tab === 'history') main = renderHistory();
   else if (view.tab === 'core') main = renderCore();
   else if (view.tab === 'library') main = renderLibrary();
   else main = renderMore();
-  $app.innerHTML = `<main>${main}</main>${restBar()}${tabbar()}${renderSheet()}`;
+  $app.innerHTML = `<main>${main}</main>${restBar()}${tabbar()}${renderSheet()}<div id="toast" class="toast ${view.toast ? 'show' : ''}">${esc(view.toast || '')}</div>`;
   document.body.classList.toggle('noscroll', !!view.sheet);
   if (view.tab === 'more' && !view.detail) showPersist();
   $app.querySelectorAll('[data-swipe]').forEach(el => { if (view.slide[el.dataset.swipe]) el.scrollLeft = el.scrollWidth; });
   hydrate($app);
   tickRest();
 }
+function toast(msg) { view.toast = msg; clearTimeout(toast._t); toast._t = setTimeout(() => { view.toast = null; document.getElementById('toast')?.classList.remove('show'); }, 3500); }
+// History groups remember whether you opened or closed them
+document.addEventListener('toggle', (e) => { const g = e.target.dataset?.grp; if (g) view.histOpen[g] = e.target.open; }, true);
 // swipe carousel: remember which slide is showing and update the dots
 document.addEventListener('scroll', (e) => {
   const el = e.target; if (!el.dataset || !el.dataset.swipe) return;
@@ -417,18 +519,29 @@ function tickRest() {
   document.getElementById('rest-t').textContent = `Rest ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
   document.getElementById('rest-l').textContent = rest.label;
 }
-function tickClock() {
-  const el = document.getElementById('clock'); const a = E.active(state);
-  if (el && a) el.textContent = clock(Date.now() - a.startedAt);
+function tickHold() {
+  if (!hold.endAt) return;
+  const left = Math.ceil((hold.endAt - Date.now()) / 1000);
+  const el = document.getElementById('hold-t'); if (el) el.textContent = mmss(left);
+  if (left <= 0) { logHold(hold.secs); if (navigator.vibrate) navigator.vibrate([200, 100, 200]); render(); }
 }
-setInterval(() => { tickRest(); tickClock(); }, 500);
+/** Ticks the next open set of the timed exercise with the seconds held. */
+function logHold(secs) {
+  const it = findItem(hold.uid); hold.endAt = 0; hold.uid = null;
+  if (!it) return;
+  const st = it.sets.find(x => !x.done); if (!st) return;
+  st.r = secs; st.done = true;
+  if (it.sets.some(x => !x.done)) startRest(it.rest || 60, 'next hold');
+  saveActiveSoon();
+}
+setInterval(() => { tickRest(); tickHold(); }, 250);
 
 // ───────── actions ─────────
 function confirmSheet(title, text, yes, fn, danger = false, alt = null) { view.sheet = { type: 'confirm', title, text, yes, fn, danger, alt }; render(); }
-const findItem = (uid) => E.active(state).items.find(i => i.uid === uid);
+const findItem = (uid) => (view.coreDraft?.item.uid === uid ? view.coreDraft.item : E.active(state)?.items.find(i => i.uid === uid));
 
 const actions = {
-  tab: (v) => { view.tab = v; view.detail = null; view.sheet = null; window.scrollTo(0, 0); },
+  tab: (v) => { view.tab = v; view.detail = null; view.sheet = null; view.coreDraft = null; window.scrollTo(0, 0); },
   back: () => { view.detail = view.prevDetail || null; view.prevDetail = null; },
   start: async (v) => {
     const sess = E.buildSession(v, state);
@@ -436,11 +549,28 @@ const actions = {
     if (state.settings.nextOverride) { state.settings.nextOverride = null; await saveMeta(); }
     window.scrollTo(0, 0);
   },
-  'start-core': async () => {
-    if (E.active(state)) { view.tab = 'today'; return; }
-    const sess = E.buildCoreSession(state);
-    state.sessions.push(sess); view.openUid = null; await db.putSession(sess);
-    view.tab = 'today'; view.detail = null; window.scrollTo(0, 0);
+  'core-open': (v) => {
+    view.coreDraft = { key: v, item: E.addedCoreItem(v, state), startedAt: Date.now() };
+    view.detail = { type: 'core' }; window.scrollTo(0, 0);
+  },
+  'core-close': () => { view.coreDraft = null; view.detail = null; hold.endAt = 0; },
+  'core-log': async () => {
+    const dr = view.coreDraft; if (!dr) return;
+    if (hold.uid === dr.item.uid) hold.endAt = 0;
+    const res = E.logCoreItem(dr.item, state, dr.startedAt);
+    if (res.where === 'active') saveActiveSoon(); else await db.putSession(res.session);
+    await saveMeta();
+    view.coreDraft = null; view.detail = null;
+    const lvl = res.events.find(e => e.type === 'level');
+    toast(`${exName(dr.item.exId)} logged ${res.where === 'active' ? 'in your workout' : res.where === 'today' ? "in today's workout" : 'as a new core session'} ✓${lvl ? ' · ' + lvl.text : ''}`);
+  },
+  hold: (v, el) => { hold.secs = +v; hold.uid = el.dataset.uid; hold.startAt = Date.now(); hold.endAt = Date.now() + hold.secs * 1000; rest.endAt = 0; },
+  'hold-stop': () => { const secs = Math.round((Date.now() - hold.startAt) / 1000); if (secs >= 3) logHold(Math.min(secs, hold.secs)); else { hold.endAt = 0; hold.uid = null; } },
+  'hold-cancel': () => { hold.endAt = 0; hold.uid = null; },
+  'cal-move': (v) => { const c = view.cal; const d = new Date(c.y, c.m + +v, 1); view.cal = { y: d.getFullYear(), m: d.getMonth() }; view.calDay = null; },
+  'cal-day': (v) => {
+    const list = E.done(state).filter(s => E.localDay(new Date(s.date)) === v);
+    if (list.length === 1) { view.detail = { type: 'session', id: list[0].id }; window.scrollTo(0, 0); } else view.calDay = view.calDay === v ? null : v;
   },
   'add-core': () => { view.sheet = { type: 'add-core' }; },
   'do-add-core': (v) => {
@@ -463,7 +593,7 @@ const actions = {
       }
       const more = it.sets.some(x => !x.done);
       startRest(it.rest || 90, more ? `next: set ${it.sets.findIndex(x => !x.done) + 1}` : 'next exercise');
-      if (!more) { const a = E.active(state); const nx = a.items.find(i => i.sets.some(x => !x.done)); if (nx) view.openUid = nx.uid; }
+      if (!more && !view.coreDraft) { const a = E.active(state); const nx = a?.items.find(i => i.sets.some(x => !x.done)); if (nx) view.openUid = nx.uid; }
     }
     saveActiveSoon();
   },
@@ -495,7 +625,7 @@ const actions = {
   },
   finish: () => {
     const a = E.active(state); const left = a.items.reduce((n, i) => n + i.sets.filter(x => !x.done).length, 0);
-    confirmSheet('Finish workout?', `${clock(Date.now() - a.startedAt)} so far. ${left ? `${left} set(s) are not ticked. They'll be saved as skipped, and that's fine.` : 'Great work. Save this session?'}`, 'Save workout', async () => {
+    confirmSheet('Finish workout?', `${left ? `${left} set(s) are not ticked. They'll be saved as skipped, and that's fine.` : 'Great work. Save this session?'}`, 'Save workout', async () => {
       const events = E.finishSession(a, state);
       await db.putSession(a); await saveMeta();
       view.summary = { sess: a, events }; view.openUid = null; rest.endAt = 0; window.scrollTo(0, 0);
@@ -551,6 +681,10 @@ document.addEventListener('input', (e) => {
   const el = e.target; const f = el.dataset.field;
   if (!f) return;
   if (f === 'w' || f === 'r') { const it = findItem(el.dataset.uid); it.sets[+el.dataset.i][f] = el.value === '' ? '' : +el.value; saveActiveSoon(); }
+  else if (f === 'prof') {
+    const k = el.dataset.k; state.settings.profile[k] = k === 'sex' ? el.value : (el.value === '' ? '' : +el.value);
+    clearTimeout(el._t); el._t = setTimeout(saveMeta, 400);
+  }
   else if (f === 'warm-min') { E.active(state).warmup.minutes = +el.value || 0; saveActiveSoon(); }
   else if (f === 'note') { const v = el.value.trim(); if (v) state.notes[el.dataset.v] = v; else delete state.notes[el.dataset.v]; clearTimeout(el._t); el._t = setTimeout(saveMeta, 400); }
   else if (f === 'search') {

@@ -138,3 +138,46 @@ test('an extra core move can be added to any workout and saved', () => {
   assert.ok(E.alternatives(it, st).length > 0);
   assert.equal(E.history('russian_twist', st).length, 1);
 });
+
+test('core exercise logged with no workout today becomes a new core session in history', () => {
+  const st = freshState();
+  const it = E.addedCoreItem('brace', st); it.sets.forEach(x => { x.done = true; });
+  const res = E.logCoreItem(it, st, Date.now() - 5 * 60000);
+  assert.equal(res.where, 'new');
+  assert.equal(res.session.status, 'done');
+  assert.equal(E.done(st).length, 1);
+  assert.equal(E.nextTemplate(st), 'A'); // a core session doesn't move the A/B/C rotation
+  assert.equal(st.core.coreSessions, 1);
+});
+
+test('core exercise logged after a finished workout today is added to that workout', () => {
+  const st = freshState();
+  const s = doSession(st, 'A');
+  const it = E.addedCoreItem('plank', st); it.sets.forEach(x => { x.done = true; });
+  const res = E.logCoreItem(it, st);
+  assert.equal(res.where, 'today');
+  assert.equal(res.session.id, s.id);
+  assert.equal(E.done(st).length, 1);
+  assert.ok(s.items.some(i => i.exId === 'plank'));
+});
+
+test('core exercise logged during a workout goes into that workout', () => {
+  const st = freshState();
+  const a = E.buildSession('B', st); st.sessions.push(a);
+  const res = E.logCoreItem(E.addedCoreItem('russian_twist', st), st);
+  assert.equal(res.where, 'active');
+  assert.equal(a.items[a.items.length - 1].exId, 'russian_twist');
+});
+
+test('minutes come from start/end times; old sessions keep their saved duration', () => {
+  assert.equal(E.sessionMinutes({ startedAt: 0, endedAt: 50 * 60000, durationMin: 3 }), 50);
+  assert.equal(E.sessionMinutes({ startedAt: 0, durationMin: 42 }), 42);
+  assert.equal(E.sessionMinutes({ startedAt: 0 }), null);
+});
+
+test('calories: 60 min of weights at 68 kg ≈ 240 kcal (MET 3.5)', () => {
+  const s = { template: 'A', startedAt: 0, endedAt: 60 * 60000, warmup: { exId: 'treadmill', minutes: 0, done: false } };
+  assert.equal(E.sessionCalories(s, { weightKg: 68, heightCm: 169, age: 34, sex: '' }), 238);
+  const male = E.sessionCalories(s, { weightKg: 68, heightCm: 169, age: 34, sex: 'm' });
+  assert.ok(male > 220 && male < 250, String(male));
+});
