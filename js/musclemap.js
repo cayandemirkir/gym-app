@@ -23,7 +23,7 @@ export function muscleMap(primary = [], secondary = []) {
   const uid = ++n;
   return `<div class="mm-wrap"><svg class="musclemap" viewBox="-40 -30 2180 2420" role="img" aria-label="Muscles worked">
     <defs>
-      <linearGradient id="gp${uid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffa26b"/><stop offset="1" stop-color="#ff5a36"/></linearGradient>
+      <linearGradient id="gp${uid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--hl1)"/><stop offset="1" style="stop-color:var(--hl2)"/></linearGradient>
       <filter id="glow${uid}" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="14" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
     </defs>
     ${figure(ANATOMY.front, 0, primary, secondary, 'FRONT', uid)}${figure(ANATOMY.back, 1100, primary, secondary, 'BACK', uid)}

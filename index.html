@@ -13,6 +13,12 @@
   <link rel="apple-touch-icon" href="icons/icon-180.png">
   <link rel="icon" href="icons/icon-192.png">
   <link rel="stylesheet" href="css/app.css">
+  <script>
+    // Paint the chosen theme and font straight away (the real setting lives with your data; this is just a fast copy).
+    try { const l = JSON.parse(localStorage.getItem('gym-look') || 'null'); if (l) { document.documentElement.dataset.theme = l.theme;
+      if (l.family) document.documentElement.style.setProperty('--font', l.family);
+      if (l.bar) document.querySelector('meta[name="theme-color"]').setAttribute('content', l.bar); } } catch (_) {}
+  </script>
 </head>
 <body>
   <div id="app"><p style="padding:40px;text-align:center;color:#8a93a6">Loading…</p></div>

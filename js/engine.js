@@ -21,7 +21,7 @@ export function validateBackup(data) {
   return { ...data, settings: data.settings || {}, core: data.core || {}, notes: data.notes || {} };
 }
 
-export const DEFAULT_SETTINGS = () => ({ startDate: todayISO(), excluded: [], pinned: {}, nextOverride: null, lastBackup: null });
+export const DEFAULT_SETTINGS = () => ({ startDate: todayISO(), excluded: [], pinned: {}, nextOverride: null, lastBackup: null, theme: 'ember', font: 'manrope' });
 export const DEFAULT_CORE = () => ({
   levels: Object.fromEntries(CORE_ORDER.map(k => [k, 1])),
   wins: Object.fromEntries(CORE_ORDER.map(k => [k, 0])),

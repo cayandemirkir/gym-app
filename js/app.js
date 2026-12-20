@@ -4,6 +4,7 @@ import { TEMPLATES, ROTATION, CORE_SKILLS, CORE_ORDER, CORE_EXTRAS, SHOULDER_PRE
 import * as E from './engine.js';
 import { muscleMap, muscleLegend } from './musclemap.js';
 import { hydrate } from './gifplayer.js';
+import { THEMES, FONTS, applyLook } from './theme.js';
 import { lineChart } from './chart.js';
 
 // ───────── state ─────────
@@ -24,6 +25,7 @@ async function load() {
   state.settings = { ...E.DEFAULT_SETTINGS(), ...(await db.get('settings', {})) };
   state.core = E.mergeCore(await db.get('core', {}));
   state.notes = await db.get('notes', {});
+  applyLook(state.settings);
   if (!(await db.get('settings'))) await saveMeta();
   if (navigator.storage && navigator.storage.persist) { try { await navigator.storage.persist(); } catch (_) {} }
 }
@@ -320,6 +322,14 @@ function renderMore() {
   return `<header class="top"><h1>More</h1></header>
   <section class="card"><h3>Next workout</h3><p class="muted small">Normally the app follows A → B → C. Override it here if you need to.</p>
     <div class="chips">${['auto', ...ROTATION].map(k => `<button class="pill ${(s.nextOverride || 'auto') === k ? 'on' : ''}" data-action="override" data-v="${k}">${k === 'auto' ? 'Auto' : k + ' · ' + TEMPLATES[k].name}</button>`).join('')}</div></section>
+  <section class="card"><h3>Appearance</h3><p class="muted small">Pick a colour theme and a font. You can change it any time.</p>
+    <div class="themes">${THEMES.map(t => `<button class="theme-opt ${s.theme === t.id ? 'on' : ''}" data-action="look-theme" data-v="${t.id}">
+      <div class="theme-prev" style="background:${t.swatch[0]}"><i style="background:${t.swatch[1]};width:80%"></i><i style="background:${t.swatch[1]};width:55%"></i><i style="background:${t.swatch[2]};width:35%"></i></div>
+      <b>${t.name}</b><span>${t.note}</span></button>`).join('')}</div>
+    <h3 class="block-h">Font</h3>
+    ${FONTS.map(f => `<button class="font-opt ${s.font === f.id ? 'on' : ''}" data-action="look-font" data-v="${f.id}" style="font-family:${f.family.replace(/"/g, "'")}">
+      <span><span class="fname">${f.name}</span><br><span class="fsample">Chest Press · 3 × 10 · 42.5 kg</span></span><span class="fbig">Aa 12</span></button>`).join('')}
+  </section>
   <section class="card"><h3>Backup</h3><p class="muted small">Your data lives only on this iPhone. Export a backup now and then (save it to Files / iCloud Drive).
     ${s.lastBackup ? `Last backup: ${fmtDate(s.lastBackup)}.` : 'No backup yet.'}</p>
     <div class="actions"><button class="btn" data-action="export">Export backup</button>
@@ -504,6 +514,8 @@ const actions = {
     state.sessions = state.sessions.filter(s => s.id !== v); await db.deleteSession(v); view.detail = null;
   }, true),
   'lib-group': (v) => { view.libGroup = v; },
+  'look-theme': async (v) => { state.settings.theme = v; applyLook(state.settings); await saveMeta(); },
+  'look-font': async (v) => { state.settings.font = v; applyLook(state.settings); await saveMeta(); },
   override: async (v) => { state.settings.nextOverride = v === 'auto' ? null : v; await saveMeta(); },
   export: async () => {
     const data = { app: 'gymapp', version: 1, exportedAt: new Date().toISOString(), sessions: state.sessions, settings: state.settings, core: state.core, notes: state.notes };
