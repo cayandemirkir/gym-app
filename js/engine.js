@@ -25,7 +25,7 @@ export function validateBackup(data) {
 export const DEFAULT_REST = () => ({ main: 120, acc: 90, core: 60 });
 export const DEFAULT_SETTINGS = () => ({
   startDate: todayISO(), excluded: [], pinned: {}, nextOverride: null, lastBackup: null, theme: 'ember', font: 'sf', profile: DEFAULT_PROFILE(),
-  lang: 'en', rest: DEFAULT_REST(), pattern: ROTATION.slice(), patternPos: null, keepAwake: true,
+  lang: 'en', rest: DEFAULT_REST(), pattern: ROTATION.slice(), patternPos: null, keepAwake: true, endSound: 'beeps',
 });
 
 // ───────── workout pattern ─────────
@@ -136,19 +136,40 @@ export function bestE1rm(exId, state, excludeId) {
   return best;
 }
 
-/** Double progression. Returns {w, r, note}. */
+/**
+ * Double progression, made gentle (ACSM 2009 progression position stand: add 2–10 % load only after you
+ * do the current load for 1–2 reps over the target in TWO sessions in a row; we take the low end).
+ * 1. Same weight, aim for +1 rep each session until every set reaches the top of the rep range.
+ * 2. Top of the range once → stay, repeat it to confirm.  Twice in a row (same weight) → weight up.
+ * 3. Weight up by a small step (≈ 2–6 %): 2.5 kg on machines below 100 kg, otherwise the exercise's own step;
+ *    then start again from the bottom of the range.
+ * 4. Clearly too heavy (2+ reps under the range) → one small step lighter.
+ * Returns {w, r, note}.
+ */
 export function strengthTarget(exId, reps, block, state) {
   const [lo, hi] = reps;
   const ex = EX[exId];
-  const h = history(exId, state, { blocks: block === 'finisher' ? ['finisher'] : ['main'] })[0];
+  const hs = history(exId, state, { blocks: block === 'finisher' ? ['finisher'] : ['main'] });
+  const h = hs[0];
   if (!h) return { w: '', r: hi, note: block === 'finisher' ? 'Light weight, smooth reps' : `First time: pick a weight you could lift ~${hi + 3}×, stop at ${hi}` };
-  const topW = Math.max(...h.sets.map(s => +s.w || 0));
+  const top = (x) => Math.max(...x.sets.map(s => +s.w || 0));
+  const hitTop = (x) => { const w = top(x); const at = x.sets.filter(s => (+s.w || 0) === w); return at.length >= 2 && at.every(s => +s.r >= hi); };
+  const topW = top(h);
   const atTop = h.sets.filter(s => (+s.w || 0) === topW);
   const minReps = Math.min(...atTop.map(s => +s.r));
-  const inc = ex.inc || 2.5;
-  if (atTop.length >= 2 && minReps >= hi) return { w: round(topW + inc), r: lo, note: `↑ You hit ${hi} reps last time. Weight up!` };
-  if (minReps < lo - 2 && topW > inc) return { w: round(topW - inc), r: lo, note: 'Slightly lighter, own the reps' };
+  const step = loadStep(ex, topW);
+  if (hitTop(h)) {
+    const prev = hs[1];
+    if (prev && top(prev) === topW && hitTop(prev)) return { w: round(topW + step), r: lo, note: `↑ ${hi} reps two sessions in a row. Small step up: +${step} kg` };
+    return { w: topW || '', r: hi, note: `Top of the range! Do it once more at this weight, then it goes up` };
+  }
+  if (minReps < lo - 2 && topW > step) return { w: round(topW - step), r: lo, note: 'Slightly lighter, own the reps' };
   return { w: topW || '', r: Math.min(hi, Math.max(lo, minReps + 1)), note: minReps >= lo ? 'Same weight, beat last time by 1 rep' : 'Same weight, aim for the bottom of the range' };
+}
+/** Smallest sensible load jump: machines (5 kg steps in the library) go up 2.5 kg until 100 kg. */
+export function loadStep(ex, w) {
+  const inc = ex?.inc || 2.5;
+  return inc >= 5 && w < 100 ? 2.5 : inc;
 }
 const round = (x) => Math.round(x * 4) / 4;
 

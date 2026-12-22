@@ -40,13 +40,31 @@ test('a long break does not rotate the main lift', () => {
   assert.equal(E.pickExercise(slot, st, 1), before);
 });
 
-test('double progression: all sets at the top of the range → weight up', () => {
+test('gentle progression: top of the range once → same weight; twice in a row → small step up', () => {
   const st = freshState();
   const s = doSession(st, 'A', { w: 40, r: 12 });
   const main = s.items.find(i => i.block === 'main');
-  const t = E.strengthTarget(main.exId, [8, 12], 'main', st);
-  assert.ok(t.w > 40, `expected more than 40, got ${t.w}`);
-  assert.equal(t.r, 8);
+  let t = E.strengthTarget(main.exId, [8, 12], 'main', st);
+  assert.equal(t.w, 40); assert.equal(t.r, 12);
+  doSession(st, 'B'); doSession(st, 'C');
+  doSession(st, 'A', { w: 40, r: 12 });
+  t = E.strengthTarget(main.exId, [8, 12], 'main', st);
+  assert.equal(t.w, 42.5, 'machine goes up 2.5 kg, not 5'); assert.equal(t.r, 8);
+});
+
+test('gentle progression: a top-of-range session after a weaker one does not raise the weight yet', () => {
+  const st = freshState();
+  const s = doSession(st, 'A', { w: 40, r: 10 });
+  doSession(st, 'B'); doSession(st, 'C');
+  doSession(st, 'A', { w: 40, r: 12 });
+  const t = E.strengthTarget(s.items.find(i => i.block === 'main').exId, [8, 12], 'main', st);
+  assert.equal(t.w, 40);
+});
+
+test('load step: 2.5 kg on machines below 100 kg, own step otherwise', () => {
+  assert.equal(E.loadStep({ inc: 5 }, 40), 2.5);
+  assert.equal(E.loadStep({ inc: 5 }, 120), 5);
+  assert.equal(E.loadStep({ inc: 2 }, 14), 2);
 });
 
 test('double progression: inside the range → same weight, one more rep', () => {
