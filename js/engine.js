@@ -21,7 +21,54 @@ export function validateBackup(data) {
   return { ...data, settings: data.settings || {}, core: data.core || {}, notes: data.notes || {} };
 }
 
-export const DEFAULT_SETTINGS = () => ({ startDate: todayISO(), excluded: [], pinned: {}, nextOverride: null, lastBackup: null, theme: 'ember', font: 'sf', profile: DEFAULT_PROFILE() });
+// Settings added in later versions get their defaults here, so older saved settings keep working unchanged.
+export const DEFAULT_REST = () => ({ main: 120, acc: 90, core: 60 });
+export const DEFAULT_SETTINGS = () => ({
+  startDate: todayISO(), excluded: [], pinned: {}, nextOverride: null, lastBackup: null, theme: 'ember', font: 'sf', profile: DEFAULT_PROFILE(),
+  lang: 'en', rest: DEFAULT_REST(), pattern: ROTATION.slice(), patternPos: null, keepAwake: true,
+});
+
+// ───────── workout pattern ─────────
+// The order of workouts, e.g. A-B-C or A-C-A-C-B (fewer leg days). patternPos = the place of the NEXT workout.
+// When patternPos isn't saved yet (older versions), it is worked out from your last workout, exactly like before.
+export const PATTERN_PRESETS = [['A', 'B', 'C'], ['A', 'C', 'B'], ['A', 'C', 'A', 'C', 'B'], ['A', 'B', 'A', 'C'], ['A', 'C', 'A', 'C', 'B', 'A', 'C', 'A', 'C', 'B']];
+export function patternOf(state) {
+  const p = state.settings.pattern;
+  return Array.isArray(p) && p.length && p.every(k => ROTATION.includes(k)) ? p : ROTATION;
+}
+export function patternPos(state) {
+  const p = patternOf(state);
+  const pos = state.settings.patternPos;
+  if (Number.isInteger(pos) && pos >= 0) return pos % p.length;
+  const d = strengthDone(state);
+  if (!d.length) return 0;
+  const i = p.indexOf(d[d.length - 1].template);
+  return i < 0 ? 0 : (i + 1) % p.length;
+}
+/** After a finished A/B/C workout: step to the place after it (the next match from where you were, so picking another workout keeps the order). */
+export function advancePattern(tplKey, state) {
+  const p = patternOf(state); const pos = patternPos(state);
+  for (let k = 0; k < p.length; k++) {
+    const i = (pos + k) % p.length;
+    if (p[i] === tplKey) { state.settings.patternPos = (i + 1) % p.length; return; }
+  }
+  state.settings.patternPos = pos;
+}
+/** New pattern: the workout that was coming up next stays next if it's in the new pattern. */
+export function setPattern(pattern, state) {
+  const nextT = nextTemplate({ ...state, settings: { ...state.settings, nextOverride: null } });
+  state.settings.pattern = pattern.slice();
+  const i = pattern.indexOf(nextT);
+  state.settings.patternPos = i < 0 ? 0 : i;
+}
+
+/** Rest after a set: your settings for main lifts / other exercises / core; finisher stays short. */
+export function restFor(item, settings) {
+  const r = { ...DEFAULT_REST(), ...(settings?.rest || {}) };
+  if (item.block === 'core') return +r.core || 60;
+  if (item.block === 'finisher') return item.rest || 40;
+  return slotFor(item)?.role === 'main' ? +r.main || 120 : +r.acc || 90;
+}
 export const DEFAULT_CORE = () => ({
   levels: Object.fromEntries(CORE_ORDER.map(k => [k, 1])),
   wins: Object.fromEntries(CORE_ORDER.map(k => [k, 0])),
@@ -44,10 +91,7 @@ export function phaseFor(count) { return count < 15 ? 1 : count < 30 ? 2 : 3; }
 
 export function nextTemplate(state) {
   if (state.settings.nextOverride) return state.settings.nextOverride;
-  const d = strengthDone(state);
-  if (!d.length) return 'A';
-  const last = d[d.length - 1].template;
-  return ROTATION[(ROTATION.indexOf(last) + 1) % ROTATION.length];
+  return patternOf(state)[patternPos(state)];
 }
 
 const available = (ids, state) => {
@@ -211,7 +255,7 @@ export function alternatives(item, state) {
     CORE_EXTRAS.forEach(x => ids.push(x.ex));
   } else {
     const slot = slotFor(item);
-    if (slot) ids = slot.options.slice();
+    if (slot) ids = [...slot.options, ...(slot.alts || [])]; // alts: extra swap choices that are never picked automatically
     else for (const k of ROTATION) for (const s of TEMPLATES[k].slots) if (s.options && s.options.includes(item.exId)) ids.push(...s.options);
   }
   return [...new Set(ids)].filter(id => id !== item.exId);
@@ -247,6 +291,7 @@ export function finishSession(sess, state) {
     if (!isCoreOnly(sess)) state.core.pointer = (state.core.pointer + coreItems.filter(i => !i.added).length) % CORE_ORDER.length;
     events.push(...countCoreSession(coreItems.some(it => it.sets.some(x => x.done)), state));
   }
+  if (ROTATION.includes(sess.template)) advancePattern(sess.template, state);
   sess.status = 'done';
   sess.endedAt = Date.now();
   sess.durationMin = Math.round((sess.endedAt - sess.startedAt) / 60000);
@@ -346,14 +391,36 @@ export function sessionMinutes(s) {
   return typeof s.durationMin === 'number' ? s.durationMin : null;
 }
 
+/**
+ * Warm-up numbers. With distance: average speed and pace. Calories on the treadmill use the ACSM metabolic
+ * equations (walking: VO2 = 3.5 + 0.1·S + 1.8·S·G, running from 8 km/h: VO2 = 3.5 + 0.2·S + 0.9·S·G,
+ * S = m/min, G = incline as a fraction; 1 L O2 ≈ 5 kcal). Other machines: MET × resting burn × time.
+ */
+export function warmupStats(w, profile = DEFAULT_PROFILE()) {
+  const min = w?.sec > 0 ? w.sec / 60 : +w?.minutes || 0; // sec: exact time from the warm-up timer
+  if (!min) return { min: 0, kmh: null, pace: null, kcal: 0 };
+  const km = +w.km || 0;
+  const kmh = km > 0 ? km / (min / 60) : null;
+  const pace = km > 0 ? min / km : null; // minutes per km
+  let kcal;
+  if (w.exId === 'treadmill' && kmh) {
+    const S = (km * 1000) / min; const G = Math.max(0, +w.incline || 0) / 100;
+    const vo2 = kmh >= 8 ? 3.5 + 0.2 * S + 0.9 * S * G : 3.5 + 0.1 * S + 1.8 * S * G;
+    kcal = (vo2 * (+profile.weightKg || 70) / 1000) * 5 * min;
+  } else {
+    kcal = restKcalPerHour(profile) * (MET.warmup[w.exId] || 4.3) * min / 60;
+  }
+  return { min, kmh, pace, kcal: Math.round(kcal) };
+}
+
 export function sessionCalories(s, profile) {
   const mins = sessionMinutes(s);
   if (mins == null) return null;
   const rph = restKcalPerHour(profile);
   const core = isCoreOnly(s);
   const warm = !core && s.warmup?.done ? Math.min(+s.warmup.minutes || 0, mins) : 0;
-  const warmMet = MET.warmup[s.warmup?.exId] || 4.3;
-  const kcal = rph * (warmMet * warm + (core ? MET.core : MET.strength) * (mins - warm) + MET.core * (s.coreMin || 0)) / 60;
+  const warmKcal = warm ? warmupStats(warm < (+s.warmup.minutes || 0) ? { ...s.warmup, minutes: warm, sec: null } : s.warmup, profile).kcal : 0;
+  const kcal = warmKcal + rph * ((core ? MET.core : MET.strength) * (mins - warm) + MET.core * (s.coreMin || 0)) / 60;
   return Math.round(kcal);
 }
 

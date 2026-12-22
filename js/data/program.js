@@ -4,6 +4,8 @@
 // role 'acc'   → rotates every time this workout comes around (variety).
 // phase        → slot is added from that phase (1: sessions 1–15 = 5 exercises, 2: 16–30 = 6, 3: 31+ = 7).
 // Every slot has ≥3 options, so the Swap sheet always offers ≥2 alternatives.
+// alts → extra choices shown only in the Swap sheet. They are never picked automatically, so adding one
+//         doesn't change which exercise the rotation gives you (options must stay as they are for that reason).
 
 export const WARMUP_MACHINES = ['treadmill', 'bike', 'rower', 'cross_trainer', 'stair_climber', 'recumbent_bike'];
 
@@ -13,17 +15,17 @@ export const TEMPLATES = {
     shoulderPrep: true,
     slots: [
       { id: 'A_chest_main', name: 'Chest press', role: 'main', phase: 1, sets: 3, reps: [8, 12], rest: 120,
-        options: ['chest_press_machine', 'db_bench_neutral', 'cable_chest_press', 'incline_chest_press_machine'] },
+        options: ['chest_press_machine', 'db_bench_neutral', 'cable_chest_press', 'incline_chest_press_machine'], alts: ['pec_deck'] },
       { id: 'A_vpull_main', name: 'Vertical pull', role: 'main', phase: 1, sets: 3, reps: [8, 12], rest: 120,
-        options: ['lat_pulldown_vbar', 'one_arm_pulldown', 'lat_pulldown_underhand'] },
+        options: ['lat_pulldown_vbar', 'one_arm_pulldown', 'lat_pulldown_underhand'], alts: ['reverse_pec_deck'] },
       { id: 'A_chest_iso', name: 'Chest fly', role: 'acc', phase: 1, sets: 3, reps: [10, 15], rest: 75,
         options: ['pec_deck', 'cable_fly', 'low_cable_fly'] },
       { id: 'A_row', name: 'Row', role: 'acc', phase: 1, sets: 3, reps: [10, 12], rest: 90,
-        options: ['seated_cable_row', 'row_machine', 'incline_db_row'] },
+        options: ['seated_cable_row', 'row_machine', 'incline_db_row'], alts: ['reverse_pec_deck'] },
       { id: 'A_posture', name: 'Posture / rear shoulder', role: 'acc', phase: 1, sets: 3, reps: [12, 15], rest: 60,
         options: ['face_pull', 'reverse_pec_deck', 'straight_arm_pulldown'] },
       { id: 'A_incline', name: 'Upper chest', role: 'acc', phase: 2, sets: 3, reps: [10, 12], rest: 90,
-        options: ['incline_chest_press_machine', 'incline_db_press_neutral', 'low_cable_fly'] },
+        options: ['incline_chest_press_machine', 'incline_db_press_neutral', 'low_cable_fly'], alts: ['pec_deck'] },
       { id: 'A_lowback', name: 'Lower back', role: 'acc', phase: 3, sets: 2, reps: [10, 15], rest: 60,
         options: ['back_extension', 'db_rdl', 'hip_thrust_machine'] },
     ],

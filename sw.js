@@ -1,7 +1,7 @@
 // Service worker: makes the app work offline in the gym.
 // It only caches app files and images. Your workout data lives in IndexedDB and is never touched here.
 // Bump VERSION whenever you change app files so phones pick up the update.
-const VERSION = 'v8';
+const VERSION = 'v9';
 const APP = 'gym-app-' + VERSION;
 const IMG = 'gym-img-v1';
 const IMG_MAX = 300; // keep the image cache from growing forever
@@ -14,7 +14,7 @@ async function trim(cache) {
 }
 const FILES = [
   './', './index.html', './manifest.webmanifest', './css/app.css',
-  './js/app.js', './js/db.js', './js/engine.js', './js/musclemap.js', './js/chart.js', './js/gifplayer.js', './js/theme.js',
+  './js/app.js', './js/db.js', './js/engine.js', './js/musclemap.js', './js/chart.js', './js/gifplayer.js', './js/theme.js', './js/i18n.js', './js/sound.js',
   ...['inter', 'plus-jakarta-sans', 'dm-sans'].flatMap(f => [`./fonts/${f}-latin.woff2`, `./fonts/${f}-latin-ext.woff2`]),
   './js/data/exercises.js', './js/data/program.js', './js/data/anatomy.js',
   './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png',

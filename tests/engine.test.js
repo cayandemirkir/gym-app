@@ -181,3 +181,69 @@ test('calories: 60 min of weights at 68 kg ≈ 240 kcal (MET 3.5)', () => {
   const male = E.sessionCalories(s, { weightKg: 68, heightCm: 169, age: 34, sex: 'm' });
   assert.ok(male > 220 && male < 250, String(male));
 });
+
+test('old saved settings (no pattern saved) keep the A → B → C order from the last workout', () => {
+  const st = freshState();
+  doSession(st, 'A'); doSession(st, 'B');
+  // simulate settings saved by an older version: no pattern / patternPos keys
+  delete st.settings.pattern; delete st.settings.patternPos;
+  assert.equal(E.nextTemplate(st), 'C');
+});
+
+test('pattern A-C-A-C-B repeats with fewer leg days', () => {
+  const st = freshState();
+  E.setPattern(['A', 'C', 'A', 'C', 'B'], st);
+  const seen = [];
+  for (let i = 0; i < 7; i++) { const t = E.nextTemplate(st); seen.push(t); doSession(st, t); }
+  assert.deepEqual(seen, ['A', 'C', 'A', 'C', 'B', 'A', 'C']);
+});
+
+test('doing a different workout than planned keeps the pattern going from there', () => {
+  const st = freshState();
+  E.setPattern(['A', 'B', 'C'], st);
+  doSession(st, 'C'); // planned A, did C
+  assert.equal(E.nextTemplate(st), 'A');
+});
+
+test('changing the pattern keeps the next workout when it is in the new pattern', () => {
+  const st = freshState();
+  doSession(st, 'A'); // next would be B
+  E.setPattern(['A', 'C', 'A', 'C', 'B'], st);
+  assert.equal(E.nextTemplate(st), 'B');
+});
+
+test('rest times come from settings: main lifts, other exercises, core', () => {
+  const st = freshState();
+  const s = E.buildSession('B', st);
+  const main = s.items.find(i => i.block === 'main' && E.slotFor(i)?.role === 'main');
+  const acc = s.items.find(i => i.block === 'main' && E.slotFor(i)?.role === 'acc');
+  const core = s.items.find(i => i.block === 'core');
+  assert.equal(E.restFor(main, st.settings), 120);
+  assert.equal(E.restFor(acc, st.settings), 90);
+  assert.equal(E.restFor(core, st.settings), 60);
+  st.settings.rest = { main: 150, acc: 75, core: 45 };
+  assert.deepEqual([E.restFor(main, st.settings), E.restFor(acc, st.settings), E.restFor(core, st.settings)], [150, 75, 45]);
+  assert.equal(E.restFor(main, {}), 120); // old settings without rest
+});
+
+test('pec fly and rear delt fly machines are swap choices but never picked automatically', () => {
+  const st = freshState();
+  const s = E.buildSession('A', st);
+  const chest = s.items.find(i => i.slotId === 'A_chest_main');
+  const row = s.items.find(i => i.slotId === 'A_row');
+  assert.ok(E.alternatives(chest, st).includes('pec_deck'));
+  assert.ok(E.alternatives(row, st).includes('reverse_pec_deck'));
+  assert.equal(chest.exId, 'chest_press_machine');
+});
+
+test('warm-up: treadmill 8 min, 1 km at 0% (7.5 km/h walk) → ACSM calories', () => {
+  const r = E.warmupStats({ exId: 'treadmill', minutes: 8, km: 1, incline: 0 }, { weightKg: 68 });
+  assert.equal(r.kmh, 7.5);
+  assert.equal(r.pace, 8);
+  // S = 125 m/min → VO2 = 3.5 + 12.5 = 16 ml/kg/min → 16 × 68 / 1000 × 5 × 8 = 43.5 kcal
+  assert.equal(r.kcal, 44);
+  const run = E.warmupStats({ exId: 'treadmill', minutes: 10, km: 1.5, incline: 1 }, { weightKg: 68 });
+  assert.ok(run.kcal > 80 && run.kcal < 120, run.kcal);
+  // no distance: MET × time like before
+  assert.equal(E.warmupStats({ exId: 'treadmill', minutes: 8 }, { weightKg: 68 }).kcal, Math.round(68 * 4.3 * 8 / 60));
+});
