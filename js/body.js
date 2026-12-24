@@ -41,20 +41,26 @@ export function muscleSets(sessions, ids) {
 /** 0 none · 1 a little (under 4 sets) · 2 good (4–9) · 3 a lot (10+). About 4 weekly sets is where muscle growth becomes measurable. */
 export const setLevel = (n) => (n <= 0 ? 0 : n < 4 ? 1 : n < 10 ? 2 : 3);
 
+/** Every record so far, same rule as the Wins at the end of a workout: Map of session id → { item index: index of the record set }. */
+export function recordMap(state) {
+  const best = {}; const out = new Map();
+  for (const s of done(state)) {
+    const top = {}; const rec = {};
+    s.items.forEach((it, k) => {
+      if (it.block === 'core') return;
+      const v = it.sets.map(x => (x.done ? e1rm(+x.w, +x.r) : 0)); const now = Math.max(0, ...v);
+      if (best[it.exId] > 0 && now > best[it.exId]) rec[k] = v.indexOf(now);
+      if (it.block === 'main' || it.block === 'finisher') top[it.exId] = Math.max(top[it.exId] || 0, now);
+    });
+    for (const k in top) best[k] = Math.max(best[k] || 0, top[k]);
+    out.set(s.id, rec);
+  }
+  return out;
+}
+
 export function weekSummary(state, offset = 0, now = new Date()) {
   const range = weekRange(offset, now); const list = inRange(state, range);
-  // records: walk through all workouts in order and keep the best of each exercise (same rule as the Wins)
-  let records = 0; const best = {};
-  for (const s of done(state)) {
-    const inWeek = list.includes(s); const top = {};
-    for (const it of s.items) {
-      if (it.block === 'core') continue;
-      const now1 = Math.max(0, ...it.sets.filter(x => x.done).map(x => e1rm(+x.w, +x.r)));
-      if (inWeek && best[it.exId] > 0 && now1 > best[it.exId]) records++;
-      if (it.block === 'main' || it.block === 'finisher') top[it.exId] = Math.max(top[it.exId] || 0, now1);
-    }
-    for (const k in top) best[k] = Math.max(best[k] || 0, top[k]);
-  }
+  const rec = recordMap(state); const records = list.reduce((n, s) => n + Object.keys(rec.get(s.id)).length, 0);
   const st = list.map(sessionStats);
   return { ...range, sessions: list, workouts: list.length, minutes: list.reduce((n, s) => n + (sessionMinutes(s) || 0), 0),
     sets: st.reduce((n, x) => n + x.sets, 0), volume: st.reduce((n, x) => n + x.volume, 0), records };

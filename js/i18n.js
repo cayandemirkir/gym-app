@@ -150,7 +150,10 @@ const TR = {
   'Best match: opposite muscles': 'En uygunu: karşıt kaslar',
   'Do {x} back to back with:': '{x} ile arka arkaya yapılacak hareket:',
   'No other open exercise to pair with.': 'Eşleştirecek başka açık hareket yok.',
+  // history
+  'Previous month': 'Önceki ay', 'Next month': 'Sonraki ay', 'Pick a month': 'Ay seç', 'No workouts in this month.': 'Bu ayda antrenman yok.', 'Show all workouts ({n})': 'Bütün antrenmanları göster ({n})', 'Show only {m}': 'Yalnızca {m}', 'Workouts': 'Antrenmanlar', 'Best': 'En iyi', 'kg in total': 'toplam kg',
   // workout screen
+  'Sets': 'Setler', 'Add a set': 'Set ekle', 'Remove a set': 'Set sil', 'Remove set {n}?': '{n}. set silinsin mi?', 'You already finished this set: {x}.': 'Bu seti tamamlamıştın: {x}.', 'Remove': 'Sil',
   'More options': 'Diğer seçenekler', 'Previous exercise': 'Önceki hareket', 'Next exercise': 'Sıradaki hareket', 'New record!': 'Yeni rekor!', 'Finish set {n}': '{n}. seti bitir',
   'Skip rest': 'Dinlenmeyi geç', 'No timer ✓': 'Sayaçsız ✓', 'Undo set': 'Seti geri al', 'Exercise done': 'Hareket tamam', 'All sets done': 'Bütün setler tamam', 'Goal': 'Hedef', 'Last time': 'Geçen sefer', 'My note': 'Notum', 'Workout': 'Antrenman',
   'Add a core exercise': 'Core hareketi ekle', 'Again': 'Tekrar', 'Age': 'Yaş', 'All sessions': 'Tüm seanslar',

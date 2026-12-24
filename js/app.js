@@ -13,7 +13,7 @@ import * as sound from './sound.js';
 
 // ───────── state ─────────
 const state = { sessions: [], settings: E.DEFAULT_SETTINGS(), core: E.DEFAULT_CORE(), notes: {} };
-const view = { tab: 'today', detail: null, openUid: null, sheet: null, summary: null, libGroup: 'All', histMode: 'sessions', slide: {}, histOpen: {}, cal: null, calDay: null, coreDraft: null, toast: null, patDraft: null, sel: null, pr: null, bodyWeek: 0, bodyMode: 'worked', metric: 'weight' };
+const view = { tab: 'today', detail: null, openUid: null, sheet: null, summary: null, libGroup: 'All', histMode: 'sessions', slide: {}, histOpen: {}, cal: null, coreDraft: null, toast: null, patDraft: null, sel: null, pr: null, bodyWeek: 0, bodyMode: 'worked', metric: 'weight', histAll: false, histGroup: 'All', scrolls: [] };
 const rest = { endAt: 0, label: '', total: 0, said: 0 };
 // Timer for timed exercises (plank, carries…): phase 'count' = 3-2-1, phase 'run' = counting down the chosen time.
 const hold = { uid: null, phase: null, secs: 0, countEnd: 0, startAt: 0, endAt: 0, shown: 0 };
@@ -218,25 +218,28 @@ const shortName = (id) => exName(id).split(' (')[0];
 const blockName = (b) => ({ main: t('Main block'), core: t('Core'), extra: focusName(), finisher: t('Finisher') }[b]);
 const hasWeight = (it) => it.block !== 'core' || EX[it.exId].inc > 0;
 const setText = (it, x) => `${+x.w ? `${+x.w} kg × ` : ''}${x.r}${unitS(it)}`;
+const chipText = (it, x) => `${+x.w ? `${+x.w} × ` : ''}${x.r}${unitS(it)}`; // the kg is written right below
 const targetText = (it) => `${it.sets.length} × ${it.block === 'core' ? it.target.r + unitS(it) + sideTxt(it) : (it.reps || []).join('–')}`;
 const steps = (s) => [...(E.isCoreOnly(s) ? [] : ['warmup']), ...s.items.map(i => i.uid)];
 
 function sessionParts(s) {
   const now = focusNow(s); const { it, i, set, warm } = now;
-  const resting = !warm && !now.picked && rest.endAt > Date.now();
+  const resting = !warm && !now.picked && !!set && rest.endAt > Date.now();
   const total = s.items.reduce((n, x) => n + x.sets.length, 0);
   const doneN = s.items.reduce((n, x) => n + x.sets.filter(y => y.done).length, 0);
   const all = steps(s); const at = all.indexOf(view.openUid);
   const arrow = (d) => `<button class="fx-arrow" data-action="go" data-v="${all[at + d] || ''}" ${all[at + d] ? '' : 'disabled'} aria-label="${d < 0 ? t('Previous exercise') : t('Next exercise')}">${d < 0 ? '‹' : '›'}</button>`;
-  const title = (name, sub) => `<div class="fx-title">${arrow(-1)}<div><h1>${name}</h1><div class="sub">${sub}</div></div>${arrow(1)}</div>`;
+  const title = (name, sub) => `<div class="fx-title">${arrow(-1)}<div><h1>${name}</h1><div class="sub"><i class="b-dot b-${it ? it.block : 'warm'}"></i>${sub}</div></div>${arrow(1)}</div>`;
   const top = `<header class="fx-top"><div><b>${tplName(s.template)}</b><span>${t('{a}/{b} sets', { a: doneN, b: total })}</span></div>
     <button class="btn ghost sm" data-action="open-plan">${t('Exercises')}</button><button class="btn ghost sm" data-action="open-more" aria-label="${t('More options')}">⋯</button></header>
-    <div class="fx-segs">${s.items.map(x => `<i class="${x.uid === view.openUid ? 'on' : ''}" style="flex-grow:${x.sets.length}"><u style="width:${x.sets.length ? x.sets.filter(y => y.done).length / x.sets.length * 100 : 0}%"></u></i>`).join('')}</div>`;
+    <div class="fx-segs">${all.map(id => { const x = s.items.find(y => y.uid === id); const n = x ? x.sets.filter(y => y.done).length / (x.sets.length || 1) : +!!s.warmup.done;
+      return `<i class="b-${x ? x.block : 'warm'} ${id === view.openUid ? 'on' : ''}"><u style="width:${n * 100}%"></u></i>`; }).join('')}</div>`;
   if (warm) return { top, ex: title(t('Warm-up'), exName(warm.exId).split(' (')[0]) + `<div class="fx-warm-img">${anim(warm.exId, 'large')}</div>`, work: warmBody(s), info: '', dock: warmDock(s, all[at + 1]) };
 
   const wi = now.picked ? -1 : warmIdx(it); const mate = E.mateOf(s, it);
-  const warmChips = (it.sets.some(x => x.done) ? [] : it.warm || []).map((x, k) => (x.done || warmIdx(it) >= 0 ? `<button class="${x.done ? 'done' : ''} ${k === wi ? 'on' : ''}" data-action="warmset" data-uid="${it.uid}" data-i="${k}"><small>${t('Light')}</small>${x.done ? '✓ ' : ''}${x.w} kg × ${x.r}</button>` : '')).join('');
-  const chips = `<div class="fx-chips">${warmChips}${it.sets.map((x, k) => `<button class="${x.done ? 'done' : ''} ${k === i && wi < 0 ? 'on' : ''}" data-action="pick-set" data-uid="${it.uid}" data-i="${k}"><small>${t('Set {n}', { n: k + 1 })}${E.isRecord(s, it, k, state) ? ' 🏆' : ''}</small>${x.done ? `✓ ${setText(it, x)}` : setText(it, x)}</button>`).join('')}</div>`;
+  const warmChips = (it.sets.some(x => x.done) ? [] : it.warm || []).map((x, k) => (x.done || warmIdx(it) >= 0 ? `<button class="${x.done ? 'done' : ''} ${k === wi ? 'on' : ''}" data-action="warmset" data-uid="${it.uid}" data-i="${k}"><small>${t('Light')}</small>${x.done ? '✓ ' : ''}${x.w} × ${x.r}</button>` : '')).join('');
+  const chips = `<div class="fx-sets"><div class="fx-chips">${warmChips}${it.sets.map((x, k) => `<button class="${x.done ? 'done' : ''} ${k === i && wi < 0 ? 'on' : ''}" data-action="pick-set" data-uid="${it.uid}" data-i="${k}"><small>${t('Set {n}', { n: k + 1 })}${E.isRecord(s, it, k, state) ? ' 🏆' : ''}</small>${x.done ? '✓ ' : ''}${chipText(it, x)}</button>`).join('')}</div>
+    <div class="fx-pm" role="group" aria-label="${t('Sets')}"><small>${t('Sets')}</small><button data-action="rm-set" data-uid="${it.uid}" ${it.sets.length > 1 ? '' : 'disabled'} aria-label="${t('Remove a set')}">−</button><button data-action="add-set" data-uid="${it.uid}" aria-label="${t('Add a set')}">+</button></div></div>`;
   const pr = view.pr && !now.picked ? `<div class="fx-pr" role="status"><span>🏆</span><div><b>${t('New record!')} ${view.pr.text}</b><small>${esc(view.pr.name)}</small></div></div>` : '';
   let work; let dock;
   if (resting) {
@@ -274,7 +277,7 @@ function sessionParts(s) {
 }
 /** While a number changes under + / − or the keyboard, only the small labels above follow. */
 function syncChips(it) {
-  document.querySelectorAll('.fx-chips [data-action=pick-set]').forEach((b, k) => { const x = it.sets[k]; if (x) b.lastChild.nodeValue = (x.done ? '✓ ' : '') + setText(it, x); });
+  document.querySelectorAll('.fx-chips [data-action=pick-set]').forEach((b, k) => { const x = it.sets[k]; if (x) b.lastChild.nodeValue = (x.done ? '✓ ' : '') + chipText(it, x); });
 }
 /** The whole workout as a list (sheet): jump to any exercise, add one, or finish. */
 function planSheet(s) {
@@ -282,7 +285,7 @@ function planSheet(s) {
   const row = (id, exId, sub, ok) => `<div class="card row link ${view.openUid === id ? 'cur' : ''}" data-action="go" data-v="${id}">${anim(exId, 'thumb')}<div class="ex-title"><div class="ex-name">${id === 'warmup' ? t('Warm-up') : exName(exId)}</div><div class="ex-sub">${sub}</div></div><span class="check ${ok ? 'on' : ''}">✓</span></div>`;
   return `<h2>${t('Exercises')}</h2>
     ${E.isCoreOnly(s) ? '' : row('warmup', s.warmup.exId, exName(s.warmup.exId).split(' (')[0], s.warmup.done)}
-    ${s.items.map(it => { const paired = it.ss && s.items[s.items.indexOf(it) - 1]?.ss === it.ss; const h = paired || it.block === block ? '' : `<h3 class="block-h">${blockName(it.block)}</h3>`; if (!paired) block = it.block;
+    ${s.items.map(it => { const paired = it.ss && s.items[s.items.indexOf(it) - 1]?.ss === it.ss; const h = paired || it.block === block ? '' : `<h3 class="block-h"><i class="b-dot b-${it.block}"></i>${blockName(it.block)}</h3>`; if (!paired) block = it.block;
       return h + row(it.uid, it.exId, `${it.ss ? `<b class="ss">⇄ ${t('Superset')}</b> · ` : ''}${targetText(it)}${it.block !== 'core' && +it.target.w ? ` · ${it.target.w} kg` : ''} · ${it.sets.filter(x => x.done).length}/${it.sets.length}`, isDone(it)); }).join('')}
     <div class="add-row"><button class="btn ghost add-core" data-action="add-main">${t('+ Main exercise')}</button>
     <button class="btn ghost add-core" data-action="add-core">${t('+ {x} exercise', { x: focusName().toLowerCase() === 'core' ? 'Core' : focusName() })}</button></div>
@@ -302,7 +305,7 @@ function moreSheet(s) {
   const { it } = focusNow(s);
   const b = (a, label, x = '') => `<button class="menu-row ${x.includes('danger') ? 'danger' : ''}" data-action="${a}" ${it ? `data-uid="${it.uid}" data-v="${it.exId}"` : ''}>${label}</button>`;
   return `${it ? `<h2>${exName(it.exId)}</h2><div class="menu">
-      ${b('info', t('How-to'))}${b('swap', t('Swap'))}${b('add-set', t('+ Set'))}${it.sets.length > 1 ? b('rm-set', t('− Set')) : ''}
+      ${b('info', t('How-to'))}${b('swap', t('Swap'))}
       ${it.block === 'core' && !it.easy && it.coreLevel > 1 ? b('easy', t('Easy day')) : ''}
       ${E.mateOf(s, it) ? b('ss-off', t('Undo superset')) : !isDone(it) && s.items.length > 1 ? b('superset', t('Make a superset')) : ''}
       ${HAS_3D.has(it.exId) ? b('toggle-3d', use3d(it.exId) ? t('Old animation') : t('3D view')) : ''}
@@ -472,76 +475,108 @@ function confetti() {
 
 // ───────── HISTORY ─────────
 const dayKey = (d) => E.localDay(d);
-function sessRow(s) {
-  const st = E.sessionStats(s);
-  return `<div class="card row link" data-action="sess" data-v="${s.id}">
-    <div class="badge-l ${E.isCoreOnly(s) ? 'core' : ''}">${E.isCoreOnly(s) ? '◎' : s.template}</div><div class="ex-title"><div class="ex-name">${tplName(s.template)}</div>
-    <div class="ex-sub">${fmtDate(s.date)} · ${[timeKcal(s), plural(st.sets, '{n} set', '{n} sets')].filter(Boolean).join(' · ')}</div></div><span class="chev">›</span></div>`;
+/** Colour class of a workout: A, B, C or core. */
+const typeCls = (s) => (E.isCoreOnly(s) ? 'tcore' : 't' + s.template);
+/** One workout in the list: date on the left, coloured by the kind of workout. */
+function sessRow(s, rec) {
+  const st = E.sessionStats(s); const n = Object.keys(rec.get(s.id) || {}).length; const d = new Date(s.date); const m = E.sessionMinutes(s);
+  return `<button class="h-row ${typeCls(s)}" data-action="sess" data-v="${s.id}"><span class="h-date"><b>${d.getDate()}</b><small>${fmtDate(s.date, { weekday: 'short' })}</small></span>
+    <span class="h-main"><b>${tplName(s.template)}</b><small>${[m != null ? `${m} ${t('min')}` : '', plural(st.sets, '{n} set', '{n} sets')].filter(Boolean).join(' · ')}</small></span>
+    ${n ? `<span class="h-rec">🏆 ${n}</span>` : ''}<span class="chev">›</span></button>`;
 }
-function calendar(d) {
-  const now = new Date();
-  const cal = view.cal || (view.cal = { y: now.getFullYear(), m: now.getMonth() });
+function calendar(d, cal) {
   const byDay = {};
   for (const s of d) (byDay[dayKey(new Date(s.date))] ||= []).push(s);
   const first = new Date(cal.y, cal.m, 1); const lead = (first.getDay() + 6) % 7; const days = new Date(cal.y, cal.m + 1, 0).getDate();
-  const today = dayKey(now);
+  const now = new Date(); const today = dayKey(now); const oldest = new Date(d[d.length - 1].date);
+  const canBack = first > oldest; const canNext = cal.y * 12 + cal.m < now.getFullYear() * 12 + now.getMonth();
   let cells = '';
   for (let i = 0; i < lead; i++) cells += '<span></span>';
+  const kinds = new Map();
   for (let n = 1; n <= days; n++) {
     const k = dayKey(new Date(cal.y, cal.m, n)); const list = byDay[k] || [];
-    cells += `<button class="day ${list.length ? 'has' : ''} ${k === today ? 'today' : ''} ${k === view.calDay ? 'sel' : ''}" ${list.length ? `data-action="cal-day" data-v="${k}"` : 'disabled'}>
-      <span>${n}</span>${list.length ? `<i class="${list.every(E.isCoreOnly) ? 'core' : ''}"></i>` : ''}</button>`;
+    for (const s of list) kinds.set(typeCls(s), tplName(s.template));
+    const lead1 = list.find(s => !E.isCoreOnly(s)) || list[0];
+    cells += `<button class="day ${lead1 ? `has ${typeCls(lead1)}` : ''} ${k === today ? 'today' : ''}" ${lead1 ? `data-action="cal-day" data-v="${k}"` : 'disabled'}><span>${n}</span>${list.length > 1 ? '<i></i>' : ''}</button>`;
   }
-  const count = Object.keys(byDay).filter(k => k.startsWith(`${cal.y}-${String(cal.m + 1).padStart(2, '0')}`)).length;
-  const picked = view.calDay && byDay[view.calDay];
   return `<section class="card cal">
-    <div class="cal-head"><button class="btn ghost sm" data-action="cal-move" data-v="-1" aria-label="‹">‹</button>
-      <div><b>${monthName(cal.y, cal.m)} ${cal.y}</b><div class="muted small">${plural(count, '{n} training day', '{n} training days')}</div></div>
-      <button class="btn ghost sm" data-action="cal-move" data-v="1" aria-label="›">›</button></div>
+    <div class="b-week"><button class="btn ghost sm" data-action="cal-move" data-v="-1" ${canBack ? '' : 'disabled'} aria-label="${t('Previous month')}">‹</button>
+      <button class="h-month" data-action="cal-pick">${monthName(cal.y, cal.m)} ${cal.y} <span>▾</span></button>
+      <button class="btn ghost sm" data-action="cal-move" data-v="1" ${canNext ? '' : 'disabled'} aria-label="${t('Next month')}">›</button></div>
     <div class="cal-grid">${t('M T W T F S S').split(' ').map(x => `<em>${x}</em>`).join('')}${cells}</div>
-  </section>
-  ${picked ? `<h2 class="block-h">${fmtDate(view.calDay + 'T12:00:00', { weekday: 'long', day: 'numeric', month: 'long' })}</h2>${picked.map(sessRow).join('')}` : ''}`;
+    ${kinds.size ? `<div class="b-key">${[...kinds].sort(([a], [b]) => a.localeCompare(b)).map(([c, n]) => `<span><i class="${c}"></i>${n}</span>`).join('')}</div>` : ''}
+  </section>`;
+}
+/** Sheet behind the month name: every year and month with the number of workouts. */
+function monthSheet() {
+  const years = new Map();
+  for (const s of E.done(state)) { const x = new Date(s.date); const y = x.getFullYear(); if (!years.has(y)) years.set(y, Array(12).fill(0)); years.get(y)[x.getMonth()]++; }
+  return `<h2>${t('Pick a month')}</h2>${[...years].reverse().map(([y, ms]) => `<div class="h-year"><b>${y}</b><span class="muted small">${plural(ms.reduce((a, b) => a + b, 0), '{n} workout', '{n} workouts')}</span></div>
+    <div class="h-months">${ms.map((n, m) => `<button data-action="cal-go" data-v="${y}-${m}" class="${view.cal.y === y && view.cal.m === m ? 'on' : ''}" ${n ? '' : 'disabled'}>${new Date(y, m, 1).toLocaleDateString(locale(), { month: 'short' })}<small>${n || '–'}</small></button>`).join('')}</div>`).join('')}
+    <button class="btn ghost" data-action="close-sheet">${t('Cancel')}</button>`;
+}
+/** Tiny line of the best estimated 1-rep max (or most reps / seconds) per workout, oldest to newest. */
+function spark(vals) {
+  if (vals.length < 2) return '';
+  const lo = Math.min(...vals), hi = Math.max(...vals); const X = (i) => 3 + i * 58 / (vals.length - 1), Y = (v) => (hi === lo ? 13 : 23 - (v - lo) / (hi - lo) * 20);
+  return `<svg class="spark" viewBox="0 0 64 26" aria-hidden="true"><polyline points="${vals.map((v, i) => `${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join(' ')}"/><circle cx="${X(vals.length - 1)}" cy="${Y(vals[vals.length - 1]).toFixed(1)}" r="3"/></svg>`;
+}
+function historyExercises(d) {
+  const ids = [...new Set(d.flatMap(s => s.items.map(i => i.exId)))].filter(id => EX[id]); // last done first
+  const groups = ['All', ...GROUPS.filter(g => ids.some(id => EX[id].group === g))]; const cur = groups.includes(view.histGroup) ? view.histGroup : 'All';
+  const row = (id) => {
+    const h = E.history(id, state); if (!h.length) return '';
+    const score = (x) => E.e1rm(+x.w, +x.r) || +x.r; const sets = h.flatMap(x => x.sets); const best = sets.reduce((a, b) => (score(b) > score(a) ? b : a));
+    const vals = h.slice(0, 12).reverse().map(x => Math.max(...x.sets.map(score)));
+    return `<button class="h-row h-ex" data-action="ex" data-v="${id}">${anim(id, 'thumb')}<span class="h-main"><b>${exName(id)}</b><small>${t('Best')}: ${+best.w || EX[id].unit === 'sec' ? setText({ unit: EX[id].unit }, best) : `${best.r} ${t('reps')}`}</small></span><span class="h-trend">${spark(vals)}<small>${plural(h.length, '{n} session', '{n} sessions')}</small></span></button>`;
+  };
+  return `<div class="chips scroll">${groups.map(g => `<button class="pill ${g === cur ? 'on' : ''}" data-action="hist-group" data-v="${g}">${t(g)}</button>`).join('')}</div>
+    <section class="card h-list">${ids.filter(id => cur === 'All' || EX[id].group === cur).map(row).join('')}</section>`;
 }
 function renderHistory() {
   if (view.detail?.type === 'session') return renderSessionDetail(view.detail.id);
   const d = E.done(state).slice().reverse();
-  const toggle = `<div class="seg"><button class="${view.histMode === 'sessions' ? 'on' : ''}" data-action="hist-mode" data-v="sessions">${t('Sessions')}</button><button class="${view.histMode === 'exercises' ? 'on' : ''}" data-action="hist-mode" data-v="exercises">${t('Exercises')}</button></div>`;
+  const toggle = `<div class="seg"><button class="${view.histMode === 'sessions' ? 'on' : ''}" data-action="hist-mode" data-v="sessions">${t('Workouts')}</button><button class="${view.histMode === 'exercises' ? 'on' : ''}" data-action="hist-mode" data-v="exercises">${t('Exercises')}</button></div>`;
   const head = `<header class="top"><h1>${t('History')}</h1></header>${toggle}`;
   if (!d.length) return `${head}<div class="card empty">${t('Your finished workouts will appear here.')}</div>`;
-  if (view.histMode === 'exercises') {
-    const ids = [...new Set(d.flatMap(s => s.items.map(i => i.exId)))];
-    return `${head}
-      ${ids.map(id => { const h = E.history(id, state); if (!h.length) return ''; const best = E.bestE1rm(id, state);
-        return `<div class="card row link" data-action="ex" data-v="${id}">${anim(id, 'thumb')}<div class="ex-title"><div class="ex-name">${exName(id)}</div><div class="ex-sub">${plural(h.length, '{n} session', '{n} sessions')}${best ? ` · ${t('best est. 1RM')} ${Math.round(best)} kg` : ''}</div></div><span class="chev">›</span></div>`; }).join('')}`;
+  if (view.histMode === 'exercises') return head + historyExercises(d);
+  if (!view.cal) { const x = new Date(); view.cal = { y: x.getFullYear(), m: x.getMonth() }; }
+  const rec = B.recordMap(state); const inMonth = (s, c) => { const x = new Date(s.date); return x.getFullYear() === c.y && x.getMonth() === c.m; };
+  const block = (title, list) => `<h2 class="h-head"><span>${title}</span><small>${plural(list.length, '{n} workout', '{n} workouts')}</small></h2><section class="card h-list">${list.map(s => sessRow(s, rec)).join('')}</section>`;
+  const name = (c) => `${monthName(c.y, c.m)} ${c.y}`;
+  // the list follows the month in the calendar; "all workouts" shows every month below each other
+  let list;
+  if (view.histAll) {
+    const months = new Map(); for (const s of d) { const x = new Date(s.date); const k = x.getFullYear() * 12 + x.getMonth(); if (!months.has(k)) months.set(k, []); months.get(k).push(s); }
+    list = [...months].map(([k, l]) => block(name({ y: Math.floor(k / 12), m: k % 12 }), l)).join('');
+  } else {
+    const l = d.filter(s => inMonth(s, view.cal));
+    list = l.length ? block(name(view.cal), l) : `<div class="card empty">${t('No workouts in this month.')}</div>`;
   }
-  // Group by year → month. This month (and year) start open, older ones start closed.
-  const now = new Date(); const curY = now.getFullYear(); const curM = now.getMonth();
-  const years = new Map();
-  for (const s of d) { const x = new Date(s.date); const y = x.getFullYear(), m = x.getMonth();
-    if (!years.has(y)) years.set(y, new Map()); const ms = years.get(y); if (!ms.has(m)) ms.set(m, []); ms.get(m).push(s); }
-  const isOpen = (key, def) => (key in view.histOpen ? view.histOpen[key] : def);
-  const groups = [...years].map(([y, ms]) => {
-    const n = [...ms.values()].reduce((a, l) => a + l.length, 0);
-    const months = [...ms].map(([m, list]) => { const key = `${y}-${m}`;
-      return `<details class="grp month" data-grp="${key}" ${isOpen(key, y === curY && m === curM) ? 'open' : ''}>
-        <summary><span>${monthName(y, m)}</span><span class="muted small">${plural(list.length, '{n} workout', '{n} workouts')}</span></summary>${list.map(sessRow).join('')}</details>`; }).join('');
-    return `<details class="grp year" data-grp="${y}" ${isOpen(String(y), y === curY) ? 'open' : ''}><summary><span>${y}</span><span class="muted small">${plural(n, '{n} workout', '{n} workouts')}</span></summary>${months}</details>`;
-  }).join('');
-  return `${head}${calendar(d)}
-    <details class="grp all" data-grp="all" ${isOpen('all', true) ? 'open' : ''}><summary><span>${t('All workouts')}</span><span class="muted small">${t('{n} total', { n: d.length })}</span></summary>${groups}</details>`;
+  return `${head}${calendar(d, view.cal)}${list}<button class="btn ghost h-del" data-action="hist-all">${view.histAll ? t('Show only {m}', { m: name(view.cal) }) : t('Show all workouts ({n})', { n: d.length })}</button>`;
 }
 function renderSessionDetail(id) {
   const s = state.sessions.find(x => x.id === id);
   if (!s) { view.detail = null; return renderHistory(); }
-  const w = s.warmup || {};
-  const ws = E.warmupStats(w, state.settings.profile);
-  return `<header class="top row"><button class="btn ghost sm" data-action="back">‹ ${t('nav:Back')}</button><div class="sub">${fmtDate(s.date)}</div></header>
-  <h1 class="pad">${tplLabel(s.template)}</h1>
-  ${timeKcal(s) ? `<div class="pad muted">${s.endedAt ? `${fmtTime(s.startedAt)} → ${fmtTime(s.endedAt)} · ` : ''}${timeKcal(s)}</div>` : ''}
-  ${E.isCoreOnly(s) ? '' : `<div class="card"><div class="ex-sub">${t('Warm-up')}: ${exName(w.exId)} · ${w.minutes} ${t('min')}${ws.kmh ? ` · ${w.km} km · ${ws.kmh.toFixed(1)} km/h` : ''} ${w.done ? '✓' : ''}</div></div>`}
-  ${s.items.map(it => `<div class="card link" data-action="ex" data-v="${it.exId}"><div class="ex-name">${exName(it.exId)} <span class="muted small">${it.block !== 'main' ? (it.block === 'extra' ? focusName(it.focus) : t(it.block === 'core' ? 'Core' : 'Finisher')) : ''}</span></div>
-    <div class="ex-sub">${it.sets.filter(x => x.done).map(x => (+x.w ? `${+x.w}×` : '') + x.r + unitS(it)).join(' · ') || t('skipped')}</div></div>`).join('')}
-  <button class="btn danger" data-action="del-sess" data-v="${s.id}">${t('Delete this session')}</button>`;
+  const w = s.warmup || {}; const ws = E.warmupStats(w, state.settings.profile); const st = E.sessionStats(s);
+  const rec = B.recordMap(state).get(s.id) || {}; const mins = E.sessionMinutes(s); const kcal = E.sessionCalories(s, state.settings.profile);
+  const stat = (v, label) => (v ? `<div><b>${v}</b><span>${label}</span></div>` : '');
+  // "3 × 12 · 30 kg" when all sets are the same, else one label per set; the record set gets the cup
+  const sets = (it, k) => {
+    const l = it.sets.filter(x => x.done); if (!l.length) return `<em>${t('skipped')}</em>`;
+    if (l.length > 1 && !(k in rec) && l.every(x => +x.w === +l[0].w && +x.r === +l[0].r)) return `<i>${l.length} × ${l[0].r}${unitS(it)}${+l[0].w ? ` · ${+l[0].w} kg` : ''}</i>`;
+    return it.sets.map((x, n) => (x.done ? `<i class="${rec[k] === n ? 'rec' : ''}">${rec[k] === n ? '🏆 ' : ''}${setText(it, x)}</i>` : '')).join('');
+  };
+  const row = (it, k) => `<button class="h-row h-ex" data-action="ex" data-v="${it.exId}">${anim(it.exId, 'thumb')}<span class="h-main"><b>${exName(it.exId)}</b><span class="h-sets">${sets(it, k)}</span></span><span class="chev">›</span></button>`;
+  const title = { main: t('Main block'), core: t('Core'), extra: focusName(s.items.find(i => i.block === 'extra')?.focus), finisher: t('Finisher') };
+  const items = Object.keys(title).map(b => { const l = s.items.map((it, k) => (it.block === b ? row(it, k) : '')).join('');
+    return l && `<h3 class="block-h">${title[b]}</h3><section class="card h-list">${l}</section>`; }).join('');
+  return `<header class="top"><button class="btn ghost sm" data-action="back">‹ ${t('nav:Back')}</button><h1 class="h-title ${typeCls(s)}">${tplName(s.template)}</h1>
+    <div class="sub">${fmtDate(s.date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}${s.endedAt ? ` · ${fmtTime(s.startedAt)}–${fmtTime(s.endedAt)}` : ''}</div></header>
+  <section class="card"><div class="b-stats h-stats">${stat(mins, t('minutes'))}${stat(st.sets, t('sets'))}${stat(st.volume ? num(st.volume) : 0, t('kg in total'))}${stat(kcal ? '~' + kcal : 0, 'kcal')}</div>
+    ${E.isCoreOnly(s) ? '' : `<p class="muted small center">${t('Warm-up')}: ${exName(w.exId).split(' (')[0]} · ${w.minutes} ${t('min')}${ws.kmh ? ` · ${w.km} km · ${ws.kmh.toFixed(1)} km/h` : ''}${w.done ? ' ✓' : ''}</p>`}</section>
+  ${items}
+  <button class="btn danger-ghost h-del" data-action="del-sess" data-v="${s.id}">${t('Delete this session')}</button>`;
 }
 
 // ───────── BODY ─────────
@@ -827,6 +862,7 @@ function renderSheet() {
       <button class="btn ghost" data-action="exclude-swap" data-v="${it.exId}">${t('“{x}” isn\'t in my gym', { x: EX[it.exId].name })}</button>`;
   } else if (sh.type === 'plan' && E.active(state)) { body = planSheet(E.active(state));
   } else if (sh.type === 'more' && E.active(state)) { body = moreSheet(E.active(state));
+  } else if (sh.type === 'months') { body = monthSheet();
   } else if (sh.type === 'body') { body = bodySheet(sh.d);
   } else if (sh.type === 'superset' && E.active(state)) { body = supersetSheet(E.active(state), sh.uid);
   } else if (sh.type === 'locked') {
@@ -884,7 +920,11 @@ function render() {
   if (fx) {
     const p = sessionParts(E.active(state));
     if (main._html !== 'fx') { main.innerHTML = FX.map(k => `<div id="fx-${k}"></div>`).join(''); main._html = 'fx'; }
-    for (const k of FX) put(part('fx-' + k), p[k]);
+    for (const k of FX) if (put(part('fx-' + k), p[k]) && k === 'work') { // keep the current (or the new) set in view
+      const box = main.querySelector('.fx-chips'); const on = box?.querySelector('.on');
+      if (box) box.scrollLeft = view.chipsEnd ? box.scrollWidth : on ? on.offsetLeft - (box.clientWidth - on.offsetWidth) / 2 : 0;
+    }
+    view.chipsEnd = false;
   } else {
     let html;
     if (view.detail?.type === 'ex') html = renderExercise(view.detail.id);
@@ -1034,7 +1074,7 @@ const actions = {
   tab: (v) => {
     // During a workout you stay in it: other tabs are locked until you finish or discard it.
     if (E.active(state) && v !== 'today') { view.sheet = { type: 'locked' }; return; }
-    view.tab = v; view.detail = null; view.sheet = null; view.coreDraft = null; view.patDraft = null; window.scrollTo(0, 0);
+    view.tab = v; view.detail = null; view.prevDetail = null; view.sheet = null; view.coreDraft = null; view.patDraft = null; window.scrollTo(0, 0);
   },
   'goto-focus': () => { if (E.active(state)) { view.sheet = { type: 'locked' }; return; } view.tab = 'more'; view.detail = null; view.coreDraft = null; view.histOpen['set-focus'] = true; window.scrollTo(0, 0); },
   duration: async (v) => { state.settings.duration = +v; await saveMeta(); },
@@ -1049,7 +1089,8 @@ const actions = {
     view.sel = null; rest.endAt = 0; window.scrollTo(0, 0);
   },
   'locked-finish': () => { view.sheet = null; actions.finish(); },
-  back: () => { view.detail = view.prevDetail || null; view.prevDetail = null; },
+  // Back returns to the same place in the list.
+  back: () => { view.detail = view.prevDetail || null; view.prevDetail = null; const y = view.scrolls.pop() || 0; requestAnimationFrame(() => window.scrollTo(0, y)); },
   slide: (key) => { const el = document.querySelector(`[data-swipe="${key}"]`); if (el) el.scrollTo({ left: view.slide[key] ? 0 : el.scrollWidth, behavior: 'smooth' }); },
   'toggle-3d': () => toggle3d(),
   tip: (v) => { view.sheet = { type: 'tip', k: v }; },
@@ -1097,10 +1138,16 @@ const actions = {
   },
   'hold-cancel': () => { hold.uid = null; hold.phase = null; },
   'test-gong': () => { sound.unlock(); sound.end(state.settings.endSound); },
-  'cal-move': (v) => { const c = view.cal; const d = new Date(c.y, c.m + +v, 1); view.cal = { y: d.getFullYear(), m: d.getMonth() }; view.calDay = null; },
+  'cal-move': (v) => { const c = view.cal; const d = new Date(c.y, c.m + +v, 1); view.cal = { y: d.getFullYear(), m: d.getMonth() }; view.histAll = false; },
+  'cal-pick': () => { view.sheet = { type: 'months' }; },
+  'cal-go': (v) => { const [y, m] = v.split('-').map(Number); view.cal = { y, m }; view.histAll = false; view.sheet = null; window.scrollTo(0, 0); },
+  'hist-all': () => { view.histAll = !view.histAll; if (!view.histAll) window.scrollTo(0, 0); },
+  'hist-group': (v) => { view.histGroup = v; },
+  // A day opens its workout; with two or more that day, the list jumps to them.
   'cal-day': (v) => {
     const list = E.done(state).filter(s => E.localDay(new Date(s.date)) === v);
-    if (list.length === 1) { view.detail = { type: 'session', id: list[0].id }; window.scrollTo(0, 0); } else view.calDay = view.calDay === v ? null : v;
+    if (list.length === 1) { view.scrolls = [window.scrollY]; view.detail = { type: 'session', id: list[0].id }; window.scrollTo(0, 0); return; }
+    requestAnimationFrame(() => list.forEach((s, i) => { const el = document.querySelector(`.h-row[data-v="${s.id}"]`); if (!el) return; el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1600); if (!i) el.scrollIntoView({ block: 'center', behavior: 'smooth' }); }));
   },
   'add-core': () => { view.sheet = { type: 'add-core' }; },
   'add-main': () => { view.sheet = { type: 'add-main' }; },
@@ -1191,8 +1238,16 @@ const actions = {
     } else { rest.endAt = 0; view.sel = null; view.pr = null; }
     saveActiveSoon();
   },
-  'add-set': (_, el) => { const it = findItem(el.dataset.uid); const l = it.sets[it.sets.length - 1]; it.sets.push({ w: l.w, r: l.r, done: false }); saveActiveSoon(); },
-  'rm-set': (_, el) => { const it = findItem(el.dataset.uid); it.sets.pop(); saveActiveSoon(); },
+  'add-set': (_, el) => { const it = findItem(el.dataset.uid); const l = it.sets[it.sets.length - 1]; it.sets.push({ w: l.w, r: l.r, done: false }); view.chipsEnd = true; saveActiveSoon(); },
+  // Takes away the last open set. A finished set is only removed after you confirm.
+  'rm-set': (_, el) => {
+    const it = findItem(el.dataset.uid); if (!it || it.sets.length < 2) return;
+    const drop = (i) => { it.sets.splice(i, 1); view.sel = null; view.chipsEnd = true; saveActiveSoon(); };
+    const i = it.sets.findLastIndex(x => !x.done);
+    if (i >= 0) { drop(i); return; }
+    const last = it.sets.length - 1;
+    confirmSheet(t('Remove set {n}?', { n: last + 1 }), t('You already finished this set: {x}.', { x: setText(it, it.sets[last]) }), t('Remove'), () => drop(last), true);
+  },
   info: (v) => { view.sheet = { type: 'info', id: v }; },
   swap: (_, el) => { view.sheet = { type: 'swap', uid: el.dataset.uid }; },
   'do-swap': (v) => {
@@ -1234,8 +1289,8 @@ const actions = {
   }, true),
   'close-summary': () => { view.summary = null; },
   'hist-mode': (v) => { view.histMode = v; },
-  sess: (v) => { view.detail = { type: 'session', id: v }; window.scrollTo(0, 0); },
-  ex: (v) => { view.prevDetail = view.detail; view.detail = { type: 'ex', id: v }; view.sheet = null; window.scrollTo(0, 0); },
+  sess: (v) => { view.scrolls = [window.scrollY]; view.detail = { type: 'session', id: v }; window.scrollTo(0, 0); },
+  ex: (v) => { view.scrolls = view.detail ? [...view.scrolls, window.scrollY] : [window.scrollY]; view.prevDetail = view.detail; view.detail = { type: 'ex', id: v }; view.sheet = null; window.scrollTo(0, 0); },
   'del-sess': (v) => confirmSheet(t('Delete session?'), t('This removes it from your history permanently.'), t('Delete'), async () => {
     state.sessions = state.sessions.filter(s => s.id !== v); await db.deleteSession(v); view.detail = null;
   }, true),

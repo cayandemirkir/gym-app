@@ -23,7 +23,7 @@ Gym Log is a personal gym training app. It is a plain-JavaScript PWA with no bui
    - Never remove or rename an existing field that old sessions use.
    - A one-time change to a saved setting needs a flag so it runs only once. Example: `settings.lookV = 2` switched the theme to Sand once.
 4. Bump `VERSION` in `sw.js` every time app files change, so phones pick up the update.
-   It is `'v23'` as of 24 Dec 2026.
+   It is `'v25'` as of 24 Dec 2026.
 5. Run `npm test` (Node's built-in test runner) before handing files over.
 
 ## Files
@@ -126,8 +126,10 @@ Gym Log is a personal gym training app. It is a plain-JavaScript PWA with no bui
   - Program info
 - Tab order: Today, Core (focus), Library, History, Settings.
 - Workout screen (`sessionParts`, `FX`): one exercise and one set at a time, big weight/reps with − / +, one main button in `#fx-dock`, rest timer inside the page.
+  The bar on top has one segment for the warm-up and one per exercise, coloured by block (`--bwarm/--bmain/--bcore/--bfin`).
   "Exercises" opens the whole list (`planSheet`), ⋯ opens rarely used options (`moreSheet`). Records show at once (`E.isRecord`).
 - Body tab (`renderBody`, numbers in `js/body.js`): weekly summary, muscles worked / resting, weight and measurements (`settings.body`, one entry a day, part of the backup). No red on bodies. Settings opens from the button on Today.
+- History (`renderHistory`): the calendar month drives the list; colour = kind of workout (`--ta/--tb/--tc/--tcore`, also used for the A/B/C chips). Records of old workouts come from `recordMap` in `js/body.js`.
 - Light warm-up sets live in `item.warm`, supersets in `item.ss` (same value on both exercises). Both are optional; never put light sets into `item.sets`.
 - `render()` only redraws parts whose HTML changed (`put()`). Keep strings stable for the same state, or animations restart.
 - ⓘ buttons open short explanations (`tipBody` in `app.js`).
