@@ -97,6 +97,7 @@ export class Figure {
    * arm: { at:[x,y,z] handle centre | u,f: direction vectors, pole, axis (handle direction), curl, inChest, up }
    */
   pose(p) {
+    this.legAngle = p.legAngle;
     const flex = p.flex || 0, base = rotX(p.tilt || 0);
     this.pw.hips.set(...p.hip); this.bone.hips.position.copy(this.pw.hips); this.#set('hips', base);
     let acc = p.tilt || 0;

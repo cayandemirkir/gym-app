@@ -5,7 +5,7 @@
 import { t } from './i18n.js';
 
 /** Exercises that have a 3D movement in js/3d/moves.js. Add the id here when you add a movement. */
-export const HAS_3D = new Set(['goblet_squat', 'lat_pulldown_vbar']);
+export const HAS_3D = new Set(['goblet_squat', 'lat_pulldown_vbar', 'db_bench_neutral', 'db_lateral', 'leg_extension']);
 const KEY = 'gym-3d'; // '0' = the user prefers the old animation. Only a look preference, so it isn't kept with the workout data.
 const store = { get: () => { try { return localStorage.getItem(KEY); } catch (_) { return null; } }, set: (v) => { try { localStorage.setItem(KEY, v); } catch (_) { /* private mode */ } } };
 let broken = false;

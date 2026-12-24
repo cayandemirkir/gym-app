@@ -5,6 +5,7 @@ const rad = Math.PI / 180, L = lerp;
 const down = (deg, out = 0) => [Math.sin(out * rad), -Math.cos(deg * rad), Math.sin(deg * rad)]; // 0 = hanging, 90 = forward
 const stand = { at: [.17, .085, 0], yaw: 10 };
 const pair = (g) => { const d = [dumbbell(), dumbbell()]; g.add(...d); return (f) => f.handles.forEach((h, i) => { d[i].position.copy(h.p); d[i].quaternion.copy(h.q); }); };
+const KNEE = [.11, .665, .508], SHIN = [-14, 80]; // leg extension: where the knees sit, shin angle at the start and end
 
 export const MOVES = {
   goblet_squat: {
@@ -23,6 +24,36 @@ export const MOVES = {
       return (f) => { const mid = f.handles[0].p.clone().add(f.handles[1].p).multiplyScalar(.5), top = mid.clone().add(V(0, .13, 0)); f.handles.forEach((k, i) => { h[i].position.copy(k.p); h[i].quaternion.copy(k.q).multiply(new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), Math.PI / 2)); y[i].userData.link(top, k.p); }); c.userData.link(top, V(0, 2.08, .02)); t.userData.stack.position.y = Math.max(0, 1.83 - mid.y) * .75; };
     },
     pose: (p) => ({ hip: [0, .6, -.05], tilt: L(-3, -13, p), flex: L(2, -8, p), head: L(-14, -12, p), arm: { up: L(16, -4, p), at: [.055, L(1.82, 1.27, p), L(.1, .155, p)], axis: [0, L(.25, .5, p), 1], pole: [L(.75, .7, p), L(-.4, -1, p), L(.5, -.35, p)] }, leg: { at: [.17, .085, .4], yaw: 8, pole: [.1, 1, .6] } }),
+  },
+  db_bench_neutral: {
+    cam: [58, 18, 3.15, .52], tempo: [1.1, .35, 1.8, .3], phases: ['Press up', 'Lower slowly'],
+    p: ['chest'], s: ['front_delt', 'triceps'],
+    build(g) { const b = bench(.45, 1.3); b.position.z = -.3; g.add(b); return pair(g); },
+    pose: (p) => ({ hip: [0, .543, .06], tilt: -94, flex: 0, head: -90, arm: { at: [L(.3, .15, p), L(.665, 1.125, p), L(-.33, -.43, p)], axis: [0, 0, 1], pole: [.55, -1, .35] }, leg: { at: [.27, .085, .5], yaw: 14, pole: [.25, 1, .5] } }),
+  },
+  db_lateral: {
+    cam: [24, 6, 3.75, .9], tempo: [1.1, .4, 1.8, .3], phases: ['Raise to the sides', 'Lower slowly'],
+    p: ['side_delt'], s: ['traps'], build: pair,
+    pose: (p) => { const a = L(9, 84, p) * rad, b = L(12, 80, p) * rad; return { hip: [0, .945, 0], tilt: 3, flex: 0, arm: { up: L(0, 11, p), u: [Math.sin(a), -Math.cos(a), .1], f: [Math.sin(b), -Math.cos(b), .34], pole: [0, 0, -1], axis: [0, 0, -1] }, leg: stand }; },
+  },
+  leg_extension: {
+    cam: [52, 8, 3.55, .76], tempo: [1.2, .6, 1.8, .3], phases: ['Straighten your legs', 'Lower slowly'],
+    p: ['quads'], s: [],
+    build(g) {
+      const m = frameMat(), seat = box(.42, .08, .46, pad(), .03), back = box(.4, .66, .08, pad(), .03), arm = new THREE.Group(), roll = cyl(.055, .42, pad()), st = new THREE.Group(), [, ky, kz] = KNEE;
+      seat.position.set(0, .54, .17); back.position.set(0, .93, -.12); back.rotation.x = -10 * rad;
+      g.add(seat, back, tube([0, .5, .15], [0, .04, .15], .07, m), tube([0, .47, .3], [0, .47, -.5], .06, m), tube([0, .8, -.15], [0, .5, -.28], .05, m), tube([0, .03, .25], [0, .03, -.6], .07, m), tube([-.28, .03, .22], [.28, .03, .22], .06, m), tube([-.28, .03, -.55], [.28, .03, -.55], .07, m));
+      for (const x of [-.2, .2]) g.add(tube([x, .03, -.55], [x, 1.35, -.55], .05, m));
+      g.add(tube([-.2, 1.35, -.55], [.2, 1.35, -.55], .05, m), st);
+      for (let i = 0; i < 12; i++) { const b = box(.3, .038, .1, i < 5 ? pad() : dark(), .006); b.position.set(0, .1 + (11 - i) * .043, -.55); (i < 5 ? st : g).add(b); }
+      for (const x of [-.09, .09]) { const rod = cyl(.008, 1.28, steel()); rod.position.set(x, .7, -.55); g.add(rod); }
+      const grips = [.29, -.29].map(x => { const h = cyl(.014, .17, dark()); g.add(h, tube([x, .555, .15], [x * .6, .48, .18], .026, m)); return h; });
+      // the lever turns around the knees
+      const hub = cyl(.05, .05, dark()); hub.rotation.z = Math.PI / 2; hub.position.x = .27; roll.rotation.z = Math.PI / 2; roll.position.set(0, -.3, .1);
+      arm.position.set(0, ky, kz); arm.add(hub, tube([.27, 0, 0], [.27, -.3, .1], .045, m), tube([.27, -.3, .1], [.18, -.3, .1], .03, m), roll); g.add(arm, tube([.27, ky, kz], [.24, .47, .3], .045, m), tube([.24, .47, .3], [0, .47, .3], .045, m));
+      return (f) => { const a = f.legAngle; f.handles.forEach((h, i) => { grips[i].position.copy(h.p); grips[i].quaternion.copy(h.q).multiply(new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), Math.PI / 2)); }); arm.rotation.x = -a * rad; st.position.y = Math.max(0, a - SHIN[0]) / (SHIN[1] - SHIN[0]) * .3; };
+    },
+    pose: (p) => { const a = L(...SHIN, p), [x, y, z] = KNEE; return { legAngle: a, hip: [0, .665, .03], tilt: -10, flex: 4, head: L(0, 2, p), arm: { at: [.29, .555, .08], axis: [0, 0, -1], pole: [.5, 0, -1] }, leg: { at: [x, y - Math.cos(a * rad) * .4455, z + Math.sin(a * rad) * .4455], yaw: 3, pitch: -a, pole: [0, 1, .5] } }; },
   },
 };
 const ease = (t) => t * t * (3 - 2 * t);
