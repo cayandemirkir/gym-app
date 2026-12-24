@@ -328,7 +328,7 @@ details.grp.set > summary > span.muted { max-width: 55%; text-align: right; whit
 .set-body .row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 6px 0; }
 .set-body p.muted { margin: 10px 0 0; }
 label.field { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); margin-bottom: 10px; }
-label.field select, .prof select { appearance: none; -webkit-appearance: none; background: var(--card2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%238a93a6' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 12px center;
+label.field select, .prof select, .pick select { appearance: none; -webkit-appearance: none; background: var(--card2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%238a93a6' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 12px center;
   color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 12px 34px 12px 12px; font: inherit; font-size: 16px; font-weight: 700; }
 .font-sample { display: flex; justify-content: space-between; align-items: center; background: var(--card2); border-radius: 10px; padding: 10px 12px; color: var(--muted); font-size: 14px; }
 .font-sample span { font-size: 24px; font-weight: 800; color: var(--text); }
@@ -429,3 +429,12 @@ canvas.confetti { position: fixed; inset: 0; width: 100vw; height: 100vh; z-inde
 .ex-body.warm .wstats { margin: 0; }
 details.prep { background: var(--card2); border-radius: 10px; padding: 10px 12px; font-size: 14px; margin: 0; }
 details.prep summary { font-weight: 700; cursor: pointer; }
+
+/* round 12: greeting, workout picker, add buttons */
+h1.greet { font-size: clamp(26px, 7.4vw, 34px); line-height: 1.12; }
+.pick { display: flex; flex-direction: column; gap: 6px; margin-top: 14px; }
+.pick span { font-size: 13px; color: var(--muted); text-align: left; }
+.pick select { width: 100%; padding-top: 11px; padding-bottom: 11px; font-size: 16px; }
+.add-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+.add-row .btn.add-core { margin-top: 0; }
+input.txt { width: 100%; background: var(--card2); border: 1px solid var(--line); color: var(--text); font: inherit; font-size: 16px; font-weight: 700; padding: 12px; border-radius: 10px; }

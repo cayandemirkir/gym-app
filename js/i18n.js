@@ -49,6 +49,11 @@ const TR = {
   'a golden retriever': 'bir golden retriever', 'a washing machine': 'bir çamaşır makinesi', 'a motorbike': 'bir motosiklet', 'a grand piano': 'bir kuyruklu piyano',
   'a small car': 'küçük bir araba', 'a hippo': 'bir su aygırı', 'an elephant': 'bir fil', 'a city bus': 'bir şehir otobüsü',
   // tabs & headings
+  'Good morning': 'Günaydın', 'Good afternoon': 'İyi günler', 'Good evening': 'İyi akşamlar', 'Name': 'İsim', 'Your name': 'Adın',
+  'Training {n}': 'Antrenman {n}', 'Training': 'Antrenman', 'Choose another workout': 'Başka antrenman seç',
+  '+ Main exercise': '+ Ana hareket', '+ {x} exercise': '+ {x} hareketi', 'Add a main exercise': 'Ana hareket ekle',
+  'It goes after the other main exercises. Weights follow your history.': 'Diğer ana hareketlerin arkasına eklenir. Ağırlıklar geçmişine göre gelir.',
+  'Fits this workout': 'Bu antrenmana uygun', 'Muscle group': 'Kas grubu',
   'Today': 'Bugün', 'History': 'Geçmiş', 'Core': 'Core', 'Library': 'Kütüphane', 'Settings': 'Ayarlar',
   'Chest + Back': 'Göğüs + Sırt', 'Legs + Core': 'Bacak + Core', 'Shoulders + Arms': 'Omuz + Kol', 'Core workout': 'Core antrenmanı',
   'All': 'Tümü', 'Chest': 'Göğüs', 'Back': 'Sırt', 'nav:Back': 'Geri', 'Legs': 'Bacak', 'Shoulders': 'Omuz', 'Arms': 'Kol', 'Cardio': 'Kardiyo',

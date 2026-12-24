@@ -35,6 +35,13 @@ const tplName = (key) => {
   return t(n);
 };
 const tplLabel = (key) => (E.isCoreOnly({ template: key }) ? tplName(key) : `${key} · ${tplName(key)}`);
+// "Good morning, Çayan" by the time of day. The name is set in Settings → Me (empty = no name).
+const userName = () => (typeof state.settings.name === 'string' ? state.settings.name.trim() : 'Çayan');
+const greeting = () => {
+  const h = new Date().getHours();
+  const g = h >= 5 && h < 12 ? t('Good morning') : h >= 12 && h < 18 ? t('Good afternoon') : t('Good evening');
+  const n = userName(); return n ? `${g}, ${esc(n)}` : g;
+};
 const plural = (n, one, many) => t(n === 1 ? one : many, { n });
 const infoBtn = (k) => `<button class="info-i" data-action="tip" data-v="${k}" aria-label="${t('More info')}">i</button>`;
 const unitS = (it) => (it.unit === 'sec' ? 's' : '');
@@ -128,7 +135,7 @@ const ICONS = {
 };
 const icon = (k) => `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[k]}</svg>`;
 const tabbar = () => { const locked = !!E.active(state);
-  return `<nav class="tabbar ${locked ? 'locked' : ''}">${[['today', t('Today')], ['history', t('History')], ['core', focusName()], ['library', t('Library')], ['more', t('Settings')]]
+  return `<nav class="tabbar ${locked ? 'locked' : ''}">${[['today', t('Today')], ['core', focusName()], ['library', t('Library')], ['history', t('History')], ['more', t('Settings')]]
   .map(([k, l]) => `<button class="${view.tab === k ? 'on' : ''}" data-action="tab" data-v="${k}">${icon(k)}${l}</button>`).join('')}</nav>`; };
 
 // ───────── TODAY ─────────
@@ -137,22 +144,23 @@ function renderToday() {
   if (view.summary) return renderSummary();
   if (a) return renderSession(a);
   const d = E.done(state);
-  const next = E.nextTemplate(state);
+  const auto = E.nextTemplate(state);
+  const next = ROTATION.includes(view.pick) ? view.pick : auto;
   const preview = E.buildSession(next, state);
   const isIOS = /iPhone|iPad/.test(navigator.userAgent);
   const standalone = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
   const backupDue = d.length >= 3 && (!state.settings.lastBackup || Date.now() - new Date(state.settings.lastBackup) > 7 * 86400000);
   const amount = (it) => `${it.sets.length}×${it.unit === 'sec' ? it.target.r + 's' : it.block === 'core' ? it.target.r : (it.reps || []).join('–')}${it.target.w ? ` @ ${it.target.w} kg` : ''}`;
   return `
-  <header class="top"><h1>${t('Today')}</h1><div class="sub">${fmtDate(new Date().toISOString(), { weekday: 'long', day: 'numeric', month: 'long' })}</div></header>
+  <header class="top"><h1 class="greet">${greeting()}</h1><div class="sub">${fmtDate(new Date().toISOString(), { weekday: 'long', day: 'numeric', month: 'long' })}</div></header>
   ${isIOS && !standalone ? `<div class="banner">📲 ${t('<b>Install the app:</b> tap <b>Share</b> → <b>Add to Home Screen</b>, then always open it from that icon (it keeps your data separate from Safari).')}</div>` : ''}
   ${backupDue ? `<div class="banner warn" data-action="tab" data-v="more">💾 ${t("It's been a while since your last backup. Tap to export your data.")}</div>` : ''}
   <section class="hero">
-    <div class="hero-tag">${t('Workout {k} · Session {n} · Phase {p}', { k: next, n: preview.number, p: preview.phase })} ${infoBtn('today')}</div>
+    <div class="hero-tag">${t('Training {n}', { n: preview.number })} ${infoBtn('today')}</div>
     <div class="hero-title">${tplName(next)}</div>
     <button class="btn big" data-action="start" data-v="${next}">${t('Start workout')}</button>
     <div class="dur"><span class="muted small">${t('Duration')}</span><div class="seg sm">${DURATIONS.map(m => `<button class="${E.durationOf(state) === m ? 'on' : ''}" data-action="duration" data-v="${m}">${m === 60 ? '1 ' + t('h') : m + ' ' + t('min')}</button>`).join('')}</div></div>
-    <div class="pick">${t('Or choose:')} ${ROTATION.map(k => `<button class="pill ${k === next ? 'on' : ''}" data-action="start" data-v="${k}">${k} · ${tplName(k)}</button>`).join('')}</div>
+    <label class="pick"><span>${t('Choose another workout')}</span><select data-field="pick-tpl">${ROTATION.map(k => `<option value="${k}" ${k === next ? 'selected' : ''}>${tplName(k)}</option>`).join('')}</select></label>
   </section>
   <section class="card">
     <h3>${t("Today's plan")}</h3>
@@ -189,12 +197,13 @@ function renderSession(s) {
   const doneN = s.items.reduce((n, i) => n + i.sets.filter(x => x.done).length, 0);
   const coreOnly = E.isCoreOnly(s);
   return `
-  <header class="top row session-top"><div><h1>${tplLabel(s.template)}</h1><div class="sub">${coreOnly ? t('Core') : t('Session')} ${s.number} · ${t('{a}/{b} sets', { a: doneN, b: total })}</div></div>
+  <header class="top row session-top"><div><h1>${tplName(s.template)}</h1><div class="sub">${coreOnly ? t('Core') : t('Training')} ${s.number} · ${t('{a}/{b} sets', { a: doneN, b: total })}</div></div>
     <button class="btn ghost sm" data-action="discard" aria-label="${t('Discard workout')}">✕</button></header>
   <div class="progress"><div style="width:${total ? (doneN / total) * 100 : 0}%"></div></div>
   ${coreOnly ? '' : `<h2 class="block-h">${t('Warm-up')}</h2>${warmCard(s)}`}
   ${cards}
-  <button class="btn ghost add-core" data-action="add-core">${t('+ Add {x} exercise', { x: focusName().toLowerCase() === 'core' ? 'core' : focusName() })}</button>
+  <div class="add-row"><button class="btn ghost add-core" data-action="add-main">${t('+ Main exercise')}</button>
+  <button class="btn ghost add-core" data-action="add-core">${t('+ {x} exercise', { x: focusName().toLowerCase() === 'core' ? 'Core' : focusName() })}</button></div>
   <div class="finish-wrap"><button class="btn big" data-action="finish">${t('Finish workout')}</button></div>`;
 }
 
@@ -570,7 +579,8 @@ function renderMore() {
   const sel = (field, opts, cur) => `<select data-field="${field}">${opts.map(([v, l]) => `<option value="${v}" ${v === cur ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
   const wakeOk = 'wakeLock' in navigator;
   return `<header class="top"><h1>${t('Settings')}</h1></header>
-  ${setGroup('me', t('Me'), `${p.age} · ${p.heightCm} cm · ${p.weightKg} kg`, `
+  ${setGroup('me', t('Me'), `${userName() ? esc(userName()) + ' · ' : ''}${p.age} · ${p.heightCm} cm · ${p.weightKg} kg`, `
+    <label class="field">${t('Name')}<input type="text" class="txt" data-field="name" value="${esc(userName())}" placeholder="${t('Your name')}" autocomplete="given-name" maxlength="30"></label>
     <div class="prof">
       <label>${t('Age')}<input type="number" inputmode="numeric" class="num" data-field="prof" data-k="age" value="${p.age}"></label>
       <label>${t('Height (cm)')}<input type="number" inputmode="numeric" class="num" data-field="prof" data-k="heightCm" value="${p.heightCm}"></label>
@@ -677,6 +687,16 @@ function renderSheet() {
   } else if (sh.type === 'confirm') {
     body = `<h2>${sh.title}</h2><p>${sh.text}</p><div class="actions stack"><button class="btn ${sh.danger ? 'danger' : ''}" data-action="confirm-yes">${sh.yes}</button>
       ${sh.alt ? `<button class="btn danger-ghost" data-action="confirm-alt">${sh.alt.label}</button>` : ''}<button class="btn ghost" data-action="close-sheet">${t('Cancel')}</button></div>`;
+  } else if (sh.type === 'add-main') {
+    const a = E.active(state); const have = new Set(a.items.map(i => i.exId));
+    const row = (id) => `<div class="card row link" data-action="do-add-main" data-v="${id}">${anim(id, 'thumb')}<div class="ex-title"><div class="ex-name">${exName(id)}</div><div class="ex-sub">${t(EX[id].equip)}</div></div><span class="chev">+</span></div>`;
+    const sug = E.mainSuggestions(a, state).filter(id => !have.has(id));
+    const groups = ['Chest', 'Back', 'Legs', 'Shoulders', 'Arms'];
+    const g = groups.includes(sh.group) ? sh.group : null;
+    const list = g || !sug.length ? E.mainByGroup(g || 'Chest', state).filter(id => !have.has(id)) : sug;
+    body = `<h2>${t('Add a main exercise')}</h2><p class="muted small">${t('It goes after the other main exercises. Weights follow your history.')}</p>
+      <label class="field">${t('Muscle group')}<select data-field="addmain-group">${sug.length ? `<option value="">${t('Fits this workout')}</option>` : ''}${groups.map(x => `<option value="${x}" ${x === (g || (sug.length ? null : 'Chest')) ? 'selected' : ''}>${t(x)}</option>`).join('')}</select></label>
+      ${list.map(row).join('')}`;
   } else if (sh.type === 'add-core' && focusKey() !== 'core') {
     body = `<h2>${t('+ Add {x} exercise', { x: focusName() })}</h2><p class="muted small">${t("It's added at the end of today's workout.")}</p>
       ${E.focusList(focusKey(), state).map(id => `<div class="card row link" data-action="do-add-focus" data-v="${id}">${anim(id, 'thumb')}<div class="ex-title"><div class="ex-name">${exName(id)}</div><div class="ex-sub">${EX[id].equip}</div></div><span class="chev">+</span></div>`).join('')}`;
@@ -844,7 +864,7 @@ const actions = {
   tip: (v) => { view.sheet = { type: 'tip', k: v }; },
   start: async (v) => {
     const sess = E.buildSession(v, state);
-    state.sessions.push(sess); view.openUid = null; await db.putSession(sess);
+    state.sessions.push(sess); view.openUid = null; view.pick = null; await db.putSession(sess);
     if (state.settings.nextOverride) { state.settings.nextOverride = null; await saveMeta(); }
     window.scrollTo(0, 0);
   },
@@ -890,6 +910,16 @@ const actions = {
     if (list.length === 1) { view.detail = { type: 'session', id: list[0].id }; window.scrollTo(0, 0); } else view.calDay = view.calDay === v ? null : v;
   },
   'add-core': () => { view.sheet = { type: 'add-core' }; },
+  'add-main': () => { view.sheet = { type: 'add-main' }; },
+  'do-add-main': (v) => {
+    const a = E.active(state); if (!a) return;
+    const it = E.addedMainItem(v, state);
+    // after the last main exercise, so it sits in the main block (or at the end if there is none)
+    let at = -1; a.items.forEach((x, i) => { if (x.block === 'main') at = i; });
+    a.items.splice(at >= 0 ? at + 1 : a.items.length, 0, it);
+    view.sheet = null; view.openUid = it.uid; view.tab = 'today'; view.detail = null; saveActiveSoon();
+    setTimeout(() => document.querySelector(`[data-uid="${it.uid}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
+  },
   'do-add-core': (v) => {
     const a = E.active(state); if (!a) return;
     const it = E.addedCoreItem(v, state); a.items.push(it);
@@ -1025,6 +1055,7 @@ document.addEventListener('input', (e) => {
   else if (f === 'warm-min') { const w = E.active(state).warmup; w.minutes = +el.value || 0; delete w.sec; saveActiveSoon(); updateWarmStats(); }
   else if (f === 'warm-km') { const w = E.active(state).warmup; if (el.value === '') delete w.km; else w.km = +el.value; saveActiveSoon(); updateWarmStats(); }
   else if (f === 'warm-inc') { const w = E.active(state).warmup; if (el.value === '') delete w.incline; else w.incline = +el.value; saveActiveSoon(); updateWarmStats(); }
+  else if (f === 'name') { state.settings.name = el.value.slice(0, 30); clearTimeout(el._t); el._t = setTimeout(saveMeta, 400); }
   else if (f === 'note') { const v = el.value.trim(); if (v) state.notes[el.dataset.v] = v; else delete state.notes[el.dataset.v]; clearTimeout(el._t); el._t = setTimeout(saveMeta, 400); }
   else if (f === 'search') {
     const q = el.value.toLowerCase().trim();
@@ -1039,6 +1070,8 @@ document.addEventListener('change', async (e) => {
   if (f === 'look-font') { state.settings.font = el.value; applyLook(state.settings); await saveMeta(); render(); return; }
   if (f === 'lang') { state.settings.lang = el.value; setLang(el.value); await saveMeta(); render(); return; }
   if (f === 'end-sound') { state.settings.endSound = el.value; await saveMeta(); sound.unlock(); sound.end(el.value); render(); return; }
+  if (f === 'pick-tpl') { view.pick = el.value; render(); return; }
+  if (f === 'addmain-group') { if (view.sheet) view.sheet.group = el.value; render(); return; }
   if (f === 'warm-machine') { const w = E.active(state)?.warmup; if (w) { w.exId = el.value; if (el.value !== 'treadmill') delete w.incline; saveActiveSoon(); render(); } return; }
   if (f === 'focus') { state.settings.focus = el.value; await saveMeta(); render(); return; }
   if (f === 'rest-sound') { state.settings.restSound = el.checked; await saveMeta(); render(); return; }

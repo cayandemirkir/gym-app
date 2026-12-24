@@ -1,5 +1,5 @@
 // Program engine: picks today's workout, rotates exercises, calculates targets, runs the core ladder.
-import { EX } from './data/exercises.js';
+import { EX, EXERCISES } from './data/exercises.js';
 import { TEMPLATES, ROTATION, FINISHER, WARMUP_MACHINES, CORE_SKILLS, CORE_ORDER, CORE_EXTRAS, CORE_TEMPLATE, FOCUS_AREAS, FOCUS_SET, FOCUS_TEMPLATE } from './data/program.js';
 
 export const todayISO = () => new Date().toISOString();
@@ -288,6 +288,26 @@ export function addedCoreItem(key, state) {
   };
 }
 
+// ───────── main exercises you add yourself ─────────
+export const ADDED_MAIN = { sets: 3, reps: [8, 12], rest: 120 };
+const LIFT_GROUPS = ['Chest', 'Back', 'Legs', 'Shoulders', 'Arms'];
+/** Exercises that fit the workout you're doing: the options of its strength slots. */
+export function mainSuggestions(sess, state) {
+  const tpl = TEMPLATES[sess.template];
+  if (!tpl || !ROTATION.includes(sess.template)) return [];
+  const ids = tpl.slots.filter(s => s.options).flatMap(s => s.options);
+  return [...new Set(ids)].filter(id => EX[id] && !state.settings.excluded.includes(id));
+}
+/** Library exercises of one muscle group (Chest, Back, Legs, Shoulders, Arms). */
+export function mainByGroup(group, state) {
+  if (!LIFT_GROUPS.includes(group)) return [];
+  return EXERCISES.filter(e => e.group === group && e.unit !== 'sec' && !state.settings.excluded.includes(e.id)).map(e => e.id);
+}
+/** A main exercise you add during a workout. Weight and reps come from your history, like any main lift. */
+export function addedMainItem(exId, state) {
+  return { ...strengthItem(exId, { id: 'main_extra_' + exId, ...ADDED_MAIN }, 'main', state), added: true };
+}
+
 export function strengthItem(exId, slot, block, state) {
   const t = strengthTarget(exId, slot.reps, block, state);
   return {
@@ -317,6 +337,7 @@ export function alternatives(item, state) {
     const slot = slotFor(item);
     if (slot) ids = [...slot.options, ...(slot.alts || [])]; // alts: extra swap choices that are never picked automatically
     else for (const k of ROTATION) for (const s of TEMPLATES[k].slots) if (s.options && s.options.includes(item.exId)) ids.push(...s.options);
+    if (!ids.length && EX[item.exId]) ids = mainByGroup(EX[item.exId].group, state); // an added lift outside every slot
   }
   return [...new Set(ids)].filter(id => id !== item.exId);
 }

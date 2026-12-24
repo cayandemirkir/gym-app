@@ -317,3 +317,23 @@ test('treadmill incline counts for calories even without distance', () => {
   assert.equal(flat, Math.round(68 * 4.3 * 8 / 60));
   assert.ok(hill > flat * 1.5, `${hill} vs ${flat}`);
 });
+
+test('added main exercise: main block, history weights, swap options', () => {
+  const state = freshState();
+  doSession(state, 'A', { w: 50, r: 10 });
+  const it = E.addedMainItem('leg_press', state);
+  assert.equal(it.block, 'main'); assert.equal(it.added, true); assert.equal(it.sets.length, 3);
+  assert.ok(E.mainByGroup('Legs', state).includes('leg_press'));
+  assert.equal(E.mainByGroup('Core', state).length, 0);
+  const s = E.buildSession('B', state);
+  assert.ok(E.mainSuggestions(s, state).length > 3);
+  assert.ok(E.alternatives(it, state).length > 0);
+});
+
+test('added main exercise takes the last weight used', () => {
+  const state = freshState();
+  const s = doSession(state, 'A', { w: 50, r: 10 });
+  const ex = s.items.find(i => i.block === 'main').exId;
+  const it = E.addedMainItem(ex, state);
+  assert.ok(+it.target.w >= 50);
+});
