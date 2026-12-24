@@ -1,5 +1,5 @@
 // Minimal SVG line chart. points: [{date, value}] oldest → newest.
-export function lineChart(points, { unit = 'kg', height = 150 } = {}) {
+export function lineChart(points, { unit = 'kg', height = 150, loc = 'en-GB' } = {}) {
   if (points.length === 0) return '<p class="muted">No data yet. Log this exercise to see your progress.</p>';
   const W = 340, H = height, pl = 34, pr = 10, pt = 12, pb = 22;
   const vals = points.map(p => p.value);
@@ -10,7 +10,7 @@ export function lineChart(points, { unit = 'kg', height = 150 } = {}) {
   const y = v => pt + (1 - (v - min) / (max - min)) * (H - pt - pb);
   const d = points.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p.value).toFixed(1)}`).join(' ');
   const fmt = v => (Math.round(v * 10) / 10).toString();
-  const dateLbl = iso => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+  const dateLbl = iso => new Date(iso).toLocaleDateString(loc, { day: 'numeric', month: 'short' });
   const area = `${d} L${x(points.length - 1).toFixed(1)},${H - pb} L${x(0).toFixed(1)},${H - pb} Z`;
   return `<svg class="chart" viewBox="0 0 ${W} ${H}">
     <line x1="${pl}" y1="${H - pb}" x2="${W - pr}" y2="${H - pb}" class="axis"/>

@@ -30,6 +30,12 @@ export function muscleMap(primary = [], secondary = []) {
   </svg></div>`;
 }
 
+/** Whole-body map where each region gets the CSS class cls(muscle ids) gives it (the Body screen). */
+export function bodyMap(cls, label) {
+  const fig = (regions, dx, name) => `<g transform="translate(${dx},0)">${regions.map(r => r.p.map(pts => `<polygon class="${r.m.length ? cls(r.m) : 'b'}" points="${pts}"/>`).join('')).join('')}<text x="500" y="2330" text-anchor="middle" class="mm-label">${name}</text></g>`;
+  return `<svg class="musclemap" viewBox="-40 -30 2180 2420" role="img" aria-label="${label[0]}">${fig(ANATOMY.front, 0, label[1])}${fig(ANATOMY.back, 1100, label[2])}</svg>`;
+}
+
 export function muscleLegend(primary = [], secondary = []) {
   const chip = (m, c) => `<span class="chip ${c}">${MUSCLE_NAMES[m] || m}</span>`;
   return `<div class="legend">

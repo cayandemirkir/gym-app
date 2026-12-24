@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as E from '../js/engine.js';
+import * as B from '../js/body.js';
 import { TEMPLATES } from '../js/data/program.js';
 
 const freshState = () => ({ sessions: [], settings: E.DEFAULT_SETTINGS(), core: E.DEFAULT_CORE(), notes: {} });
@@ -372,4 +373,40 @@ test('isRecord: best set ever, checked as soon as the set is finished', () => {
   it.sets[1].w = 45; assert.equal(E.isRecord(s, it, 1, st), true);
   const core = s.items.find(i => i.block === 'core');
   if (core) { Object.assign(core.sets[0], { w: 200, r: 20, done: true }); assert.equal(E.isRecord(s, core, 0, st), false); }
+});
+
+test('warm-up sets: two light sets, apart from the real ones; none without a weight', () => {
+  const st = freshState(); doSession(st, 'A', { w: 50, r: 10 });
+  const it = E.buildSession('A', st).items[0];
+  assert.deepEqual(E.warmSets({ ...it, exId: 'chest_press_machine', target: { w: 50 } }).map(x => [x.w, x.r]), [[20, 6], [40, 6]]);
+  assert.deepEqual(E.warmSets({ ...it, target: { w: '' } }), []);
+  assert.deepEqual(E.warmSets({ ...it, target: { w: 6 } }), []);
+});
+
+test('superset: partner first, rest after both, uneven sets still finish', () => {
+  const st = freshState(); const s = E.buildSession('A', st); const [a, , c] = s.items;
+  a.sets.length = 3; c.sets.length = 2; E.pairItems(s, a, c);
+  assert.equal(s.items[1], c); assert.equal(E.mateOf(s, a), c);
+  const log = []; let cur = a;
+  for (let k = 0; k < 5; k++) { cur.sets.find(x => !x.done).done = true; const n = E.supersetNext(s, cur); log.push((cur === a ? 'a' : 'c') + (n ? (n.rest ? '+rest' : '') : ' end')); if (n) cur = n.go; }
+  assert.deepEqual(log, ['a', 'c+rest', 'a', 'c+rest', 'a end']);
+  assert.equal(E.swapItem(a, 'pec_deck', st).ss, a.ss, 'swapping keeps the pair');
+  assert.equal(E.pairScore('chest_press_machine', 'seated_cable_row'), 2); assert.equal(E.pairScore('chest_press_machine', 'pec_deck'), 0);
+});
+
+test('body: weekly sets, rest estimate and measurements', () => {
+  const st = freshState(); const now = new Date(2026, 11, 25, 12);
+  const set = { w: 40, r: 10, done: true };
+  const mk = (id, day, exId, n, w = 40) => ({ id, template: 'A', status: 'done', date: new Date(2026, 11, day, 10).toISOString(), startedAt: +new Date(2026, 11, day, 10), endedAt: +new Date(2026, 11, day, 11), items: [{ exId, block: 'main', unit: 'reps', sets: Array.from({ length: n }, () => ({ ...set, w })) }] });
+  st.sessions = [mk('1', 18, 'chest_press_machine', 3), mk('2', 21, 'leg_press', 3), mk('3', 24, 'chest_press_machine', 3, 50)];
+  const w = B.weekSummary(st, 0, now); // Mon 21 – Sun 27 December
+  assert.deepEqual([w.workouts, w.minutes, w.sets, w.records, w.volume], [2, 120, 6, 1, 2700]);
+  assert.equal(B.weekSummary(st, -1, now).workouts, 1);
+  assert.equal(B.muscleSets(w.sessions, ['chest']), 3); assert.equal(B.muscleSets(w.sessions, ['triceps']), 1.5);
+  assert.equal(B.restLeft(st, ['chest'], +now), 23); assert.equal(B.restLeft(st, ['quads'], +now), 0); assert.equal(B.restLeft(st, ['calves'], +now), 0);
+  let log = B.setBodyEntry(undefined, '2026-12-25', { weight: '68,4', waist: '' });
+  assert.deepEqual(log, [{ d: '2026-12-25', weight: 68.4 }]);
+  log = B.setBodyEntry(log, '2026-12-01', { weight: 70, waist: 84 });
+  assert.deepEqual(B.bodyPoints(log, 'weight').map(p => p.value), [70, 68.4]);
+  assert.equal(B.setBodyEntry(log, '2026-12-01', {}).length, 1);
 });

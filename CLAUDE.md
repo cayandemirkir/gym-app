@@ -23,7 +23,7 @@ Gym Log is a personal gym training app. It is a plain-JavaScript PWA with no bui
    - Never remove or rename an existing field that old sessions use.
    - A one-time change to a saved setting needs a flag so it runs only once. Example: `settings.lookV = 2` switched the theme to Sand once.
 4. Bump `VERSION` in `sw.js` every time app files change, so phones pick up the update.
-   It is `'v22'` as of 24 Dec 2026.
+   It is `'v23'` as of 24 Dec 2026.
 5. Run `npm test` (Node's built-in test runner) before handing files over.
 
 ## Files
@@ -33,6 +33,7 @@ Gym Log is a personal gym training app. It is a plain-JavaScript PWA with no bui
 | `index.html` | Shell page. Paints the saved theme early from `localStorage` (`gym-look`), with Sand as the default. |
 | `sw.js` | Service worker. App files are network-first (`cache: 'no-cache'`). Images use a separate cache, `gym-img-v1`, capped at 300 entries. `FILES` lists what gets cached. |
 | `manifest.webmanifest` | PWA manifest (Sand colours). |
+| `js/body.js` | Numbers for the Body tab: weekly sets per muscle, rest estimate, measurements. |
 | `js/app.js` | All screens, rendering, actions and event handlers (~87 KB). Uses `data-action` for clicks and `data-field` for inputs. |
 | `js/engine.js` | Training logic with no DOM: building sessions, rotation, progression, the core ladder, calories, backup validation. Covered by the tests. |
 | `js/db.js` | IndexedDB wrapper: get/set kv, sessions, and an atomic `replaceAll` used by backup import. |
@@ -126,6 +127,8 @@ Gym Log is a personal gym training app. It is a plain-JavaScript PWA with no bui
 - Tab order: Today, Core (focus), Library, History, Settings.
 - Workout screen (`sessionParts`, `FX`): one exercise and one set at a time, big weight/reps with − / +, one main button in `#fx-dock`, rest timer inside the page.
   "Exercises" opens the whole list (`planSheet`), ⋯ opens rarely used options (`moreSheet`). Records show at once (`E.isRecord`).
+- Body tab (`renderBody`, numbers in `js/body.js`): weekly summary, muscles worked / resting, weight and measurements (`settings.body`, one entry a day, part of the backup). No red on bodies. Settings opens from the button on Today.
+- Light warm-up sets live in `item.warm`, supersets in `item.ss` (same value on both exercises). Both are optional; never put light sets into `item.sets`.
 - `render()` only redraws parts whose HTML changed (`put()`). Keep strings stable for the same state, or animations restart.
 - ⓘ buttons open short explanations (`tipBody` in `app.js`).
 

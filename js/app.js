@@ -2,7 +2,8 @@ import { db } from './db.js';
 import { EX, EXERCISES, GROUPS, imgUrls, gifUrl, gifBackupUrl } from './data/exercises.js';
 import { TEMPLATES, ROTATION, CORE_SKILLS, CORE_ORDER, CORE_EXTRAS, SHOULDER_PREP, WARMUP_MACHINES, FOCUS_AREAS, DURATIONS } from './data/program.js';
 import * as E from './engine.js';
-import { muscleMap, muscleLegend } from './musclemap.js';
+import * as B from './body.js';
+import { muscleMap, muscleLegend, bodyMap } from './musclemap.js';
 import { hydrate } from './gifplayer.js';
 import { HAS_3D, use3d, hydrate3d, toggle3d } from './player3d.js';
 import { THEMES, FONTS, applyLook } from './theme.js';
@@ -12,7 +13,7 @@ import * as sound from './sound.js';
 
 // ───────── state ─────────
 const state = { sessions: [], settings: E.DEFAULT_SETTINGS(), core: E.DEFAULT_CORE(), notes: {} };
-const view = { tab: 'today', detail: null, openUid: null, sheet: null, summary: null, libGroup: 'All', histMode: 'sessions', slide: {}, histOpen: {}, cal: null, calDay: null, coreDraft: null, toast: null, patDraft: null, sel: null, pr: null };
+const view = { tab: 'today', detail: null, openUid: null, sheet: null, summary: null, libGroup: 'All', histMode: 'sessions', slide: {}, histOpen: {}, cal: null, calDay: null, coreDraft: null, toast: null, patDraft: null, sel: null, pr: null, bodyWeek: 0, bodyMode: 'worked', metric: 'weight' };
 const rest = { endAt: 0, label: '', total: 0, said: 0 };
 // Timer for timed exercises (plank, carries…): phase 'count' = 3-2-1, phase 'run' = counting down the chosen time.
 const hold = { uid: null, phase: null, secs: 0, countEnd: 0, startAt: 0, endAt: 0, shown: 0 };
@@ -133,6 +134,7 @@ function lastLine(exId, excludeId) {
 }
 const patChips = (p, on = -1) => `<span class="pat">${p.map((k, i) => `<i class="pc ${k} ${i === on ? 'on' : ''}">${k}</i>`).join('')}</span>`;
 const ICONS = {
+  body: '<circle cx="12" cy="5" r="2.6"/><path d="M5 10.5c4.5 1.4 9.5 1.4 14 0M9.5 11.6V16L8.5 21M14.5 11.6V16l1 5M9.5 16h5"/>',
   today: '<path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11"/>',
   history: '<path d="M4 19V5M4 19h16M8 15l3.5-4 3 2.5L20 7"/>',
   core: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1" fill="currentColor"/>',
@@ -141,7 +143,7 @@ const ICONS = {
 };
 const icon = (k) => `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[k]}</svg>`;
 const tabbar = () => { const locked = !!E.active(state);
-  return `<nav class="tabbar ${locked ? 'locked' : ''}">${[['today', t('Today')], ['core', focusName()], ['library', t('Library')], ['history', t('History')], ['more', t('Settings')]]
+  return `<nav class="tabbar ${locked ? 'locked' : ''}">${[['today', t('Today')], ['core', focusName()], ['library', t('Library')], ['history', t('History')], ['body', t('nav:Body')]]
   .map(([k, l]) => `<button class="${view.tab === k ? 'on' : ''}" data-action="tab" data-v="${k}">${icon(k)}${l}</button>`).join('')}</nav>`; };
 
 // ───────── TODAY ─────────
@@ -157,7 +159,7 @@ function renderToday() {
   const backupDue = d.length >= 3 && (!state.settings.lastBackup || Date.now() - new Date(state.settings.lastBackup) > 7 * 86400000);
   const amount = (it) => `${it.sets.length}×${it.unit === 'sec' ? it.target.r + 's' : it.block === 'core' ? it.target.r : (it.reps || []).join('–')}${it.target.w ? ` @ ${it.target.w} kg` : ''}`;
   return `
-  <header class="top"><h1 class="greet">${greeting()}</h1><div class="sub">${fmtDate(new Date().toISOString(), { weekday: 'long', day: 'numeric', month: 'long' })}</div></header>
+  <header class="top row"><div><h1 class="greet">${greeting()}</h1><div class="sub">${fmtDate(new Date().toISOString(), { weekday: 'long', day: 'numeric', month: 'long' })}</div></div><button class="btn ghost gear" data-action="tab" data-v="more" aria-label="${t('Settings')}">${icon('more')}</button></header>
   ${isIOS && !standalone ? `<div class="banner">📲 ${t('<b>Install the app:</b> tap <b>Share</b> → <b>Add to Home Screen</b>, then always open it from that icon (it keeps your data separate from Safari).')}</div>` : ''}
   ${backupDue ? `<div class="banner warn" data-action="tab" data-v="more">💾 ${t("It's been a while since your last backup. Tap to export your data.")}</div>` : ''}
   <section class="hero">
@@ -207,6 +209,12 @@ function focusNow(s) {
   const i = view.sel ? view.sel.i : it.sets.findIndex(x => !x.done);
   return { it, i, set: it.sets[i], picked: !!view.sel };
 }
+/** Light sets before the first main lift; none when the weight isn't known yet. */
+function setWarm(it) { const w = E.warmSets(it); if (w.length) it.warm = w; else delete it.warm; }
+function swapAt(s, idx, exId) { const old = s.items[idx]; const it = s.items[idx] = E.swapItem(old, exId, state); if (old.warm) setWarm(it); }
+/** Index of the light set that comes now, or -1. Once you start the real sets they are over. */
+const warmIdx = (it) => (it.warm && !it.sets.some(x => x.done) ? it.warm.findIndex(x => !x.done) : -1);
+const shortName = (id) => exName(id).split(' (')[0];
 const blockName = (b) => ({ main: t('Main block'), core: t('Core'), extra: focusName(), finisher: t('Finisher') }[b]);
 const hasWeight = (it) => it.block !== 'core' || EX[it.exId].inc > 0;
 const setText = (it, x) => `${+x.w ? `${+x.w} kg × ` : ''}${x.r}${unitS(it)}`;
@@ -226,13 +234,19 @@ function sessionParts(s) {
     <div class="fx-segs">${s.items.map(x => `<i class="${x.uid === view.openUid ? 'on' : ''}" style="flex-grow:${x.sets.length}"><u style="width:${x.sets.length ? x.sets.filter(y => y.done).length / x.sets.length * 100 : 0}%"></u></i>`).join('')}</div>`;
   if (warm) return { top, ex: title(t('Warm-up'), exName(warm.exId).split(' (')[0]) + `<div class="fx-warm-img">${anim(warm.exId, 'large')}</div>`, work: warmBody(s), info: '', dock: warmDock(s, all[at + 1]) };
 
-  const chips = `<div class="fx-chips">${it.sets.map((x, k) => `<button class="${x.done ? 'done' : ''} ${k === i ? 'on' : ''}" data-action="pick-set" data-uid="${it.uid}" data-i="${k}"><small>${t('Set {n}', { n: k + 1 })}${E.isRecord(s, it, k, state) ? ' 🏆' : ''}</small>${x.done ? `✓ ${setText(it, x)}` : setText(it, x)}</button>`).join('')}</div>`;
+  const wi = now.picked ? -1 : warmIdx(it); const mate = E.mateOf(s, it);
+  const warmChips = (it.sets.some(x => x.done) ? [] : it.warm || []).map((x, k) => (x.done || warmIdx(it) >= 0 ? `<button class="${x.done ? 'done' : ''} ${k === wi ? 'on' : ''}" data-action="warmset" data-uid="${it.uid}" data-i="${k}"><small>${t('Light')}</small>${x.done ? '✓ ' : ''}${x.w} kg × ${x.r}</button>` : '')).join('');
+  const chips = `<div class="fx-chips">${warmChips}${it.sets.map((x, k) => `<button class="${x.done ? 'done' : ''} ${k === i && wi < 0 ? 'on' : ''}" data-action="pick-set" data-uid="${it.uid}" data-i="${k}"><small>${t('Set {n}', { n: k + 1 })}${E.isRecord(s, it, k, state) ? ' 🏆' : ''}</small>${x.done ? `✓ ${setText(it, x)}` : setText(it, x)}</button>`).join('')}</div>`;
   const pr = view.pr && !now.picked ? `<div class="fx-pr" role="status"><span>🏆</span><div><b>${t('New record!')} ${view.pr.text}</b><small>${esc(view.pr.name)}</small></div></div>` : '';
   let work; let dock;
   if (resting) {
     work = `<div class="fx-rest" id="rest"><div class="ring"><svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="88" class="track"/><circle cx="100" cy="100" r="88" class="bar" id="rest-ring" stroke-dasharray="${RING}" stroke-dashoffset="0"/></svg><b id="rest-t"></b></div>
-      <div class="fx-next">${t('Rest')} · ${t('next: set {n}', { n: i + 1 })}<b>${setText(it, set)}</b></div></div>`;
+      <div class="fx-next">${t('Rest')} · ${wi >= 0 ? t('next: light set') : t('next: set {n}', { n: i + 1 })}<b>${wi >= 0 ? `${it.warm[wi].w} kg × ${it.warm[wi].r}` : setText(it, set)}</b></div></div>`;
     dock = `<button class="btn ghost" data-action="rest-add">+15 s</button><button class="btn big" data-action="rest-skip">${t('Skip rest')}</button>`;
+  } else if (wi >= 0) {
+    const x = it.warm[wi];
+    work = `<div class="fx-light"><span>${t('Light warm-up set {a} of {b}', { a: wi + 1, b: it.warm.length })} ${infoBtn('warmsets')}</span><b>${x.w} kg × ${x.r}</b><small>${t('Easy and slow. Your sets start after this.')}</small></div>`;
+    dock = `<button class="btn ghost" data-action="warm-skip" data-uid="${it.uid}">${t('Skip')}</button><button class="btn big" data-action="warmset" data-uid="${it.uid}" data-i="${wi}">✓ ${t('Finish light set')}</button>`;
   } else if (set) {
     const step = (f, label, val) => `<div class="fx-step"><label>${label}</label><input type="number" inputmode="${f === 'w' ? 'decimal' : 'numeric'}" ${f === 'w' ? 'step="0.25"' : ''} class="num" data-field="${f}" data-uid="${it.uid}" data-i="${i}" value="${val}" placeholder="–" aria-label="${label}">
       <div><button class="btn ghost" data-action="step" data-f="${f}" data-uid="${it.uid}" data-i="${i}" data-v="-1" aria-label="${label} −">−</button><button class="btn ghost" data-action="step" data-f="${f}" data-uid="${it.uid}" data-i="${i}" data-v="1" aria-label="${label} +">+</button></div></div>`;
@@ -250,7 +264,7 @@ function sessionParts(s) {
   const line = (k, v) => `<div class="fx-line"><span>${k}</span><p>${v}</p></div>`;
   return {
     top, dock,
-    ex: title(EX[it.exId].name, `${targetText(it)}${it.block === 'main' ? '' : ' · ' + blockName(it.block)}`) + swipeMedia(it.exId, it.uid),
+    ex: title(EX[it.exId].name, `${targetText(it)}${mate ? ` · ⇄ ${shortName(mate.exId)}` : it.block === 'main' ? '' : ' · ' + blockName(it.block)}`) + swipeMedia(it.exId, it.uid),
     work: chips + pr + work,
     info: `<div class="fx-info">${line(t('Goal'), esc(tDyn(it.target.note)))}
       ${last ? line(t('Last time'), last.sets.map(x => setText(it, x)).join(' · ')) : ''}
@@ -260,7 +274,7 @@ function sessionParts(s) {
 }
 /** While a number changes under + / − or the keyboard, only the small labels above follow. */
 function syncChips(it) {
-  document.querySelectorAll('.fx-chips button').forEach((b, k) => { const x = it.sets[k]; if (x) b.lastChild.nodeValue = (x.done ? '✓ ' : '') + setText(it, x); });
+  document.querySelectorAll('.fx-chips [data-action=pick-set]').forEach((b, k) => { const x = it.sets[k]; if (x) b.lastChild.nodeValue = (x.done ? '✓ ' : '') + setText(it, x); });
 }
 /** The whole workout as a list (sheet): jump to any exercise, add one, or finish. */
 function planSheet(s) {
@@ -268,11 +282,20 @@ function planSheet(s) {
   const row = (id, exId, sub, ok) => `<div class="card row link ${view.openUid === id ? 'cur' : ''}" data-action="go" data-v="${id}">${anim(exId, 'thumb')}<div class="ex-title"><div class="ex-name">${id === 'warmup' ? t('Warm-up') : exName(exId)}</div><div class="ex-sub">${sub}</div></div><span class="check ${ok ? 'on' : ''}">✓</span></div>`;
   return `<h2>${t('Exercises')}</h2>
     ${E.isCoreOnly(s) ? '' : row('warmup', s.warmup.exId, exName(s.warmup.exId).split(' (')[0], s.warmup.done)}
-    ${s.items.map(it => { const h = it.block === block ? '' : `<h3 class="block-h">${blockName(it.block)}</h3>`; block = it.block;
-      return h + row(it.uid, it.exId, `${targetText(it)}${it.block !== 'core' && +it.target.w ? ` · ${it.target.w} kg` : ''} · ${it.sets.filter(x => x.done).length}/${it.sets.length}`, isDone(it)); }).join('')}
+    ${s.items.map(it => { const paired = it.ss && s.items[s.items.indexOf(it) - 1]?.ss === it.ss; const h = paired || it.block === block ? '' : `<h3 class="block-h">${blockName(it.block)}</h3>`; if (!paired) block = it.block;
+      return h + row(it.uid, it.exId, `${it.ss ? `<b class="ss">⇄ ${t('Superset')}</b> · ` : ''}${targetText(it)}${it.block !== 'core' && +it.target.w ? ` · ${it.target.w} kg` : ''} · ${it.sets.filter(x => x.done).length}/${it.sets.length}`, isDone(it)); }).join('')}
     <div class="add-row"><button class="btn ghost add-core" data-action="add-main">${t('+ Main exercise')}</button>
     <button class="btn ghost add-core" data-action="add-core">${t('+ {x} exercise', { x: focusName().toLowerCase() === 'core' ? 'Core' : focusName() })}</button></div>
     <div class="finish-wrap"><button class="btn big" data-action="finish">${t('Finish workout')}</button></div>`;
+}
+/** Pick the partner for a superset: opposite muscles first. */
+function supersetSheet(s, uid) {
+  const it = s.items.find(i => i.uid === uid); if (!it) return '';
+  const started = (i) => i.sets.filter(x => x.done).length;
+  const list = s.items.filter(i => i !== it && !i.ss && !isDone(i)).map(i => ({ i, n: E.pairScore(it.exId, i.exId) })).sort((a, b) => b.n - a.n || started(a.i) - started(b.i));
+  const note = [t('Same muscle, much harder'), t('Different muscles'), `<b class="ss">${t('Best match: opposite muscles')}</b>`];
+  return `<h2>${t('Superset')} ${infoBtn('superset')}</h2><p class="muted small">${t('Do {x} back to back with:', { x: `<b>${shortName(it.exId)}</b>` })}</p>
+    ${list.map(({ i, n }) => `<div class="card row link" data-action="do-ss" data-uid="${uid}" data-v="${i.uid}">${anim(i.exId, 'thumb')}<div class="ex-title"><div class="ex-name">${exName(i.exId)}</div><div class="ex-sub">${note[n]}</div></div><span class="chev">+</span></div>`).join('') || `<p>${t('No other open exercise to pair with.')}</p>`}`;
 }
 /** Less used options (sheet behind ⋯). */
 function moreSheet(s) {
@@ -281,6 +304,7 @@ function moreSheet(s) {
   return `${it ? `<h2>${exName(it.exId)}</h2><div class="menu">
       ${b('info', t('How-to'))}${b('swap', t('Swap'))}${b('add-set', t('+ Set'))}${it.sets.length > 1 ? b('rm-set', t('− Set')) : ''}
       ${it.block === 'core' && !it.easy && it.coreLevel > 1 ? b('easy', t('Easy day')) : ''}
+      ${E.mateOf(s, it) ? b('ss-off', t('Undo superset')) : !isDone(it) && s.items.length > 1 ? b('superset', t('Make a superset')) : ''}
       ${HAS_3D.has(it.exId) ? b('toggle-3d', use3d(it.exId) ? t('Old animation') : t('3D view')) : ''}
       ${b('ex', t('Full page, history & setup notes ›'))}</div>` : ''}
     <h3 class="block-h">${t('Workout')}</h3><div class="menu">${b('finish', t('Finish workout'))}${b('discard', t('Discard workout'), 'danger')}</div>`;
@@ -520,6 +544,71 @@ function renderSessionDetail(id) {
   <button class="btn danger" data-action="del-sess" data-v="${s.id}">${t('Delete this session')}</button>`;
 }
 
+// ───────── BODY ─────────
+const inTime = (h) => (h < 20 ? t('in ~{n} h', { n: Math.max(1, Math.round(h)) }) : Math.round(h / 24) <= 1 ? t('in ~1 day') : t('in ~{n} days', { n: Math.round(h / 24) }));
+const num = (n) => n.toLocaleString(locale(), { maximumFractionDigits: 1 });
+function renderBody() {
+  const w = B.weekSummary(state, view.bodyWeek); const p = B.weekSummary(state, view.bodyWeek - 1);
+  const older = E.done(state).some(s => new Date(s.date) < w.from);
+  const day = (d) => fmtDate(d, { day: 'numeric', month: 'short' });
+  const name = view.bodyWeek === 0 ? t('This week') : view.bodyWeek === -1 ? t('Last week') : t('{n} weeks ago', { n: -view.bodyWeek });
+  const stat = (v, prev, label) => `<div><b>${v}</b><span>${label}</span><small>${t('before: {x}', { x: prev })}</small></div>`;
+  const worked = view.bodyMode === 'worked';
+  let map; let list;
+  if (worked) {
+    map = bodyMap(m => 'h' + B.setLevel(B.muscleSets(w.sessions, m)), [t('Muscles worked'), t('FRONT'), t('BACK')]);
+    list = `<div class="b-key"><span><i class="h1"></i>${t('under 4 sets')}</span><span><i class="h2"></i>4–9</span><span><i class="h3"></i>10+</span>${infoBtn('bodysets')}</div>
+      ${B.BODY_GROUPS.map(g => { const n = B.muscleSets(w.sessions, g.ids);
+        return `<div class="b-row ${n ? '' : 'zero'}"><span>${t(g.name)}</span><div><i class="h${B.setLevel(n)}" style="width:${Math.min(100, n * 10)}%"></i></div><b>${n ? num(n) : '–'}</b></div>`; }).join('')}`;
+  } else {
+    const left = (ids) => B.restLeft(state, ids);
+    const rows = B.BODY_GROUPS.map(g => ({ g, h: left(g.ids) }));
+    const tired = rows.filter(x => x.h > 0).sort((a, b) => b.h - a.h); const ready = rows.filter(x => x.h <= 0);
+    const next = E.nextTemplate(state); const main = E.buildSession(next, state).items.filter(i => i.block === 'main').flatMap(i => EX[i.exId].pm);
+    const wait = tired.filter(x => x.g.ids.some(m => main.includes(m)));
+    map = bodyMap(m => (left(m) > 0 ? 'tired' : 'h2'), [t('Muscles resting'), t('FRONT'), t('BACK')]);
+    list = `<div class="b-key"><span><i class="h2"></i>${t('Ready')}</span><span><i class="tired"></i>${t('Resting')}</span>${infoBtn('bodyrest')}</div>
+      <p class="b-next">${t('Next: {w}.', { w: `<b>${tplName(next)}</b>` })} ${wait.length ? t('Still resting: {m} ({x}).', { m: wait.map(x => t(x.g.name)).join(', '), x: inTime(wait[0].h) }) : t('The muscles it needs are ready.')}</p>
+      ${tired.map(x => `<div class="b-line"><span>${t(x.g.name)}</span><b>${inTime(x.h)}</b></div>`).join('')}
+      ${ready.length ? `<div class="b-line"><span>${ready.length === rows.length ? t('All muscles') : ready.map(x => t(x.g.name)).join(', ')}</span><b class="ok">${t('Ready')} ✓</b></div>` : ''}`;
+  }
+  return `<header class="top"><h1>${t('nav:Body')}</h1></header>
+  <section class="card">
+    <div class="b-week"><button class="btn ghost sm" data-action="body-week" data-v="-1" ${older ? '' : 'disabled'} aria-label="${t('Previous week')}">‹</button><div><b>${name}</b><div class="muted small">${day(w.from)} – ${day(new Date(w.to.getTime() - 43200000))}</div></div><button class="btn ghost sm" data-action="body-week" data-v="1" ${view.bodyWeek < 0 ? '' : 'disabled'} aria-label="${t('Next week')}">›</button></div>
+    <div class="b-stats">${stat(w.workouts, p.workouts, t('workouts'))}${stat(w.minutes, p.minutes, t('minutes'))}${stat(w.sets, p.sets, t('sets'))}${stat(w.records, p.records, t('records'))}</div>
+    <p class="muted small center">${t('Total lifted: {a} kg (the week before: {b} kg)', { a: num(w.volume), b: num(p.volume) })}</p>
+  </section>
+  <section class="card">
+    <div class="seg sm"><button class="${worked ? 'on' : ''}" data-action="body-mode" data-v="worked">${t('Worked')}</button><button class="${worked ? '' : 'on'}" data-action="body-mode" data-v="rest">${t('nav:Resting')}</button></div>
+    <div class="mm-wrap b-map">${map}</div>${list}
+  </section>
+  ${bodyLog()}`;
+}
+/** Weight and measurements: the latest value, a chart, and every entry (tap to change). */
+function bodyLog() {
+  const log = B.cleanBody(state.settings.body);
+  const add = `<button class="btn ghost" data-action="body-add">${t('+ Add today')}</button>`;
+  if (!log.length) return `<section class="card"><h3>${t('Weight & measurements')}</h3><p class="muted small">${t('Write down your weight or waist now and then to see how it changes. Fill in only what you want.')}</p>${add}</section>`;
+  const have = B.METRICS.filter(([k]) => log.some(x => x[k]));
+  const [k, , unit] = have.find(([x]) => x === view.metric) || have[0];
+  const pts = B.bodyPoints(log, k); const last = pts[pts.length - 1];
+  const from = pts.find(x => (new Date(last.date) - new Date(x.date)) <= 31 * 86400000); const diff = Math.round((last.value - from.value) * 10) / 10;
+  const date = (d) => fmtDate(d + 'T12:00:00', { day: 'numeric', month: 'short' });
+  return `<section class="card"><h3>${t('Weight & measurements')}</h3>
+    ${have.length > 1 ? `<div class="chips">${have.map(([x, n]) => `<button class="pill ${x === k ? 'on' : ''}" data-action="body-metric" data-v="${x}">${t(n)}</button>`).join('')}</div>` : ''}
+    <div class="b-now"><b>${num(last.value)}</b> ${unit}<span class="muted small">${date(last.date)}${from !== last ? ` · ${diff > 0 ? '+' : diff < 0 ? '−' : ''}${num(Math.abs(diff))} ${unit} ${t('since {d}', { d: date(from.date) })}` : ''}</span></div>
+    ${pts.length > 1 ? lineChart(pts, { unit, loc: locale() }) : ''}${add}
+    <details class="b-all" data-grp="body-log" ${view.histOpen['body-log'] ? 'open' : ''}><summary>${t('All entries')} (${log.length})</summary>${log.slice().reverse().map(x => `<div class="b-line link" data-action="body-add" data-v="${x.d}"><span>${fmtDate(x.d + 'T12:00:00', { day: 'numeric', month: 'short', year: 'numeric' })}</span><b>${B.METRICS.filter(([m]) => x[m]).map(([m, n, u]) => `${m === 'weight' ? '' : t(n) + ' '}${num(x[m])} ${u}`).join(' · ')} ›</b></div>`).join('')}</details></section>`;
+}
+function bodySheet(d) {
+  const log = B.cleanBody(state.settings.body); const e = log.find(x => x.d === d); const prev = log.filter(x => x.d < d).reverse();
+  const hint = (k) => prev.find(x => x[k])?.[k] ?? (k === 'weight' ? state.settings.profile.weightKg : '');
+  return `<h2>${t('Weight & measurements')}</h2><p class="muted small">${t('Fill in only what you measured. The grey numbers are from last time.')}</p>
+    <label class="field">${t('Date')}<input type="date" class="txt" data-field="body-date" value="${d}" max="${E.localDay()}"></label>
+    <div class="prof">${B.METRICS.map(([k, n, u]) => `<label>${t(n)} (${u})<input type="number" inputmode="decimal" step="0.1" class="num" data-body="${k}" value="${e?.[k] ?? ''}" placeholder="${hint(k)}"></label>`).join('')}</div>
+    <div class="actions stack"><button class="btn" data-action="body-save">${t('Save')}</button>${e ? `<button class="btn danger-ghost" data-action="body-del">${t('Delete')}</button>` : ''}<button class="btn ghost" data-action="close-sheet">${t('Cancel')}</button></div>`;
+}
+
 // ───────── EXERCISE DETAIL ─────────
 function renderExercise(id) {
   const ex = EX[id];
@@ -628,7 +717,7 @@ function renderMore() {
   const draft = view.patDraft;
   const sel = (field, opts, cur) => `<select data-field="${field}">${opts.map(([v, l]) => `<option value="${v}" ${v === cur ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
   const wakeOk = 'wakeLock' in navigator;
-  return `<header class="top"><h1>${t('Settings')}</h1></header>
+  return `<header class="top"><button class="btn ghost sm" data-action="tab" data-v="today">‹ ${t('Today')}</button><h1>${t('Settings')}</h1></header>
   ${setGroup('me', t('Me'), `${userName() ? esc(userName()) + ' · ' : ''}${p.age} · ${p.heightCm} cm · ${p.weightKg} kg`, `
     <label class="field">${t('Name')}<input type="text" class="txt" data-field="name" value="${esc(userName())}" placeholder="${t('Your name')}" autocomplete="given-name" maxlength="30"></label>
     <div class="prof">
@@ -656,9 +745,10 @@ function renderMore() {
         <div class="actions"><button class="btn sm" data-action="pat-save" ${draft.length ? '' : 'disabled'}>${t('Save')}</button><button class="btn ghost sm" data-action="pat-cancel">${t('Cancel')}</button></div></div>`
       : `<button class="btn ghost sm" data-action="pat-edit">✎ ${t('Make my own')}</button>`}
     <p class="muted small">${ROTATION.map(k => `<b>${k}</b> ${tplName(k)}`).join(' · ')}</p>`)}
-  ${setGroup('rest', t('Rest times'), `${mmss(s.rest.main)} · ${mmss(s.rest.acc)} · ${mmss(s.rest.core)} · ${mmss(s.rest.between)}`, `
+  ${setGroup('rest', t('Rest & warm-up sets'), `${mmss(s.rest.main)} · ${mmss(s.rest.acc)} · ${mmss(s.rest.core)} · ${mmss(s.rest.between)}`, `
     ${restStep('main', t('Main lifts'))}${restStep('acc', t('Other exercises'))}${restStep('core', t('Core & holds'))}${restStep('between', t('Between exercises'))}
     <label class="row toggle"><span>${t('Rest sounds (3-2-1 beeps + bell)')}</span><input type="checkbox" data-field="rest-sound" ${s.restSound !== false ? 'checked' : ''}></label>
+    <label class="row toggle"><span>${t('Suggest light warm-up sets before the first exercise')}</span><input type="checkbox" data-field="warm-sets" ${s.warmSets !== false ? 'checked' : ''}></label>
     <p class="muted small">${t('The rest timer starts when you tick a set.')} ${infoBtn('rest')}</p>`)}
   ${setGroup('screen', t('Screen & sound'), s.keepAwake !== false ? t('Screen stays on') : t('Off'), `
     <label class="row toggle"><span>${t('Keep screen on during a workout')}</span><input type="checkbox" data-field="awake" ${s.keepAwake !== false ? 'checked' : ''}></label>
@@ -691,6 +781,10 @@ function tipBody(k) {
   const T = {
     today: [t('Today'), `<p>${t('Warm-up · {m} exercises{c} · finisher · about {d} min.', { d: E.durationOf(state), m: pv.items.filter(i => i.block !== 'finisher').length, c: coreN ? ' ' + t('(incl. {n} core)', { n: coreN }) : '' })}</p>
       <p>${t('Phase 1 (sessions 1–15): 5 exercises · Phase 2 (16–30): 6 · Phase 3 (31+): 7.')}</p><p>${t('The order of your workouts is set in Settings → Workout pattern.')}</p>`],
+    bodysets: [t('Sets per muscle'), `<p>${t('A set counts 1 for the main muscle and ½ for a helping muscle.')}</p><p>${t('About 4 sets a week is enough for a muscle to start growing. Around 10 gives more, after that each extra set adds less.')}</p>`],
+    bodyrest: [t('Rest'), `<p>${t('A simple estimate from your last workouts: about 2 days for the upper body and belly, about 3 days for the legs, 1 day after only a little work.')}</p><p>${t('It cannot know how you slept or feel. If a muscle still hurts, give it more time.')}</p>`],
+    warmsets: [t('Light warm-up sets'), `<p>${t('Two light sets prepare the muscles and joints for the first heavy exercise: 6 reps at about 40% and 80% of your weight.')}</p><p>${t('They are not counted in your records or totals. You can turn them off in Settings → Rest & warm-up sets.')}</p>`],
+    superset: [t('Superset'), `<p>${t('You do one set of each exercise back to back, then rest. It saves time.')}</p><p>${t('It works best with opposite muscles, such as chest and back. Two exercises for the same muscle are much harder.')}</p>`],
     core: [t('Core'), `<ol class="steps"><li>${t('<b>Pick an exercise</b> below and open it.')}</li><li>${t('Do your sets and enter the reps (or use the <b>timer</b> for holds like the plank).')}</li>
       <li>${a ? t("Tap <b>Log</b>. It's saved in the workout you're doing now.") : t("Tap <b>Log</b>. It's saved in today's workout, or as a new core session in History if you haven't trained today.")}</li></ol>`],
     ladder: [t('How the ladder works'), `<ul class="tips"><li>${t('Each skill starts at an easy level 1.')}</li><li>${t('Hit the target in <b>2 sessions in a row</b> and the next level unlocks.')}</li>
@@ -733,6 +827,8 @@ function renderSheet() {
       <button class="btn ghost" data-action="exclude-swap" data-v="${it.exId}">${t('“{x}” isn\'t in my gym', { x: EX[it.exId].name })}</button>`;
   } else if (sh.type === 'plan' && E.active(state)) { body = planSheet(E.active(state));
   } else if (sh.type === 'more' && E.active(state)) { body = moreSheet(E.active(state));
+  } else if (sh.type === 'body') { body = bodySheet(sh.d);
+  } else if (sh.type === 'superset' && E.active(state)) { body = supersetSheet(E.active(state), sh.uid);
   } else if (sh.type === 'locked') {
     body = `<h2>${t("You're in a workout")}</h2><p>${t('Finish or discard the workout first. Everything you entered stays saved.')}</p>
       <div class="actions stack"><button class="btn" data-action="close-sheet">${t('Stay in workout')}</button><button class="btn ghost" data-action="locked-finish">${t('Finish workout')}</button></div>`;
@@ -796,6 +892,7 @@ function render() {
     else if (view.tab === 'today') html = renderToday();
     else if (view.tab === 'history') html = renderHistory();
     else if (view.tab === 'core') html = renderCore();
+    else if (view.tab === 'body') html = renderBody();
     else if (view.tab === 'library') html = renderLibrary();
     else html = renderMore();
     put(main, html);
@@ -889,6 +986,12 @@ function afterSet(it, i) {
   const s = view.coreDraft ? null : E.active(state); const more = it.sets.some(x => !x.done);
   view.sel = null; view.pr = null;
   if (s && E.isRecord(s, it, i, state)) { view.pr = { text: setText(it, it.sets[i]), name: exName(it.exId) }; if (navigator.vibrate) navigator.vibrate([80, 60, 160]); }
+  const pair = s ? E.supersetNext(s, it) : null;
+  if (pair) { // superset: straight to the partner, rest after both
+    view.openUid = pair.go.uid; if (inWorkout() && pair.go !== it) window.scrollTo(0, 0);
+    if (pair.rest) startRest(E.restFor(it, state.settings), `${t('next:')} ${exName(pair.go.exId)}`); else rest.endAt = 0;
+    return;
+  }
   const nextIt = !more && s ? nextOpen(s, it) : null;
   if (more) startRest(E.restFor(it, state.settings), it.unit === 'sec' ? t('next hold') : t('next: set {n}', { n: it.sets.findIndex(x => !x.done) + 1 }));
   else if (nextIt) { startRest(E.restFor(it, state.settings, true), `${t('next:')} ${exName(nextIt.exId)}`); view.openUid = nextIt.uid; if (inWorkout()) window.scrollTo(0, 0); }
@@ -952,6 +1055,8 @@ const actions = {
   tip: (v) => { view.sheet = { type: 'tip', k: v }; },
   start: async (v) => {
     const sess = E.buildSession(v, state);
+    const first = sess.items.find(i => i.block === 'main'); // light sets before the first main lift
+    if (first && state.settings.warmSets !== false) setWarm(first);
     state.sessions.push(sess); view.openUid = null; view.pick = null; await db.putSession(sess);
     if (state.settings.nextOverride) { state.settings.nextOverride = null; await saveMeta(); }
     window.scrollTo(0, 0);
@@ -1014,11 +1119,37 @@ const actions = {
     view.sheet = null; view.openUid = it.uid; view.tab = 'today'; view.detail = null; saveActiveSoon();
     view.sel = null; rest.endAt = 0; window.scrollTo(0, 0);
   },
+  // light warm-up sets
+  warmset: (_, el) => {
+    const it = findItem(el.dataset.uid); const x = it?.warm?.[+el.dataset.i]; if (!x) return;
+    x.done = !x.done; view.sel = null; rest.endAt = 0;
+    if (x.done) { sound.unlock(); sound.prime(); startRest(60, ''); }
+    saveActiveSoon();
+  },
+  'warm-skip': (_, el) => { const it = findItem(el.dataset.uid); it.warm = it.warm.filter(x => x.done); if (!it.warm.length) delete it.warm; rest.endAt = 0; saveActiveSoon(); },
+  superset: (_, el) => { view.sheet = { type: 'superset', uid: el.dataset.uid }; },
+  'do-ss': (v, el) => { const s = E.active(state); const a = findItem(el.dataset.uid), b = findItem(v); if (a && b) E.pairItems(s, a, b); view.sheet = null; saveActiveSoon(); },
+  'ss-off': (_, el) => { const s = E.active(state); const it = findItem(el.dataset.uid); const m = E.mateOf(s, it); delete it.ss; if (m) delete m.ss; saveActiveSoon(); },
+  // Body screen
+  'body-week': (v) => { view.bodyWeek = Math.min(0, view.bodyWeek + +v); },
+  'body-mode': (v) => { view.bodyMode = v; },
+  'body-metric': (v) => { view.metric = v; },
+  'body-add': (v) => { view.sheet = { type: 'body', d: v || E.localDay(), edit: !!v }; },
+  'body-save': async () => {
+    const d = document.querySelector('[data-field=body-date]').value || E.localDay();
+    const vals = Object.fromEntries([...document.querySelectorAll('[data-body]')].map(i => [i.dataset.body, i.value]));
+    if (view.sheet.edit && view.sheet.d !== d) state.settings.body = B.setBodyEntry(state.settings.body, view.sheet.d, {}); // moved to another day
+    state.settings.body = B.setBodyEntry(state.settings.body, d, vals);
+    const w = B.bodyPoints(state.settings.body, 'weight').pop(); // your newest weight is also used for the calories
+    if (w && w.date === d) state.settings.profile.weightKg = w.value;
+    view.sheet = null; await saveMeta();
+  },
+  'body-del': async () => { state.settings.body = B.setBodyEntry(state.settings.body, view.sheet.d, {}); view.sheet = null; await saveMeta(); },
   go: (v) => { if (!v) return; view.openUid = v; view.sel = null; view.sheet = null; if (!(rest.endAt > Date.now())) view.pr = null; window.scrollTo(0, 0); },
   'open-plan': () => { view.sheet = { type: 'plan' }; },
   'open-more': () => { view.sheet = { type: 'more' }; },
   'pick-set': (_, el) => { const i = +el.dataset.i; const it = findItem(el.dataset.uid); // the next set can be picked while you rest, to change it early
-    view.sel = (view.sel?.i === i && view.sel.uid === it.uid) || (i === it.sets.findIndex(x => !x.done) && rest.endAt <= Date.now()) ? null : { uid: it.uid, i }; },
+    view.sel = (view.sel?.i === i && view.sel.uid === it.uid) || (i === it.sets.findIndex(x => !x.done) && rest.endAt <= Date.now() && warmIdx(it) < 0) ? null : { uid: it.uid, i }; },
   'pick-end': () => { view.sel = null; },
   // − / + under the big numbers. Only the number changes on the page.
   step: (v, el) => {
@@ -1066,14 +1197,14 @@ const actions = {
   swap: (_, el) => { view.sheet = { type: 'swap', uid: el.dataset.uid }; },
   'do-swap': (v) => {
     const a = E.active(state); const idx = a.items.findIndex(i => i.uid === view.sheet.uid);
-    a.items[idx] = E.swapItem(a.items[idx], v, state); view.openUid = a.items[idx].uid; view.sel = null; view.sheet = null; saveActiveSoon();
+    swapAt(a, idx, v); view.openUid = a.items[idx].uid; view.sel = null; view.sheet = null; saveActiveSoon();
   },
   'exclude-swap': async (v) => {
     if (!state.settings.excluded.includes(v)) state.settings.excluded.push(v);
     await saveMeta();
     const a = E.active(state); const idx = a.items.findIndex(i => i.uid === view.sheet.uid);
     const alt = E.alternatives(a.items[idx], state).find(id => !state.settings.excluded.includes(id));
-    if (alt) a.items[idx] = E.swapItem(a.items[idx], alt, state);
+    if (alt) swapAt(a, idx, alt);
     view.sheet = null; saveActiveSoon();
   },
   exclude: async (v) => {
@@ -1179,6 +1310,11 @@ document.addEventListener('change', async (e) => {
   if (f === 'warm-machine') { const w = E.active(state)?.warmup; if (w) { w.exId = el.value; if (el.value !== 'treadmill') delete w.incline; saveActiveSoon(); render(); } return; }
   if (f === 'focus') { state.settings.focus = el.value; await saveMeta(); render(); return; }
   if (f === 'rest-sound') { state.settings.restSound = el.checked; await saveMeta(); render(); return; }
+  if (f === 'warm-sets') { state.settings.warmSets = el.checked; await saveMeta(); render(); return; }
+  if (f === 'body-date') { // a day you already filled in opens with its values
+    if (el.value && B.cleanBody(state.settings.body).some(x => x.d === el.value)) { view.sheet = { type: 'body', d: el.value }; render(); }
+    return;
+  }
   if (f === 'awake') { state.settings.keepAwake = el.checked; await saveMeta(); render(); return; }
   if (f !== 'import') return;
   const file = el.files[0]; if (!file) return;

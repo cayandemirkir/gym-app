@@ -1,0 +1,92 @@
+// "Body" screen numbers. Everything is worked out from the sets you logged; nothing here changes saved data.
+import { EX } from './data/exercises.js';
+import { e1rm, done, sessionMinutes, sessionStats, localDay } from './engine.js';
+
+/** The rows of the muscle list. ids match js/musclemap.js. legs: big lower-body muscles, which need longer. */
+export const BODY_GROUPS = [
+  { key: 'chest', name: 'Chest', ids: ['chest'] },
+  { key: 'back', name: 'Back', ids: ['lats', 'upper_back', 'traps'] },
+  { key: 'shoulders', name: 'Shoulders', ids: ['front_delt', 'side_delt', 'rear_delt'] },
+  { key: 'biceps', name: 'Biceps', ids: ['biceps'] },
+  { key: 'triceps', name: 'Triceps', ids: ['triceps'] },
+  { key: 'core', name: 'Belly (core)', ids: ['abs', 'obliques'] },
+  { key: 'lower_back', name: 'Lower back', ids: ['lower_back'] },
+  { key: 'glutes', name: 'Glutes', ids: ['glutes'] },
+  { key: 'quads', name: 'Front thigh', ids: ['quads'] },
+  { key: 'hamstrings', name: 'Back thigh', ids: ['hamstrings'] },
+  { key: 'calves', name: 'Calves', ids: ['calves'] },
+];
+const LEGS = ['glutes', 'quads', 'hamstrings', 'adductors', 'abductors'];
+
+/** Monday 00:00 to next Monday, local time. offset 0 = this week, -1 = last week. */
+export function weekRange(offset = 0, now = new Date()) {
+  const monday = now.getDate() - ((now.getDay() + 6) % 7) + offset * 7;
+  return { from: new Date(now.getFullYear(), now.getMonth(), monday), to: new Date(now.getFullYear(), now.getMonth(), monday + 7) };
+}
+const inRange = (state, { from, to }) => done(state).filter(s => { const d = new Date(s.date); return d >= from && d < to; });
+
+/**
+ * Finished sets that trained any of these muscles. A main muscle counts 1, a helping muscle ½
+ * ("fractional sets", the count that fits the research best: Pelland et al. 2024).
+ */
+export function muscleSets(sessions, ids) {
+  let n = 0;
+  for (const s of sessions) for (const it of s.items) {
+    const ex = EX[it.exId]; if (!ex) continue;
+    const by = ex.pm.some(m => ids.includes(m)) ? 1 : ex.sm.some(m => ids.includes(m)) ? 0.5 : 0;
+    if (by) n += by * it.sets.filter(x => x.done).length;
+  }
+  return n;
+}
+/** 0 none · 1 a little (under 4 sets) · 2 good (4–9) · 3 a lot (10+). About 4 weekly sets is where muscle growth becomes measurable. */
+export const setLevel = (n) => (n <= 0 ? 0 : n < 4 ? 1 : n < 10 ? 2 : 3);
+
+export function weekSummary(state, offset = 0, now = new Date()) {
+  const range = weekRange(offset, now); const list = inRange(state, range);
+  // records: walk through all workouts in order and keep the best of each exercise (same rule as the Wins)
+  let records = 0; const best = {};
+  for (const s of done(state)) {
+    const inWeek = list.includes(s); const top = {};
+    for (const it of s.items) {
+      if (it.block === 'core') continue;
+      const now1 = Math.max(0, ...it.sets.filter(x => x.done).map(x => e1rm(+x.w, +x.r)));
+      if (inWeek && best[it.exId] > 0 && now1 > best[it.exId]) records++;
+      if (it.block === 'main' || it.block === 'finisher') top[it.exId] = Math.max(top[it.exId] || 0, now1);
+    }
+    for (const k in top) best[k] = Math.max(best[k] || 0, top[k]);
+  }
+  const st = list.map(sessionStats);
+  return { ...range, sessions: list, workouts: list.length, minutes: list.reduce((n, s) => n + (sessionMinutes(s) || 0), 0),
+    sets: st.reduce((n, x) => n + x.sets, 0), volume: st.reduce((n, x) => n + x.volume, 0), records };
+}
+
+/** Hours a muscle rests after a workout: a rough rule (upper body and belly ~2 days, big leg muscles ~3 days, under 3 sets, such as a light finisher, 1 day). */
+export const restHours = (sets, ids) => (sets <= 0 ? 0 : sets < 3 ? 24 : ids.some(m => LEGS.includes(m)) ? 72 : 48);
+/** Hours until these muscles are rested again (0 = ready). */
+export function restLeft(state, ids, now = Date.now()) {
+  let left = 0;
+  for (const s of done(state)) {
+    const end = s.endedAt || new Date(s.date).getTime();
+    if (now - end > 72 * 3600000) continue;
+    left = Math.max(left, restHours(muscleSets([s], ids), ids) - (now - end) / 3600000);
+  }
+  return left;
+}
+
+// ───────── weight and measurements ─────────
+// Saved in settings.body: [{ d: '2026-12-25', weight: 68.4, waist: 82 }], one entry a day, oldest first. Part of the backup.
+export const METRICS = [['weight', 'Weight', 'kg'], ['waist', 'Waist', 'cm'], ['chest', 'Chest', 'cm'], ['arm', 'Arm', 'cm'], ['hips', 'Hips', 'cm'], ['thigh', 'Thigh', 'cm']];
+const okNum = (v) => { const n = +String(v ?? '').replace(',', '.'); return n > 0 && n < 400 ? Math.round(n * 10) / 10 : null; };
+export function cleanBody(list) {
+  if (!Array.isArray(list)) return [];
+  return list.filter(x => x && /^\d{4}-\d\d-\d\d$/.test(x.d)).sort((a, b) => a.d.localeCompare(b.d));
+}
+/** Saves one day's values. Empty fields are left out; a day with no values is removed. */
+export function setBodyEntry(list, d, values) {
+  const e = { d };
+  for (const [k] of METRICS) { const n = okNum(values[k]); if (n) e[k] = n; }
+  const rest = cleanBody(list).filter(x => x.d !== d);
+  return cleanBody(Object.keys(e).length > 1 ? [...rest, e] : rest);
+}
+export const bodyPoints = (list, k) => cleanBody(list).filter(x => x[k]).map(x => ({ date: x.d, value: x[k] }));
+export const todayKey = () => localDay();

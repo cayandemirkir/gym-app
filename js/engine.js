@@ -359,7 +359,41 @@ export function swapItem(item, newExId, state) {
   }
   const reps = item.reps || [8, 12];
   const fresh = strengthItem(newExId, { id: item.slotId, sets: item.sets.length, reps, rest: item.rest }, item.block, state);
-  return { ...fresh, uid: item.uid, ...(item.focus ? { focus: item.focus } : {}), ...(item.added ? { added: true } : {}) };
+  return { ...fresh, uid: item.uid, ...(item.focus ? { focus: item.focus } : {}), ...(item.added ? { added: true } : {}), ...(item.ss ? { ss: item.ss } : {}) };
+}
+
+// ───────── light warm-up sets & supersets ─────────
+/** Two light sets before the first main lift: 6 reps at 40 % and at 80 % of today's weight (Ribeiro et al. 2020).
+ *  They live in item.warm, apart from the real sets, so records, targets and totals don't see them. */
+export function warmSets(item) {
+  const w = +item.target?.w || 0; if (item.unit !== 'reps' || w < 10) return [];
+  const step = EX[item.exId]?.inc || 2.5; const out = [];
+  for (const p of [0.4, 0.8]) {
+    const x = Math.round(w * p / step) * step;
+    if (x > 0 && x < w && !out.some(o => o.w === x)) out.push({ w: x, r: 6, done: false });
+  }
+  return out;
+}
+const OPPOSITE = [['chest', 'lats'], ['chest', 'upper_back'], ['front_delt', 'lats'], ['side_delt', 'lats'], ['front_delt', 'rear_delt'], ['biceps', 'triceps'], ['quads', 'hamstrings'], ['abs', 'lower_back']];
+/** How well two exercises go together: 2 = opposite muscles (best), 1 = different muscles, 0 = share a main muscle. */
+export function pairScore(a, b) {
+  const x = EX[a].pm, y = EX[b].pm;
+  if (x.some(m => y.includes(m))) return 0;
+  return OPPOSITE.some(([p, q]) => (x.includes(p) && y.includes(q)) || (x.includes(q) && y.includes(p))) ? 2 : 1;
+}
+export const mateOf = (sess, item) => (item.ss ? sess.items.find(i => i.ss === item.ss && i !== item) : null) || null;
+/** Links two exercises; the second moves right behind the first. */
+export function pairItems(sess, a, b) {
+  a.ss = b.ss = a.uid;
+  sess.items.splice(sess.items.indexOf(b), 1); sess.items.splice(sess.items.indexOf(a) + 1, 0, b);
+}
+/** After a finished set in a superset: { go, rest }. The partner comes straight away; rest comes after both did the round. null = no open pair. */
+export function supersetNext(sess, item) {
+  const mate = mateOf(sess, item); const open = (i) => i.sets.some(x => !x.done); const n = (i) => i.sets.filter(x => x.done).length;
+  if (!mate || (!open(mate) && !open(item))) return null;
+  if (open(mate) && n(mate) < n(item)) return { go: mate, rest: false };
+  const two = [item, mate].sort((a, b) => n(a) - n(b) || sess.items.indexOf(a) - sess.items.indexOf(b));
+  return { go: two.find(open), rest: true };
 }
 
 // ───────── finishing ─────────
