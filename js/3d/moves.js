@@ -8,7 +8,7 @@ const pair = (g) => { const d = [dumbbell(), dumbbell()]; g.add(...d); return (f
 
 export const MOVES = {
   goblet_squat: {
-    cam: [38, 8, 3.15, .84], tempo: [1.6, .35, 1.1, .35], phases: ['Lower slowly', 'Stand up'], work: 1,
+    cam: [38, 8, 3.0, .87], tempo: [1.6, .35, 1.1, .35], phases: ['Lower slowly', 'Stand up'], work: 1,
     p: ['quads', 'glutes'], s: ['adductors', 'abs'],
     build(g) { const d = dumbbell(1.35); g.add(d); return (f) => { const [a, b] = f.handles; d.position.copy(a.p).add(b.p).multiplyScalar(.5).add(V(0, -.075, 0).applyQuaternion(f.rw.chest)); d.quaternion.copy(f.rw.chest).multiply(new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), Math.PI / 2)); }; },
     pose: (p) => ({ hip: [0, L(.945, .47, p), L(-.01, -.25, p)], tilt: L(2, 30, p), flex: L(0, -8, p), head: L(0, 4, p), arm: { inChest: true, at: [.07, .53, .235], axis: [-.6, -.75, .1], pole: [.42, -1, .1], curl: .6 }, leg: { at: [.2, .085, 0], yaw: 24, pole: [.55, .1, 1] } }),

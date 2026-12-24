@@ -17,7 +17,7 @@ let box, stage, loading, moves, wanted = null, view = 'best', raf = 0, last = 0,
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 function labels() {
-  box.querySelector('.v3-views').innerHTML = Object.entries(VIEWS).map(([k, [n]]) => `<button type="button" data-v3="${k}" class="${k === view ? 'on' : ''}">${t(n)}</button>`).join('');
+  box.querySelector('.v3-views').innerHTML = Object.entries(VIEWS).map(([k, [n]]) => `<button type="button" data-v3="${k}" class="${k === view ? 'on' : ''}">${t(n).replace(' view', '')}</button>`).join('');
   box.querySelector('[data-v3=play]').innerHTML = stage.playing ? ICON.pause : ICON.play;
   box.querySelector('[data-v3=play]').setAttribute('aria-label', t(stage.playing ? 'Pause' : 'Play'));
   const slow = box.querySelector('[data-v3=slow]'); slow.textContent = stage.speed === 1 ? '1×' : '½×'; slow.setAttribute('aria-label', t('Speed'));

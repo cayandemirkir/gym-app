@@ -23,7 +23,7 @@ Gym Log is a personal gym training app. It is a plain-JavaScript PWA with no bui
    - Never remove or rename an existing field that old sessions use.
    - A one-time change to a saved setting needs a flag so it runs only once. Example: `settings.lookV = 2` switched the theme to Sand once.
 4. Bump `VERSION` in `sw.js` every time app files change, so phones pick up the update.
-   It is `'v17'` as of 24 Dec 2026.
+   It is `'v18'` as of 24 Dec 2026.
 5. Run `npm test` (Node's built-in test runner) before handing files over.
 
 ## Files
@@ -41,10 +41,10 @@ Gym Log is a personal gym training app. It is a plain-JavaScript PWA with no bui
 | `js/data/anatomy.js`, `js/musclemap.js` | Muscle map drawing. |
 | `js/gifplayer.js` | Animated exercise images from the free-exercise-db. |
 | `js/player3d.js` | Shows the 3D figure in the large animation box. One WebGL canvas for the whole app, moved into the new page after each `render()`. `HAS_3D` lists the exercises that have a 3D movement. If 3D can't run, the GIF stays. The "Old animation" choice is in `localStorage` (`gym-3d`), not in the workout data. |
-| `js/3d/figure.js` | The rigged human (posing, inverse kinematics, muscle glow) and the equipment (dumbbell, bench, cable tower). |
+| `js/3d/figure.js` | The rigged human (posing, inverse kinematics, colours in `LOOK`) and the equipment (dumbbell, bench, cable tower). |
 | `js/3d/moves.js` | One entry per 3D exercise: camera, tempo, phase names, muscles, equipment and `pose(p)` for p = 0…1. |
 | `js/3d/stage.js` | Camera, lights, turning with a finger, and drawing. |
-| `js/3d/body.json` | Body mesh, rig and muscle areas, made from MakeHuman assets (CC0). |
+| `js/3d/body.json` | Body mesh and rig from MakeHuman assets (CC0), plus shorts, shoes and soles as separate meshes. The body under the clothes is left out of the file. |
 | `js/3d/three.*.min.js`, `RoundedBoxGeometry.js` | three.js 0.180 (MIT), kept locally so it works offline. |
 | `js/i18n.js` | `t('English text', vars)` with a Turkish dictionary, `tDyn()` for engine text, and `locale()`. The `nav:` prefix separates double meanings, such as "Back" the button versus "Back" the muscle group. |
 | `js/sound.js` | Web Audio beeps, bell and chime, plus speech (no longer used for the countdown). |
@@ -131,7 +131,8 @@ Gym Log is a personal gym training app. It is a plain-JavaScript PWA with no bui
 1. Add an entry to `MOVES` in `js/3d/moves.js`, with the same id and muscles as in `js/data/exercises.js`.
 2. Add the id to `HAS_3D` in `js/player3d.js`, and the phase names to `js/i18n.js`.
 3. Check the hands: palms must face the right way (`axis` runs from the index finger to the little finger).
-Oktay wants to review the first two (goblet squat, lat pulldown) before more are added.
+Oktay's rules for the figure: no red muscle highlight on it, always proper loose shorts, nothing suggestive from any angle.
+Work only on the goblet squat until he is happy with the design. Then add more.
 
 ## Adding text
 

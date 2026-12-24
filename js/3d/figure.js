@@ -1,5 +1,5 @@
-// Gym Log 3D figure: a rigged human that performs an exercise, with the working muscles lit.
-// Body mesh and rig: MakeHuman assets (CC0). Everything else is drawn by this file.
+// Gym Log 3D figure: a rigged human that performs an exercise, in shorts and trainers.
+// Body mesh and rig: MakeHuman assets (CC0); the clothes are made from it. Everything else is drawn by this file.
 import * as THREE from './three.module.min.js';
 import { RoundedBoxGeometry } from './RoundedBoxGeometry.js';
 
@@ -18,18 +18,22 @@ function frame(a, b, a2, b2) {
 let bodyData;
 export function loadBody(base = './') {
   return bodyData ||= (async () => {
-    const meta = await fetch(base + 'body.json').then(r => r.json()), buf = Uint8Array.from(atob(meta.bin), c => c.charCodeAt(0)).buffer;
-    const { n, t } = meta; let o = 0;
-    const take = (T, count) => { const a = new T(buf.slice(o, o + count * T.BYTES_PER_ELEMENT)); o += count * T.BYTES_PER_ELEMENT; return a; };
-    const p16 = take(Int16Array, n * 3), index = take(Uint16Array, t * 3), si = take(Uint8Array, n * 4), sw = take(Uint8Array, n * 4);
-    const cav = take(Int8Array, n), paint = take(Uint8Array, n), mus = {};
-    for (const m of meta.muscles) mus[m] = take(Uint8Array, n);
-    const pos = new Float32Array(n * 3); for (let i = 0; i < pos.length; i++) pos[i] = p16[i] / meta.scale;
-    return { ...meta, pos, index, si, sw, cav, paint, mus };
+    const d = await fetch(base + 'body.json').then(r => r.json());
+    for (const p of Object.values(d.parts)) {
+      const buf = Uint8Array.from(atob(p.bin), c => c.charCodeAt(0)).buffer; let o = 0; delete p.bin;
+      const take = (T, count) => { const a = new T(buf.slice(o, o + count * T.BYTES_PER_ELEMENT)); o += count * T.BYTES_PER_ELEMENT; return a; };
+      p.pos = Float32Array.from(take(Int16Array, p.n * 3), v => v / d.scale); p.index = take(Uint16Array, p.t * 3);
+      p.si = take(Uint8Array, p.n * 4); p.sw = take(Uint8Array, p.n * 4); p.extra = new Uint8Array(buf.slice(o));
+    }
+    return d;
   })();
 }
 
-const PAINT = { skin: ['#ebcdb0', '#8a664b'], shorts: ['#24433f', '#132624'], shoe: ['#33403e', '#161d1c'], hair: ['#3a2c22', '#1c1410'] };
+const C = (h) => new THREE.Color(h);
+const LOOK = {
+  skin: C('#dfae8e'), crease: C('#b07355'), hair: C('#2b1f18'),
+  shorts: [C('#3d4d5a'), C('#2a363f')], shoes: [C('#39424a'), C('#59646d')], soles: [C('#f4f3ef')],
+};
 
 export class Figure {
   constructor(d) {
@@ -41,36 +45,30 @@ export class Figure {
       b.position.copy(this.rest[name]); if (parent) { b.position.sub(this.rest[parent]); this.bone[parent].add(b); }
       this.bone[name] = b; list.push(b); this.rw[name] = Q(); this.pw[name] = V();
     }
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(d.pos, 3)); g.setIndex(new THREE.BufferAttribute(d.index, 1));
-    g.setAttribute('skinIndex', new THREE.BufferAttribute(d.si, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(d.sw, 4, true));
-    g.computeVertexNormals();
-    const col = new Float32Array(d.n * 3), c = new THREE.Color(), pal = Object.values(PAINT).map(p => p.map(h => new THREE.Color(h)));
-    for (let i = 0; i < d.n; i++) { const [a, b] = pal[d.paint[i]], k = d.cav[i] / 127; c.copy(a).lerp(b, k < 0 ? Math.min(1, -k * 1.15) : 0); if (k > 0) c.multiplyScalar(1 + k * .1); c.toArray(col, i * 3); }
-    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-    this.heat = new THREE.BufferAttribute(new Float32Array(d.n * 2), 2); g.setAttribute('heat', this.heat);
-    this.uni = { pulse: { value: 1 }, hot: { value: new THREE.Color('#e23d22') }, warm: { value: new THREE.Color('#f2a27c') } };
-    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .62, metalness: 0 });
-    mat.onBeforeCompile = (s) => {
-      Object.assign(s.uniforms, this.uni);
-      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 heat; varying vec2 vHeat;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvHeat = heat;');
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vHeat; uniform float pulse; uniform vec3 hot; uniform vec3 warm;')
-        .replace('#include <color_fragment>', `#include <color_fragment>
-          float lum = clamp(dot(vColor, vec3(.33)) / .74, .62, 1.1);
-          float h2 = smoothstep(.25, .6, vHeat.y), h1 = smoothstep(.25, .6, vHeat.x);
-          diffuseColor.rgb = mix(diffuseColor.rgb, warm * lum, h2 * .68);
-          diffuseColor.rgb = mix(diffuseColor.rgb, hot * mix(.75, 1.12, lum), h1 * mix(.72, 1., pulse));`)
-        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += hot * h1 * .28 * pulse;');
-    };
-    this.mesh = new THREE.SkinnedMesh(g, mat); this.mesh.add(this.bone.hips); this.mesh.bind(new THREE.Skeleton(list));
-    this.mesh.castShadow = this.mesh.receiveShadow = true; this.mesh.frustumCulled = false; this.root.add(this.mesh);
+    this.root.add(this.bone.hips); this.root.updateMatrixWorld(true); this.skeleton = new THREE.Skeleton(list);
+    for (const [name, p] of Object.entries(d.parts)) this.#part(name, p);
     for (const [x, y, z, r] of d.eyes) {
-      const e = new THREE.Mesh(new THREE.SphereGeometry(r * .97, 20, 14), new THREE.MeshStandardMaterial({ color: '#efe9e0', roughness: .3 }));
-      const iris = new THREE.Mesh(new THREE.SphereGeometry(r * .5, 16, 12), new THREE.MeshStandardMaterial({ color: '#33241a', roughness: .2 })); iris.position.z = r * .53; e.add(iris);
+      const e = new THREE.Mesh(new THREE.SphereGeometry(r * .97, 20, 14), new THREE.MeshStandardMaterial({ color: '#b9a99b', roughness: .45 }));
+      const iris = new THREE.Mesh(new THREE.SphereGeometry(r * .68, 16, 12), new THREE.MeshStandardMaterial({ color: '#33241a', roughness: .2 })); iris.position.z = r * .345; e.add(iris);
       e.position.set(x, y, z).sub(this.rest.head); this.bone.head.add(e);
     }
     this.sides = ['.L', '.R'].map((s, i) => this.#side(s, i ? -1 : 1));
     this.floor = .83; // rest-pose height of the hip origin above the soles
+  }
+  /** One skinned mesh: the body, or a garment that follows the same bones. */
+  #part(name, p) {
+    const g = new THREE.BufferGeometry(), col = new Float32Array(p.n * 3), c = new THREE.Color();
+    g.setAttribute('position', new THREE.BufferAttribute(p.pos, 3)); g.setIndex(new THREE.BufferAttribute(p.index, 1));
+    g.setAttribute('skinIndex', new THREE.BufferAttribute(p.si, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(p.sw, 4, true));
+    g.computeVertexNormals();
+    for (let i = 0; i < p.n; i++) {
+      if (name === 'body') { const k = (p.extra[i] << 24 >> 24) / 127, h = p.extra[p.n + i] / 255; c.copy(LOOK.skin).lerp(LOOK.crease, Math.max(0, -k)).multiplyScalar(1 + Math.max(0, k) * .06).lerp(LOOK.hair, h); }
+      else { const [a, b = a] = LOOK[name]; c.copy(a).lerp(b, p.extra[i] / 255); } // main colour → waistband / collar
+      c.toArray(col, i * 3);
+    }
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    const m = new THREE.SkinnedMesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: name === 'body' ? .58 : .88, side: name === 'body' ? THREE.FrontSide : THREE.DoubleSide }));
+    m.bind(this.skeleton, new THREE.Matrix4()); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; this.root.add(m);
   }
   #side(s, sign) {
     const r = this.rest, dir = (a, b) => r[b + s].clone().sub(r[a + s]);
@@ -80,18 +78,6 @@ export class Figure {
     const tip = V(...this.d.tips[s][2]).sub(r['f31' + s]); if (tip.dot(palm) < 0) palm.negate();
     const grip = r['f31' + s].clone().sub(r['hand' + s]).multiplyScalar(.98).addScaledVector(palm, .034);
     return { s, sign, L1: u.length(), L2: f.length(), u: u.normalize(), f: f.normalize(), e: perp(f, u).negate(), T1: th.length(), T2: sh.length(), th: th.normalize(), sh: sh.normalize(), d, k, palm, grip };
-  }
-  highlight(primary, secondary) {
-    const a = this.heat.array, m = this.d.mus; a.fill(0);
-    primary.forEach(k => m[k] && m[k].forEach((v, i) => { if (!this.d.paint[i] || this.d.paint[i] === 1) a[i * 2] = Math.max(a[i * 2], v / 255); }));
-    secondary.forEach(k => m[k] && m[k].forEach((v, i) => { if (!this.d.paint[i] || this.d.paint[i] === 1) a[i * 2 + 1] = Math.max(a[i * 2 + 1], v / 255); }));
-    this.heat.needsUpdate = true;
-  }
-  /** Lights every muscle by its own amount, 0..1 (weekly map). */
-  heatmap(values) {
-    const a = this.heat.array, m = this.d.mus; a.fill(0);
-    for (const [k, v] of Object.entries(values)) m[k]?.forEach((x, i) => { x /= 255; if (this.d.paint[i] > 1) return; if (v > .66) a[i * 2] = Math.max(a[i * 2], x); if (v > 0) a[i * 2 + 1] = Math.max(a[i * 2 + 1], x * (v > .33 ? 1 : .42)); });
-    this.heat.needsUpdate = true;
   }
   /** Sets a bone's world rotation and works out where the bone sits. */
   #set(name, q) {
@@ -162,7 +148,7 @@ const cyl = (r, h, m, n = 28) => mesh(new THREE.CylinderGeometry(r, r, h, n), m)
 export const box = (w, h, d, m, r = .012) => mesh(new RoundedBoxGeometry(w, h, d, 3, r), m);
 export function dumbbell(size = 1) {
   const g = new THREE.Group(), bar = cyl(.014, .15, steel()); bar.rotation.z = Math.PI / 2; g.add(bar);
-  for (const s of [-1, 1]) for (const [x, r, w] of [[.083, .056, .036], [.117, .05, .03], [.137, .018, .012]]) { const h = cyl(r * size, w, r < .02 ? steel() : dark(), 6 * 5); h.rotation.z = Math.PI / 2; h.position.x = s * x; g.add(h); if (r > .055) { const ring = mesh(new THREE.TorusGeometry(r * size * .8, .0035, 8, 32), new THREE.MeshStandardMaterial({ color: '#e23d22', roughness: .5 })); ring.rotation.y = Math.PI / 2; ring.position.x = s * (.133); g.add(ring); } }
+  for (const s of [-1, 1]) for (const [x, r, w] of [[.083, .056, .036], [.117, .05, .03], [.137, .018, .012]]) { const h = cyl(r * size, w, r < .02 ? steel() : dark(), 6 * 5); h.rotation.z = Math.PI / 2; h.position.x = s * x; g.add(h); if (r > .055) { const ring = mesh(new THREE.TorusGeometry(r * size * .8, .0035, 8, 32), new THREE.MeshStandardMaterial({ color: '#0f766e', roughness: .5 })); ring.rotation.y = Math.PI / 2; ring.position.x = s * (.133); g.add(ring); } }
   return g;
 }
 export const tube = (a, b, w, m) => { const A = V(...a), B = V(...b), o = box(w, A.distanceTo(B), w, m, w * .2); o.position.copy(A).add(B).multiplyScalar(.5); o.quaternion.setFromUnitVectors(V(0, 1, 0), B.sub(A).normalize()); return o; };
@@ -175,7 +161,7 @@ export function tower(z, h = 2.15) {
   const g = new THREE.Group(), m = frameMat();
   for (const x of [-.2, .2]) g.add(tube([x, 0, z], [x, h, z], .06, m));
   g.add(tube([-.2, h, z], [.2, h, z], .06, m), tube([-.3, .03, z], [.3, .03, z], .07, m), tube([0, h, z], [0, h, .02], .06, m), tube([0, .03, z], [0, .03, .5], .06, m));
-  const st = new THREE.Group(); for (let i = 0; i < 12; i++) { const b = box(.3, .038, .1, i < 6 ? new THREE.MeshStandardMaterial({ color: '#e23d22', roughness: .5 }) : dark(), .006); b.position.set(0, .1 + (11 - i) * .043, z); (i < 6 ? st : g).add(b); }
+  const st = new THREE.Group(); for (let i = 0; i < 12; i++) { const b = box(.3, .038, .1, i < 6 ? new THREE.MeshStandardMaterial({ color: '#0f766e', roughness: .5 }) : dark(), .006); b.position.set(0, .1 + (11 - i) * .043, z); (i < 6 ? st : g).add(b); }
   const wheel = cyl(.05, .03, dark()); wheel.rotation.z = Math.PI / 2; wheel.position.set(0, h - .04, .02); g.add(st, wheel); g.userData.stack = st; return g;
 }
 export { THREE, V, steel, dark, pad, frameMat, cyl, mesh };
