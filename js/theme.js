@@ -17,7 +17,7 @@ export const FONTS = [
   { id: 'dmsans', name: 'DM Sans', family: `'DM Sans', ${FALLBACK}` },
 ];
 
-export const DEFAULT_LOOK = { theme: 'ember', font: 'sf' };
+export const DEFAULT_LOOK = { theme: 'sand', font: 'sf' };
 const KEY = 'gym-look';
 
 /** Applies a theme and font to the page. Unknown values fall back to the defaults. */

@@ -24,7 +24,7 @@ export function validateBackup(data) {
 // Settings added in later versions get their defaults here, so older saved settings keep working unchanged.
 export const DEFAULT_REST = () => ({ main: 120, acc: 90, core: 60, between: 120 });
 export const DEFAULT_SETTINGS = () => ({
-  startDate: todayISO(), excluded: [], pinned: {}, nextOverride: null, lastBackup: null, theme: 'ember', font: 'sf', profile: DEFAULT_PROFILE(),
+  startDate: todayISO(), excluded: [], pinned: {}, nextOverride: null, lastBackup: null, theme: 'sand', font: 'sf', profile: DEFAULT_PROFILE(),
   lang: 'en', rest: DEFAULT_REST(), pattern: ROTATION.slice(), patternPos: null, keepAwake: true, endSound: 'beeps', restSound: true, focus: 'core', duration: 45,
 });
 

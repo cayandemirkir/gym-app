@@ -56,13 +56,16 @@ async function load() {
   state.core = E.mergeCore(await db.get('core', {}));
   state.notes = await db.get('notes', {});
   if (!FONTS.some(f => f.id === state.settings.font)) state.settings.font = 'sf'; // a font that was removed → iPhone font
-  if (!THEMES.some(x => x.id === state.settings.theme)) state.settings.theme = 'ember'; // a theme that was removed → Ember
+  if (!THEMES.some(x => x.id === state.settings.theme)) state.settings.theme = 'sand'; // a theme that was removed → Sand
+  // Dec 2026: Sand became the default look. Switch once; a theme you pick later stays.
+  let lookChanged = false;
+  if (state.settings.lookV !== 2) { state.settings.theme = 'sand'; state.settings.lookV = 2; lookChanged = true; }
   state.settings.profile = { ...E.DEFAULT_PROFILE(), ...(state.settings.profile || {}) };
   state.settings.rest = { ...E.DEFAULT_REST(), ...(state.settings.rest || {}) };
   if (!LANGS.some(l => l.id === state.settings.lang)) state.settings.lang = 'en';
   setLang(state.settings.lang);
   applyLook(state.settings);
-  if (!(await db.get('settings'))) await saveMeta();
+  if (lookChanged || !(await db.get('settings'))) await saveMeta();
   if (navigator.storage && navigator.storage.persist) { try { await navigator.storage.persist(); } catch (_) {} }
 }
 async function saveMeta() {
