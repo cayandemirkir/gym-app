@@ -265,3 +265,55 @@ test('warm-up: treadmill 8 min, 1 km at 0% (7.5 km/h walk) → ACSM calories', (
   // no distance: MET × time like before
   assert.equal(E.warmupStats({ exId: 'treadmill', minutes: 8 }, { weightKg: 68 }).kcal, Math.round(68 * 4.3 * 8 / 60));
 });
+
+test('workout length: 30 min = 2 fewer main + 1 fewer finisher, 60 min = 2 more + 1 more', () => {
+  const st = freshState();
+  const count = (mins) => { st.settings.duration = mins; const s = E.buildSession('B', st);
+    return [s.items.filter(i => i.block !== 'finisher').length, s.items.filter(i => i.block === 'finisher').length]; };
+  const [m45, f45] = count(45);
+  assert.deepEqual(count(30), [m45 - 2, f45 - 1]);
+  assert.deepEqual(count(60), [m45 + 2, f45 + 1]);
+  st.settings.duration = 30;
+  const s30 = E.buildSession('A', st);
+  assert.ok(s30.items.some(i => E.slotFor(i)?.role === 'main'), 'main lifts are kept');
+  delete st.settings.duration; // old settings
+  assert.equal(E.buildSession('B', st).items.filter(i => i.block !== 'finisher').length, m45);
+});
+
+test('focus area biceps: the core slots of B become biceps exercises; core ladder untouched', () => {
+  const st = freshState();
+  st.settings.focus = 'biceps';
+  const s = E.buildSession('B', st);
+  assert.equal(s.items.filter(i => i.block === 'core').length, 0);
+  const extra = s.items.filter(i => i.block === 'extra');
+  assert.equal(extra.length, 2);
+  assert.ok(extra.every(i => i.focus === 'biceps' && i.unit === 'reps'));
+  assert.ok(E.alternatives(extra[0], st).includes('cable_curl') || extra[0].exId === 'cable_curl');
+  st.sessions.push(s); E.finishSession(s, st);
+  assert.equal(st.core.pointer, 0); assert.equal(st.core.coreSessions, 0);
+});
+
+test('focus exercise logged on its own becomes an extra session, not a core session', () => {
+  const st = freshState(); st.settings.focus = 'triceps';
+  const it = E.focusItem('rope_pushdown', 'triceps', st); it.sets[0].done = true; it.sets[0].w = 20;
+  const res = E.logCoreItem(it, st, Date.now() - 5 * 60000);
+  assert.equal(res.where, 'new'); assert.equal(res.session.template, 'FOCUS');
+  assert.equal(st.core.coreSessions, 0);
+  assert.ok(E.isCoreOnly(res.session));
+  assert.ok(E.sessionCalories(res.session, st.settings.profile) > 0);
+});
+
+test('rest between different exercises: 2:00 by default and adjustable', () => {
+  const st = freshState();
+  const it = E.buildSession('A', st).items[2];
+  assert.equal(E.restFor(it, st.settings, true), 120);
+  st.settings.rest.between = 150; assert.equal(E.restFor(it, st.settings, true), 150);
+  assert.equal(E.restFor(it, { rest: { main: 120, acc: 90, core: 60 } }, true), 120); // saved before this setting existed
+});
+
+test('treadmill incline counts for calories even without distance', () => {
+  const flat = E.warmupStats({ exId: 'treadmill', minutes: 8, incline: 0 }, { weightKg: 68 }).kcal;
+  const hill = E.warmupStats({ exId: 'treadmill', minutes: 8, incline: 6 }, { weightKg: 68 }).kcal;
+  assert.equal(flat, Math.round(68 * 4.3 * 8 / 60));
+  assert.ok(hill > flat * 1.5, `${hill} vs ${flat}`);
+});

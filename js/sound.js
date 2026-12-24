@@ -46,3 +46,17 @@ export function end(kind = 'beeps') {
     tone(d, 1000, t0 + 0.7, 0.7, 0.15, 'square', 0.55);
   }
 }
+
+// Spoken countdown ("3, 2, 1") with the phone's built-in voice. iPhone needs one tap first: prime() is called on a tap.
+export function prime() {
+  try { if (window.speechSynthesis) { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } } catch (_) {}
+}
+export function say(text, lang = 'en') {
+  try {
+    if (!window.speechSynthesis) { beep(); return; }
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(String(text));
+    u.lang = lang === 'tr' ? 'tr-TR' : 'en-GB'; u.rate = 1.1; u.volume = 1;
+    speechSynthesis.speak(u);
+  } catch (_) { beep(); }
+}

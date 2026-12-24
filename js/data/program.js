@@ -81,6 +81,8 @@ export const TEMPLATES = {
   },
   // Core-only workout from the Core tab: every ladder skill at your level, no warm-up, no finisher.
   CORE: { name: 'Core workout', shoulderPrep: false, slots: [], finishers: [[]] },
+  // Exercises of a non-core focus area logged on their own from the focus tab (biceps, triceps…).
+  FOCUS: { name: 'Extra workout', shoulderPrep: false, slots: [], finishers: [[]] },
 };
 
 export const ROTATION = ['A', 'B', 'C'];
@@ -178,3 +180,21 @@ export const SHOULDER_PREP = [
   'Face pull: 1 × 15, light',
   'Arm circles: 10 forward, 10 backward',
 ];
+
+// ───────── FOCUS AREA ─────────
+// The extra part of the program. 'core' = the core ladder (as before). Any other area replaces the core slots of
+// B/C (and the extras on longer workouts) with exercises for that muscle, and the Core tab shows that area instead.
+export const FOCUS_AREAS = {
+  core: { name: 'Core', ex: [] },
+  biceps: { name: 'Biceps', ex: ['machine_curl', 'rope_hammer_curl', 'cable_curl', 'db_hammer_curl', 'ez_curl', 'concentration_curl'] },
+  triceps: { name: 'Triceps', ex: ['rope_pushdown', 'vbar_pushdown', 'triceps_machine', 'single_arm_pushdown', 'db_kickback'] },
+  shoulders: { name: 'Shoulders', ex: ['cable_lateral', 'lateral_machine', 'db_lateral', 'face_pull', 'reverse_pec_deck', 'cable_ext_rotation'] },
+  chest: { name: 'Chest', ex: ['pec_deck', 'cable_fly', 'low_cable_fly', 'cable_chest_press', 'chest_press_machine'] },
+  back: { name: 'Back', ex: ['seated_cable_row', 'lat_pulldown_vbar', 'straight_arm_pulldown', 'row_machine', 'one_arm_pulldown', 'face_pull'] },
+  legs: { name: 'Legs', ex: ['leg_extension', 'seated_leg_curl', 'leg_press', 'hip_thrust_machine', 'standing_calf', 'split_squat_db'] },
+  glutes: { name: 'Glutes', ex: ['hip_thrust_machine', 'cable_kickback', 'hip_abduction', 'db_rdl', 'step_up_db'] },
+};
+export const FOCUS_SET = { sets: 3, reps: [10, 15], rest: 90 };
+export const FOCUS_TEMPLATE = 'FOCUS';
+// Workout length: 45 min = the normal plan. 30 min: 2 fewer main exercises, 1 fewer finisher move. 60 min: 2 more + 1 more.
+export const DURATIONS = [30, 45, 60];

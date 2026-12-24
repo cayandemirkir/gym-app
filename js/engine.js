@@ -1,6 +1,6 @@
 // Program engine: picks today's workout, rotates exercises, calculates targets, runs the core ladder.
 import { EX } from './data/exercises.js';
-import { TEMPLATES, ROTATION, FINISHER, WARMUP_MACHINES, CORE_SKILLS, CORE_ORDER, CORE_EXTRAS, CORE_TEMPLATE } from './data/program.js';
+import { TEMPLATES, ROTATION, FINISHER, WARMUP_MACHINES, CORE_SKILLS, CORE_ORDER, CORE_EXTRAS, CORE_TEMPLATE, FOCUS_AREAS, FOCUS_SET, FOCUS_TEMPLATE } from './data/program.js';
 
 export const todayISO = () => new Date().toISOString();
 const uid = () => Math.random().toString(36).slice(2, 10);
@@ -22,10 +22,10 @@ export function validateBackup(data) {
 }
 
 // Settings added in later versions get their defaults here, so older saved settings keep working unchanged.
-export const DEFAULT_REST = () => ({ main: 120, acc: 90, core: 60 });
+export const DEFAULT_REST = () => ({ main: 120, acc: 90, core: 60, between: 120 });
 export const DEFAULT_SETTINGS = () => ({
   startDate: todayISO(), excluded: [], pinned: {}, nextOverride: null, lastBackup: null, theme: 'ember', font: 'sf', profile: DEFAULT_PROFILE(),
-  lang: 'en', rest: DEFAULT_REST(), pattern: ROTATION.slice(), patternPos: null, keepAwake: true, endSound: 'beeps',
+  lang: 'en', rest: DEFAULT_REST(), pattern: ROTATION.slice(), patternPos: null, keepAwake: true, endSound: 'beeps', restSound: true, focus: 'core', duration: 45,
 });
 
 // ───────── workout pattern ─────────
@@ -62,9 +62,11 @@ export function setPattern(pattern, state) {
   state.settings.patternPos = i < 0 ? 0 : i;
 }
 
-/** Rest after a set: your settings for main lifts / other exercises / core; finisher stays short. */
-export function restFor(item, settings) {
+/** Rest after a set: your settings for main lifts / other exercises / core; finisher stays short.
+ *  After the LAST set of an exercise (moving to a different exercise) the "between exercises" rest is used. */
+export function restFor(item, settings, between = false) {
   const r = { ...DEFAULT_REST(), ...(settings?.rest || {}) };
+  if (between && item.block !== 'finisher') return +r.between || 120;
   if (item.block === 'core') return +r.core || 60;
   if (item.block === 'finisher') return item.rest || 40;
   return slotFor(item)?.role === 'main' ? +r.main || 120 : +r.acc || 90;
@@ -84,7 +86,8 @@ export function mergeCore(saved = {}) {
 export const done = (state) => state.sessions.filter(s => s.status === 'done').sort((a, b) => a.date.localeCompare(b.date));
 /** Finished A/B/C workouts only (core-only workouts don't move the rotation, phase or session number). */
 export const strengthDone = (state) => done(state).filter(s => ROTATION.includes(s.template));
-export const isCoreOnly = (sess) => sess.template === CORE_TEMPLATE;
+/** Sessions logged from the Core / focus tab on their own (not an A/B/C workout). */
+export const isCoreOnly = (sess) => sess.template === CORE_TEMPLATE || sess.template === FOCUS_TEMPLATE;
 export const active = (state) => state.sessions.find(s => s.status === 'active');
 
 export function phaseFor(count) { return count < 15 ? 1 : count < 30 ? 2 : 3; }
@@ -149,7 +152,7 @@ export function bestE1rm(exId, state, excludeId) {
 export function strengthTarget(exId, reps, block, state) {
   const [lo, hi] = reps;
   const ex = EX[exId];
-  const hs = history(exId, state, { blocks: block === 'finisher' ? ['finisher'] : ['main'] });
+  const hs = history(exId, state, { blocks: block === 'finisher' ? ['finisher'] : ['main', 'extra'] });
   const h = hs[0];
   if (!h) return { w: '', r: hi, note: block === 'finisher' ? 'Light weight, smooth reps' : `First time: pick a weight you could lift ~${hi + 3}×, stop at ${hi}` };
   const top = (x) => Math.max(...x.sets.map(s => +s.w || 0));
@@ -198,24 +201,58 @@ export function coreItem(skill, state, easy = false) {
 }
 
 // ───────── build a session ─────────
+export const focusOf = (state) => (FOCUS_AREAS[state.settings.focus] ? state.settings.focus : 'core');
+export const durationOf = (state) => ([30, 45, 60].includes(+state.settings.duration) ? +state.settings.duration : 45);
+/** Exercises of a focus area that are available in your gym. */
+export const focusList = (key, state) => available(FOCUS_AREAS[key]?.ex || [], state);
+
+/** One exercise of a non-core focus area (biceps, triceps…), with normal weight/rep targets. */
+export function focusItem(exId, key, state) {
+  const it = strengthItem(exId, { id: `focus_${key}_${exId}`, ...FOCUS_SET }, 'extra', state);
+  return { ...it, focus: key };
+}
+
 export function buildSession(tplKey, state) {
   const tpl = TEMPLATES[tplKey];
   const d = strengthDone(state);
   const occurrence = d.filter(s => s.template === tplKey).length;
   const phase = phaseFor(d.length);
-  const items = [];
-  let coreIdx = 0;
+  const focus = focusOf(state);
+  const mins = durationOf(state);
+  const fl = focus === 'core' ? [] : focusList(focus, state);
+  let coreIdx = 0; let focusIdx = 0;
+  // the extra part: a core ladder skill, or an exercise of your focus area
+  const extra = () => {
+    if (focus === 'core' || !fl.length) return coreItem(CORE_ORDER[(state.core.pointer + coreIdx++) % CORE_ORDER.length], state);
+    const exId = fl[(occurrence * 2 + focusIdx++) % fl.length];
+    return focusItem(exId, focus, state);
+  };
+  const rows = []; // { item, role }
   for (const slot of tpl.slots) {
     if (slot.phase > phase) continue;
-    if (slot.role === 'core') {
-      const skill = CORE_ORDER[(state.core.pointer + coreIdx++) % CORE_ORDER.length];
-      items.push(coreItem(skill, state));
-      continue;
-    }
-    const exId = pickExercise(slot, state, occurrence);
-    items.push(strengthItem(exId, slot, 'main', state));
+    if (slot.role === 'core') { rows.push({ item: extra(), role: 'core' }); continue; }
+    rows.push({ item: strengthItem(pickExercise(slot, state, occurrence), slot, 'main', state), role: slot.role });
   }
-  const circuit = tpl.finishers[occurrence % tpl.finishers.length];
+  if (mins === 30) {
+    // 2 fewer: drop the last two exercises that aren't a main lift
+    for (let k = 0; k < 2; k++) {
+      let i = rows.length - 1; while (i >= 0 && rows[i].role === 'main') i--;
+      if (i >= 0) rows.splice(i, 1);
+    }
+  } else if (mins === 60) {
+    // 2 more: slots from a later phase first, then extra focus / core exercises
+    let add = 2;
+    for (const slot of tpl.slots) {
+      if (!add) break;
+      if (slot.phase <= phase || slot.role === 'core') continue;
+      rows.push({ item: strengthItem(pickExercise(slot, state, occurrence), slot, 'main', state), role: slot.role }); add--;
+    }
+    while (add-- > 0) rows.push({ item: extra(), role: 'core' });
+  }
+  const items = rows.map(r => r.item);
+  let circuit = tpl.finishers[occurrence % tpl.finishers.length];
+  if (mins === 30) circuit = circuit.slice(0, 1);
+  else if (mins === 60) { const other = tpl.finishers[(occurrence + 1) % tpl.finishers.length].find(x => !circuit.includes(x)); if (other) circuit = [...circuit, other]; }
   for (const exId of circuit) {
     if (state.settings.excluded.includes(exId)) continue;
     items.push(strengthItem(exId, { id: 'fin_' + exId, sets: FINISHER.rounds, reps: FINISHER.reps, rest: FINISHER.rest }, 'finisher', state));
@@ -224,7 +261,7 @@ export function buildSession(tplKey, state) {
   return {
     id: uid() + Date.now().toString(36), date: todayISO(), status: 'active', template: tplKey, number: d.length + 1, phase,
     warmup: { exId: machines[d.length % machines.length], minutes: 8, done: false },
-    items, startedAt: Date.now(), notes: '',
+    items, startedAt: Date.now(), notes: '', plannedMin: mins,
   };
 }
 
@@ -274,6 +311,8 @@ export function alternatives(item, state) {
     }
     CORE_ORDER.forEach(k => ids.push(CORE_SKILLS[k].levels[0].ex));
     CORE_EXTRAS.forEach(x => ids.push(x.ex));
+  } else if (item.block === 'extra' && FOCUS_AREAS[item.focus]) {
+    ids = FOCUS_AREAS[item.focus].ex.slice();
   } else {
     const slot = slotFor(item);
     if (slot) ids = [...slot.options, ...(slot.alts || [])]; // alts: extra swap choices that are never picked automatically
@@ -291,7 +330,7 @@ export function swapItem(item, newExId, state) {
   }
   const reps = item.reps || [8, 12];
   const fresh = strengthItem(newExId, { id: item.slotId, sets: item.sets.length, reps, rest: item.rest }, item.block, state);
-  return { ...fresh, uid: item.uid };
+  return { ...fresh, uid: item.uid, ...(item.focus ? { focus: item.focus } : {}), ...(item.added ? { added: true } : {}) };
 }
 
 // ───────── finishing ─────────
@@ -370,22 +409,24 @@ export function logCoreItem(item, state, startedAt = Date.now()) {
   const today = localDay();
   const todays = done(state).filter(s => localDay(new Date(s.date)) === today);
   let sess = todays[todays.length - 1];
-  const events = ladderUpdate([it], state);
+  const isCore = it.block === 'core'; // focus-area exercises (biceps…) don't count for the core streak
+  const events = isCore ? ladderUpdate([it], state) : [];
   const anyDone = it.sets.some(x => x.done);
   if (sess) {
     const hadCore = sess.items.some(i => i.block === 'core' && i.sets.some(x => x.done));
     sess.items.push(it);
     sess.coreMin = (sess.coreMin || 0) + mins; // extra time, counted for calories; the workout's own duration stays as it was
-    if (!hadCore && anyDone) events.push(...countCoreSession(true, state));
+    if (isCore && !hadCore && anyDone) events.push(...countCoreSession(true, state));
     return { session: sess, where: 'today', events };
   }
+  const tpl = isCore ? CORE_TEMPLATE : FOCUS_TEMPLATE;
   sess = {
-    id: uid() + Date.now().toString(36), date: new Date(startedAt).toISOString(), status: 'done', template: CORE_TEMPLATE,
-    number: done(state).filter(isCoreOnly).length + 1, phase: phaseFor(strengthDone(state).length),
+    id: uid() + Date.now().toString(36), date: new Date(startedAt).toISOString(), status: 'done', template: tpl,
+    number: done(state).filter(s => s.template === tpl).length + 1, phase: phaseFor(strengthDone(state).length),
     warmup: { exId: 'treadmill', minutes: 0, done: true }, items: [it], startedAt, endedAt: Date.now(), durationMin: mins, notes: '',
   };
   state.sessions.push(sess);
-  if (anyDone) events.push(...countCoreSession(true, state));
+  if (isCore && anyDone) events.push(...countCoreSession(true, state));
   return { session: sess, where: 'new', events };
 }
 
@@ -429,7 +470,12 @@ export function warmupStats(w, profile = DEFAULT_PROFILE()) {
     const vo2 = kmh >= 8 ? 3.5 + 0.2 * S + 0.9 * S * G : 3.5 + 0.1 * S + 1.8 * S * G;
     kcal = (vo2 * (+profile.weightKg || 70) / 1000) * 5 * min;
   } else {
-    kcal = restKcalPerHour(profile) * (MET.warmup[w.exId] || 4.3) * min / 60;
+    // No distance: MET × time. On the treadmill the incline still counts: the MET is scaled by how much the ACSM
+    // walking equation rises with that incline at a brisk 5.5 km/h (0 % = the same as before).
+    let met = MET.warmup[w.exId] || 4.3;
+    const G = w.exId === 'treadmill' ? Math.max(0, +w.incline || 0) / 100 : 0;
+    if (G) { const S = 5500 / 60; met *= (3.5 + 0.1 * S + 1.8 * S * G) / (3.5 + 0.1 * S); }
+    kcal = restKcalPerHour(profile) * met * min / 60;
   }
   return { min, kmh, pace, kcal: Math.round(kcal) };
 }
@@ -441,7 +487,7 @@ export function sessionCalories(s, profile) {
   const core = isCoreOnly(s);
   const warm = !core && s.warmup?.done ? Math.min(+s.warmup.minutes || 0, mins) : 0;
   const warmKcal = warm ? warmupStats(warm < (+s.warmup.minutes || 0) ? { ...s.warmup, minutes: warm, sec: null } : s.warmup, profile).kcal : 0;
-  const kcal = warmKcal + rph * ((core ? MET.core : MET.strength) * (mins - warm) + MET.core * (s.coreMin || 0)) / 60;
+  const kcal = warmKcal + rph * ((s.template === CORE_TEMPLATE ? MET.core : MET.strength) * (mins - warm) + MET.core * (s.coreMin || 0)) / 60;
   return Math.round(kcal);
 }
 
