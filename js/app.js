@@ -203,37 +203,38 @@ function warmCard(s) {
   const w = s.warmup; const tpl = TEMPLATES[s.template];
   const open = view.openUid === 'warmup';
   const running = w.startAt && !w.endAt;
+  const finished = w.startAt && w.endAt;
   const mode = w.mode || 'free';
   const plan = w.plan || 8;
-  const st = E.warmupStats(w, state.settings.profile);
   const hasKm = w.exId !== 'stair_climber';
   const sub = running ? `<span class="live">● ${t('running')}</span>` : `${w.minutes} ${t('min')}${w.km ? ` · ${w.km} km` : ''}${tpl.shoulderPrep ? ' + ' + t('shoulder prep') : ''}`;
-  let timer;
+  let body;
   if (running) {
     const el = (Date.now() - w.startAt) / 1000;
-    timer = `<div class="wtimer run"><div><div class="muted small">${mode === 'timed' ? t('Time left') : t('Time')}</div>
-      <b id="warm-t">${mmss(mode === 'timed' ? plan * 60 - el : el)}</b></div><button class="btn" data-action="warm-stop">■ ${t('Stop')}</button></div>`;
+    body = `<div class="wclock run"><div class="muted small">${mode === 'timed' ? t('Time left') : t('Time')}</div><b id="warm-t">${mmss(mode === 'timed' ? plan * 60 - el : el)}</b>
+      <button class="btn big" data-action="warm-stop">■ ${t('Stop')}</button></div>`;
+  } else if (finished) {
+    // after the run: only the distance (and incline on the treadmill) → speed and calories
+    body = `<div class="wdone"><span>✓ ${t('Time')} <b>${mmss(w.sec || w.minutes * 60)}</b></span><button class="btn ghost sm" data-action="warm-start">↺ ${t('Again')}</button></div>
+      ${hasKm || w.exId === 'treadmill' ? `<div class="wfields">
+        ${hasKm ? `<label>${t('Distance (km)')}<input type="number" inputmode="decimal" step="0.01" class="num" data-field="warm-km" value="${w.km ?? ''}" placeholder="0.00"></label>` : ''}
+        ${w.exId === 'treadmill' ? `<label>${t('Incline %')}<input type="number" inputmode="decimal" step="0.5" class="num" data-field="warm-inc" value="${w.incline ?? 0}"></label>` : ''}
+      </div>` : ''}
+      <div class="wstats" id="warm-stats">${warmStatsHtml(E.warmupStats(w, state.settings.profile))}</div>`;
   } else {
-    timer = `<div class="seg sm"><button class="${mode === 'free' ? 'on' : ''}" data-action="warm-mode" data-v="free">${t('Free run')}</button><button class="${mode === 'timed' ? 'on' : ''}" data-action="warm-mode" data-v="timed">${t('Timed')}</button></div>
-      <div class="wtimer">${mode === 'timed' ? `<div class="stepper"><button class="btn ghost sm" data-action="warm-plan" data-v="-1">−</button><b>${plan} ${t('min')}</b><button class="btn ghost sm" data-action="warm-plan" data-v="1">+</button></div>`
-        : `<span class="muted small">${t('Start, then stop when you are done.')}</span>`}
-      <button class="btn" data-action="warm-start">▶ ${w.endAt ? t('Again') : t('Start')}</button></div>`;
+    body = `<div class="seg sm"><button class="${mode === 'free' ? 'on' : ''}" data-action="warm-mode" data-v="free">${t('Free run')}</button><button class="${mode === 'timed' ? 'on' : ''}" data-action="warm-mode" data-v="timed">${t('Timed')}</button></div>
+      ${mode === 'timed' ? `<div class="stepper center"><button class="btn ghost" data-action="warm-plan" data-v="-1">−</button><b>${plan} ${t('min')}</b><button class="btn ghost" data-action="warm-plan" data-v="1">+</button></div>` : ''}
+      <button class="btn big" data-action="warm-start">▶ ${t('Start')}</button>`;
   }
   return `<div class="card ex ${w.done ? 'complete' : ''}">
     <div class="ex-head" data-action="toggle" data-uid="warmup">${anim(w.exId, 'thumb')}
       <div class="ex-title"><div class="ex-name">${exName(w.exId)}</div><div class="ex-sub">${sub}</div></div>
       <span class="check ${w.done ? 'on' : ''}">✓</span></div>
-    ${open ? `<div class="ex-body">
-      <div class="chips">${WARMUP_MACHINES.map(m => `<button class="pill ${m === w.exId ? 'on' : ''}" data-action="warm-machine" data-v="${m}">${exName(m).split(' (')[0]}</button>`).join('')}</div>
-      ${timer}
-      <div class="wfields">
-        <label>${t('Minutes')}<input type="number" inputmode="decimal" class="num" data-field="warm-min" value="${w.minutes}"></label>
-        ${hasKm ? `<label>${t('Distance (km)')}<input type="number" inputmode="decimal" step="0.01" class="num" data-field="warm-km" value="${w.km ?? ''}" placeholder="0.00"></label>` : ''}
-        ${w.exId === 'treadmill' ? `<label>${t('Incline %')}<input type="number" inputmode="decimal" step="0.5" class="num" data-field="warm-inc" value="${w.incline ?? 0}"></label>` : ''}
-      </div>
-      <div class="wstats" id="warm-stats">${warmStatsHtml(st)}</div>
-      ${tpl.shoulderPrep ? `<div class="prep"><b>${t('Shoulder prep (right shoulder care)')}</b><ul>${SHOULDER_PREP.map(x => `<li>${t(x)}</li>`).join('')}</ul></div>` : ''}
-      <button class="btn" data-action="warm-done">${w.done ? t('Undo') : t('Warm-up done ✓')}</button>
+    ${open ? `<div class="ex-body warm">
+      ${running ? '' : `<label class="field">${t('Machine')}<select data-field="warm-machine">${WARMUP_MACHINES.map(m => `<option value="${m}" ${m === w.exId ? 'selected' : ''}>${exName(m).split(' (')[0]}</option>`).join('')}</select></label>`}
+      ${body}
+      ${tpl.shoulderPrep ? `<details class="prep"><summary>${t('Shoulder prep (right shoulder care)')}</summary><ul>${SHOULDER_PREP.map(x => `<li>${t(x)}</li>`).join('')}</ul></details>` : ''}
+      ${running ? '' : `<button class="btn ${w.done || !finished ? 'ghost' : ''}" data-action="warm-done">${w.done ? t('Undo') : t('Warm-up done ✓')}</button>`}
     </div>` : ''}
   </div>`;
 }
@@ -597,7 +598,7 @@ function renderMore() {
     <p class="muted small">${ROTATION.map(k => `<b>${k}</b> ${tplName(k)}`).join(' · ')}</p>`)}
   ${setGroup('rest', t('Rest times'), `${mmss(s.rest.main)} · ${mmss(s.rest.acc)} · ${mmss(s.rest.core)} · ${mmss(s.rest.between)}`, `
     ${restStep('main', t('Main lifts'))}${restStep('acc', t('Other exercises'))}${restStep('core', t('Core & holds'))}${restStep('between', t('Between exercises'))}
-    <label class="row toggle"><span>${t('Rest sounds (3-2-1 voice + bell)')}</span><input type="checkbox" data-field="rest-sound" ${s.restSound !== false ? 'checked' : ''}></label>
+    <label class="row toggle"><span>${t('Rest sounds (3-2-1 beeps + bell)')}</span><input type="checkbox" data-field="rest-sound" ${s.restSound !== false ? 'checked' : ''}></label>
     <p class="muted small">${t('The rest timer starts when you tick a set.')} ${infoBtn('rest')}</p>`)}
   ${setGroup('screen', t('Screen & sound'), s.keepAwake !== false ? t('Screen stays on') : t('Off'), `
     <label class="row toggle"><span>${t('Keep screen on during a workout')}</span><input type="checkbox" data-field="awake" ${s.keepAwake !== false ? 'checked' : ''}></label>
@@ -746,7 +747,6 @@ async function showPersist() {
 
 // ───────── timers ─────────
 function startRest(sec, label) { rest.endAt = Date.now() + sec * 1000; rest.total = sec; rest.label = label; rest.said = 0; tickRest(); }
-const SAY = { en: ['one', 'two', 'three'], tr: ['bir', 'iki', 'üç'] };
 function tickRest() {
   const el = document.getElementById('rest'); if (!el) return;
   const left = Math.ceil((rest.endAt - Date.now()) / 1000);
@@ -761,7 +761,7 @@ function tickRest() {
     el.classList.add('hidden'); return;
   }
   el.classList.remove('hidden');
-  if (loud && left <= 3 && rest.said !== left) { rest.said = left; sound.say(SAY[state.settings.lang]?.[left - 1] || left, state.settings.lang); }
+  if (loud && left <= 3 && rest.said !== left) { rest.said = left; sound.beep(); } // one beep per second for the last 3 seconds
   document.getElementById('rest-t').textContent = mmss(left);
   document.getElementById('rest-l').textContent = rest.label;
   const ring = document.getElementById('rest-ring');
@@ -1039,6 +1039,7 @@ document.addEventListener('change', async (e) => {
   if (f === 'look-font') { state.settings.font = el.value; applyLook(state.settings); await saveMeta(); render(); return; }
   if (f === 'lang') { state.settings.lang = el.value; setLang(el.value); await saveMeta(); render(); return; }
   if (f === 'end-sound') { state.settings.endSound = el.value; await saveMeta(); sound.unlock(); sound.end(el.value); render(); return; }
+  if (f === 'warm-machine') { const w = E.active(state)?.warmup; if (w) { w.exId = el.value; if (el.value !== 'treadmill') delete w.incline; saveActiveSoon(); render(); } return; }
   if (f === 'focus') { state.settings.focus = el.value; await saveMeta(); render(); return; }
   if (f === 'rest-sound') { state.settings.restSound = el.checked; await saveMeta(); render(); return; }
   if (f === 'awake') { state.settings.keepAwake = el.checked; await saveMeta(); render(); return; }

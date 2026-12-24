@@ -1,7 +1,7 @@
 // Service worker: makes the app work offline in the gym.
 // It only caches app files and images. Your workout data lives in IndexedDB and is never touched here.
 // Bump VERSION whenever you change app files so phones pick up the update.
-const VERSION = 'v12';
+const VERSION = 'v14';
 const APP = 'gym-app-' + VERSION;
 const IMG = 'gym-img-v1';
 const IMG_MAX = 300; // keep the image cache from growing forever

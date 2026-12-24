@@ -32,11 +32,12 @@ export function tDyn(s) {
 
 const TR = {
   // round 10
+  'Machine': 'Makine',
   '+ Add {x} exercise': '+ {x} hareketi ekle', 'A lighter day is fine too.': 'Daha hafif bir gün de olur.', 'Between exercises': 'Hareketler arası',
   'Between exercises: the rest after the last set, before you start the next exercise.': 'Hareketler arası: son setten sonra, bir sonraki harekete geçmeden önceki dinlenme.',
   'Change': 'Değiştir', 'Duration': 'Süre', 'Finish or discard the workout first. Everything you entered stays saved.': 'Önce antrenmanı bitir ya da sil. Girdiğin her şey kayıtlı kalır.',
   'Focus area': 'Odak bölgesi', 'Pick the muscle you want extra work for: core, biceps, triceps, shoulders, chest, back, legs or glutes.': 'Ekstra çalışmak istediğin kası seç: core, biseps, triseps, omuz, göğüs, sırt, bacak ya da kalça.',
-  'Rest sounds (3-2-1 voice + bell)': 'Dinlenme sesleri (3-2-1 sesli sayım + zil)', 'Stay in workout': 'Antrenmana dön', 'Stronger than last time!': 'Geçen seferden daha güçlü!',
+  'Rest sounds (3-2-1 beeps + bell)': 'Dinlenme sesleri (3-2-1 bip + zil)', 'Stay in workout': 'Antrenmana dön', 'Stronger than last time!': 'Geçen seferden daha güçlü!',
   'The extra part of your workouts. The Core tab and the extra exercises in B and C (and on 1 h workouts) follow this choice.': 'Antrenmanlarının ekstra kısmı. Odak sekmesi ve B ile C\'deki (ve 1 saatlik antrenmanlardaki) ek hareketler bu seçime göre değişir.',
   'Warm-up · {m} exercises{c} · finisher · about {d} min.': 'Isınma · {m} hareket{c} · bitiriş · yaklaşık {d} dk.',
   'With core you get the core ladder. With another area, the core exercises in workouts B and C are replaced by exercises for that area, and this tab lists them so you can also log them on their own.': 'Core seçersen core seviye merdivenini kullanırsın. Başka bir bölge seçersen B ve C antrenmanlarındaki core hareketlerinin yerine o bölgenin hareketleri gelir ve bu sekmede listelenir; tek başına da kaydedebilirsin.',

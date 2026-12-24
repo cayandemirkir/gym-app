@@ -382,7 +382,7 @@ label.field select, .prof select { appearance: none; -webkit-appearance: none; b
 .rest-card { pointer-events: auto; width: min(88vw, 340px); background: var(--card); border: 1px solid var(--line); border-radius: 26px; padding: 18px 18px 14px; text-align: center; box-shadow: 0 24px 60px var(--shadow); animation: up .2s ease-out; }
 .rest-card .up { text-transform: uppercase; letter-spacing: .08em; font-weight: 700; }
 .ring.sm { width: 200px; margin: 6px auto; }
-.ring.sm b { font-size: 54px; }
+.ring.sm b { font-size: 72px; letter-spacing: -.02em; }
 .rest-next { color: var(--muted); font-size: 14px; min-height: 20px; margin-bottom: 4px; }
 .rest-card .actions { justify-content: center; } .rest-card .actions .btn { flex: 1; }
 /* tabs are locked during a workout */
@@ -413,3 +413,19 @@ label.field select, .prof select { appearance: none; -webkit-appearance: none; b
 .done-card.c7 { background: linear-gradient(135deg, #6366f1, #ec4899); }
 .wins-card { border: 1px solid var(--warn); }
 canvas.confetti { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 60; pointer-events: none; }
+
+/* warm-up, simpler */
+.ex-body.warm { display: grid; gap: 10px; padding-top: 10px; }
+.ex-body.warm .seg.sm { margin: 0; }
+.ex-body.warm .btn.big, .ex-body.warm > .btn { width: 100%; }
+.ex-body.warm label.field { margin: 0; }
+.stepper.center { justify-content: center; gap: 18px; } .stepper.center b { font-size: 26px; min-width: 90px; }
+.stepper.center .btn { width: 52px; font-size: 22px; }
+.wclock { text-align: center; background: var(--card2); border: 2px solid var(--accent); border-radius: 16px; padding: 12px; display: grid; gap: 6px; }
+.wclock b { font-size: 56px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.wdone { display: flex; justify-content: space-between; align-items: center; background: var(--card2); border-radius: 12px; padding: 10px 12px; }
+.wdone b { font-size: 20px; margin-left: 6px; }
+.ex-body.warm .wfields { grid-template-columns: repeat(2, 1fr); margin: 0; }
+.ex-body.warm .wstats { margin: 0; }
+details.prep { background: var(--card2); border-radius: 10px; padding: 10px 12px; font-size: 14px; margin: 0; }
+details.prep summary { font-weight: 700; cursor: pointer; }
