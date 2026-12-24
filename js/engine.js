@@ -268,7 +268,7 @@ export function buildSession(tplKey, state) {
   const machines = available(WARMUP_MACHINES, state);
   return {
     id: uid() + Date.now().toString(36), date: todayISO(), status: 'active', template: tplKey, number: d.length + 1, phase,
-    warmup: { exId: machines[d.length % machines.length], minutes: 8, done: false },
+    warmup: { exId: machines[0], minutes: 8, done: false },
     items, startedAt: Date.now(), notes: '', plannedMin: mins,
   };
 }

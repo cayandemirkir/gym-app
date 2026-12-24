@@ -60,6 +60,7 @@ export class Figure {
     const g = new THREE.BufferGeometry(), col = new Float32Array(p.n * 3), c = new THREE.Color();
     g.setAttribute('position', new THREE.BufferAttribute(p.pos, 3)); g.setIndex(new THREE.BufferAttribute(p.index, 1));
     g.setAttribute('skinIndex', new THREE.BufferAttribute(p.si, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(p.sw, 4, true));
+    if (name === 'shoes' || name === 'soles') this.#toeBox(p, name === 'soles' ? .03 : .06);
     g.computeVertexNormals();
     for (let i = 0; i < p.n; i++) {
       if (name === 'body') { const k = (p.extra[i] << 24 >> 24) / 127, h = p.extra[p.n + i] / 255; c.copy(LOOK.skin).lerp(LOOK.crease, Math.max(0, -k)).multiplyScalar(1 + Math.max(0, k) * .06).lerp(LOOK.hair, h); }
@@ -69,6 +70,14 @@ export class Figure {
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
     const m = new THREE.SkinnedMesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: name === 'body' ? .58 : .88, side: name === 'body' ? THREE.FrontSide : THREE.DoubleSide }));
     m.bind(this.skeleton, new THREE.Matrix4()); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; this.root.add(m);
+  }
+  /** The front of the shoe follows the toe bone, so the shoe bends when the heel comes up. */
+  #toeBox(p, soft) {
+    const id = Object.fromEntries(this.d.bones.map(([n], i) => [n, i]));
+    for (let i = 0; i < p.n; i++) {
+      const s = p.pos[i * 3] > 0 ? '.L' : '.R', z = p.pos[i * 3 + 2] - this.rest['toe' + s].z, k = Math.max(0, Math.min(1, (z + soft) / (2 * soft))); if (!k) continue;
+      p.si.set([id['foot' + s], id['toe' + s], 0, 0], i * 4); p.sw.set([255 - Math.round(k * 255), Math.round(k * 255), 0, 0], i * 4);
+    }
   }
   #side(s, sign) {
     const r = this.rest, dir = (a, b) => r[b + s].clone().sub(r[a + s]);
@@ -164,5 +173,36 @@ export function tower(z, h = 2.15) {
   g.add(tube([-.2, h, z], [.2, h, z], .06, m), tube([-.3, .03, z], [.3, .03, z], .07, m), tube([0, h, z], [0, h, .02], .06, m), tube([0, .03, z], [0, .03, .5], .06, m));
   const st = new THREE.Group(); for (let i = 0; i < 12; i++) { const b = box(.3, .038, .1, i < 6 ? new THREE.MeshStandardMaterial({ color: '#0f766e', roughness: .5 }) : dark(), .006); b.position.set(0, .1 + (11 - i) * .043, z); (i < 6 ? st : g).add(b); }
   const wheel = cyl(.05, .03, dark()); wheel.rotation.z = Math.PI / 2; wheel.position.set(0, h - .04, .02); g.add(st, wheel); g.userData.stack = st; return g;
+}
+const rot = (hip, tilt, y, z) => { const a = tilt * Math.PI / 180; return [0, hip[1] + y * Math.cos(a) - z * Math.sin(a), hip[2] + y * Math.sin(a) + z * Math.cos(a)]; };
+/** Weight stack in a frame at depth z. sync: r.lift(metres). `front` is the side the cable leaves from (1 or -1). */
+export function rack(g, z, h = 1.95) {
+  const m = frameMat(), st = new THREE.Group(), rope = cable();
+  for (const x of [-.2, .2]) g.add(tube([x, .03, z], [x, h, z], .05, m));
+  g.add(tube([-.2, h, z], [.2, h, z], .05, m), tube([-.3, .03, z], [.3, .03, z], .07, m), st, rope);
+  for (let i = 0; i < 12; i++) { const b = box(.3, .038, .1, i < 5 ? pad() : dark(), .006); b.position.set(0, .1 + (11 - i) * .043, z); (i < 5 ? st : g).add(b); }
+  for (const x of [-.09, .09]) { const rod = cyl(.008, h - .06, steel()); rod.position.set(x, h / 2, z); g.add(rod); }
+  return { lift(d) { st.position.y = Math.max(0, Math.min(h - .75, d)); rope.userData.link(V(0, .59 + st.position.y, z), V(0, h - .03, z)); } };
+}
+/** Cable station: the pulley sits at height y in front of the frame. sync: s.pull(point, rest length) draws the cable and lifts the stack. */
+export function station(g, z, y, reach = .12) {
+  const r = rack(g, z, 2.15), m = frameMat(), c = cable(), wheel = cyl(.045, .03, dark()), at = V(0, y, z - reach);
+  wheel.rotation.z = Math.PI / 2; wheel.position.copy(at); g.add(c, wheel, tube([-.2, y, z - .02], [.2, y, z - .02], .05, m), tube([0, y, z], [0, y, z - reach], .035, m), tube([-.2, .03, z], [-.2, .03, z - .42], .06, m), tube([.2, .03, z], [.2, .03, z - .42], .06, m));
+  return { at, pull(p, rest) { c.userData.link(at, p); r.lift(at.distanceTo(p) - rest); } };
+}
+/** Rope handle: two ends from one clasp, `len` metres to each hand. side 1: the thumbs point at the clasp, -1: the little fingers do. */
+export function ropeEnds(g, side = 1, len = .2) {
+  const r = [0, 1].map(() => { const a = cable(), b = cable(), k = mesh(new THREE.SphereGeometry(.022, 16, 12), dark()); a.scale.set(3.4, 1, 3.4); b.scale.set(3.4, 1, 3.4); g.add(a, b, k); return [a, b, k]; }), clasp = mesh(new THREE.SphereGeometry(.018, 14, 10), steel()); g.add(clasp);
+  return (f, to) => { const e = f.handles.map(h => V(side, 0, 0).applyQuaternion(h.q)), top = f.handles.map((h, i) => h.p.clone().addScaledVector(e[i], -.05)), mid = top[0].clone().add(top[1]).multiplyScalar(.5), half = top[0].distanceTo(top[1]) / 2;
+    const c = mid.clone().addScaledVector(to.clone().sub(mid).normalize(), Math.sqrt(Math.max(.0009, len * len - half * half))); f.handles.forEach((h, i) => { const end = h.p.clone().addScaledVector(e[i], .065); r[i][0].userData.link(c, top[i]); r[i][1].userData.link(top[i], end); r[i][2].position.copy(end); }); clasp.position.copy(c); return c; };
+}
+/** Bars that stay in the hands. */
+export function grips(g, len = .13) { const h = [0, 1].map(() => { const c = cyl(.015, len, dark()); g.add(c); return c; }), z = Q().setFromAxisAngle(V(0, 0, 1), Math.PI / 2); return (f) => f.handles.forEach((k, i) => { h[i].position.copy(k.p); h[i].quaternion.copy(k.q).multiply(z); }); }
+/** A pad that runs along the back (z = -.06) or the chest of somebody whose hips are at `hip`, leaning `tilt` degrees. */
+export function backPad(g, hip, tilt, { mid = .33, len = .72, w = .34, z = -.06, t = .08 } = {}) { const b = box(w, len, t, pad(), .03); b.position.set(...rot(hip, tilt, mid, z + Math.sign(z) * t / 2)); b.quaternion.copy(rotX(tilt)); g.add(b); return (y, off = 0) => rot(hip, tilt, y, z + Math.sign(z) * (t + off)); }
+/** Seat with an upright back rest, as on the press machines. */
+export function seat(g, hip, tilt, o) {
+  const m = frameMat(), top = hip[1] - .09, s = box(.38, .07, .4, pad(), .03), at = backPad(g, hip, tilt, o); s.position.set(0, top - .035, hip[2] + .13);
+  g.add(s, tube([0, top - .08, hip[2] + .12], [0, .03, hip[2] + .12], .07, m), tube([-.2, .03, hip[2] + .2], [.2, .03, hip[2] + .2], .06, m), tube(at(.5, .01), at(-.12, .01), .05, m), tube([0, top - .1, hip[2] + .2], [0, top - .1, hip[2] - .2], .05, m)); return at;
 }
 export { THREE, V, steel, dark, pad, frameMat, cyl, mesh };

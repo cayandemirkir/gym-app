@@ -410,3 +410,10 @@ test('body: weekly sets, rest estimate and measurements', () => {
   assert.deepEqual(B.bodyPoints(log, 'weight').map(p => p.value), [70, 68.4]);
   assert.equal(B.setBodyEntry(log, '2026-12-01', {}).length, 1);
 });
+
+test('warm-up: the treadmill is the default machine in every workout, unless it is excluded', () => {
+  const st = freshState();
+  for (let i = 0; i < 4; i++) assert.equal(doSession(st, E.nextTemplate(st)).warmup.exId, 'treadmill');
+  st.settings.excluded = ['treadmill'];
+  assert.notEqual(E.buildSession('A', st).warmup.exId, 'treadmill');
+});

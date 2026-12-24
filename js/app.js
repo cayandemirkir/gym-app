@@ -987,7 +987,7 @@ function tickRest() {
     if (rest.endAt) {
       // rest is over: bell + back to the set (only once)
       rest.endAt = 0; view.pr = null;
-      if (loud) sound.end(state.settings.endSound === 'beeps' ? 'bell' : state.settings.endSound);
+      if (loud) sound.end(state.settings.endSound === 'chime' ? 'chime' : 'bell', true); // one strike only
       if (navigator.vibrate) navigator.vibrate(300);
       if (inWorkout() && !document.activeElement?.matches('input.num')) render(); // not while you type a number
     }

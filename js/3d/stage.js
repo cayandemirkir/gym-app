@@ -10,11 +10,11 @@ export async function createStage(canvas, { base = './', interactive = true } = 
   key.position.set(-2.2, 4.6, 1.9); rim.position.set(2.4, 2.4, -2.6); fill.position.set(2.5, 1, 2); key.castShadow = true; key.shadow.mapSize.set(1024, 1024); key.shadow.radius = 5; key.shadow.bias = -.0006; key.shadow.normalBias = .02;
   Object.assign(key.shadow.camera, { left: -1.5, right: 1.5, top: 1.8, bottom: -1.5, near: .5, far: 9 }); rig.add(key, rim, fill, key.target); key.target.position.set(0, .8, 0); scene.add(rig);
   const floor = new THREE.Mesh(new THREE.CircleGeometry(3, 48), new THREE.ShadowMaterial({ opacity: .2, color: '#3a2a18' })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor, fig.root);
-  let move, gear, sync, id, yaw = 0, pitch = 8, dist = 3, cy = .9, tYaw = 0, tPitch = 8, zoom = 1, tZoom = 1, w = 0, h = 0;
+  let move, gear, sync, id, yaw = 0, pitch = 8, dist = 3, cy = .9, cz = 0, tYaw = 0, tPitch = 8, zoom = 1, tZoom = 1, w = 0, h = 0;
   const S = {
     fig, scene, cam, renderer: r, time: 0, speed: 1, playing: true, info: null,
     get move() { return move; }, get id() { return id; },
-    set(name, keepView) { id = name; move = MOVES[name]; if (gear) { scene.remove(gear); gear.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); }); } gear = new THREE.Group(); scene.add(gear); sync = move.build(gear); S.time = 0; if (!keepView) { [tYaw, tPitch, dist, cy] = move.cam; yaw = tYaw - 28; pitch = tPitch; tZoom = 1; } },
+    set(name, keepView) { id = name; move = MOVES[name]; if (gear) { scene.remove(gear); gear.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); }); } gear = new THREE.Group(); scene.add(gear); sync = move.build(gear); S.time = 0; if (!keepView) { [tYaw, tPitch, dist, cy, cz = 0] = move.cam; yaw = tYaw - 28; pitch = tPitch; tZoom = 1; } },
     view(y, p) { while (y - yaw > 180) y -= 360; while (y - yaw < -180) y += 360; tYaw = y; if (p != null) tPitch = p; },
     zoom(z) { tZoom = z; }, snap() { yaw = tYaw; pitch = tPitch; zoom = tZoom; },
     apply(p) { fig.pose(move.pose(p)); sync(fig); },
@@ -26,7 +26,7 @@ export async function createStage(canvas, { base = './', interactive = true } = 
     render() {
       const W = canvas.clientWidth, H = canvas.clientHeight; if (!W || !H) return; if (W !== w || H !== h) { w = W; h = H; r.setPixelRatio(Math.min(2, devicePixelRatio || 1)); r.setSize(W, H, false); cam.aspect = W / H; }
       const wide = Math.max(1, .82 / cam.aspect), d = dist * 1.22 * wide / zoom, a = yaw * Math.PI / 180, b = pitch * Math.PI / 180;
-      cam.position.set(Math.sin(a) * Math.cos(b) * d, cy + Math.sin(b) * d, Math.cos(a) * Math.cos(b) * d); cam.lookAt(0, cy, 0); cam.updateProjectionMatrix(); rig.rotation.y = a * .85; r.render(scene, cam);
+      cam.position.set(Math.sin(a) * Math.cos(b) * d, cy + Math.sin(b) * d, cz + Math.cos(a) * Math.cos(b) * d); cam.lookAt(0, cy, cz); cam.updateProjectionMatrix(); rig.rotation.y = a * .85; r.render(scene, cam);
     },
   };
   if (interactive) {

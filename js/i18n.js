@@ -82,6 +82,7 @@ const TR = {
   // 3D figure
   'Old animation': 'Eski görsel', '3D view': '3D görünüm', '‹ 3D view': '‹ 3D görünüm', 'Muscles ›': 'Kaslar ›', 'Best view': 'En iyi', 'Front view': 'Ön', 'Side view': 'Yan', 'Back view': 'Arka',
   'Play': 'Oynat', 'Pause': 'Durdur', 'Speed': 'Hız', 'Lower slowly': 'Yavaşça in', 'Stand up': 'Kalk', 'Press up': 'Yukarı it', 'Raise to the sides': 'Yana aç', 'Straighten your legs': 'Bacaklarını uzat', 'Pull to your chest': 'Göğsüne çek', 'Let it up slowly': 'Yavaşça bırak',
+  'Lower it slowly': 'Yavaşça indir', 'Push the plate away': 'Plakayı it', 'Bend your knees slowly': 'Dizlerini yavaşça bük', 'Bend your knees': 'Dizlerini bük', 'Return slowly': 'Yavaşça geri dön', 'Push your hips back': 'Kalçanı geriye it', 'Hips forward, stand tall': 'Kalçanı öne getir, dik dur', 'Rise onto your toes': 'Parmak ucuna yüksel', 'Lower your heels': 'Topuklarını indir', 'Press forward': 'İleri it', 'Bring your hands together': 'Ellerini önde birleştir', 'Open slowly': 'Yavaşça aç', 'Pull to your belly': 'Karnına çek', 'Reach forward slowly': 'Yavaşça öne uzan', 'Pull your elbows up': 'Dirseklerini yukarı çek', 'Sweep down to your thighs': 'Bacaklarına doğru indir', 'Pull to your eyes': 'Göz hizana çek', 'Curl up': 'Yukarı kaldır', 'Push down': 'Aşağı it',
   // body screen, light sets, supersets
   'nav:Resting': 'Dinlenen',
   'nav:Body': 'Vücudum',

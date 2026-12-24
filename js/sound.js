@@ -29,17 +29,18 @@ export function beep(high = false) {
   tone(out(0.3), high ? 1320 : 880, ctx.currentTime + 0.01, 0.6, 0.16);
 }
 
-// End-of-timer sounds. 'beeps' is the classic interval-timer ending, 'bell' a boxing-ring bell, 'chime' a soft rising ding.
+// End-of-timer sounds. 'beeps' is the classic interval-timer ending, 'bell' a boxing-ring bell (one strike), 'chime' a soft rising ding.
+// `once` plays a single strike: used when a rest ends, after the three countdown beeps.
 export const END_SOUNDS = ['beeps', 'bell', 'chime'];
-export function end(kind = 'beeps') {
+export function end(kind = 'beeps', once = false) {
   if (!ready()) return;
   const t0 = ctx.currentTime + 0.02;
   if (kind === 'bell') {
     const d = out(0.55);
-    for (let i = 0; i < 3; i++) { const t = t0 + i * 0.32; [[1, 0.5, 1.4], [2.76, 0.22, 0.9], [5.4, 0.1, 0.5], [8.9, 0.05, 0.3]].forEach(([m, a, dec]) => tone(d, 1180 * m, t, a, dec)); }
+    [[1, 0.5, 1.8], [2.76, 0.22, 1.1], [5.4, 0.1, 0.5], [8.9, 0.05, 0.3]].forEach(([m, a, dec]) => tone(d, 1180 * m, t0, a, dec));
   } else if (kind === 'chime') {
     const d = out(0.5);
-    [1046.5, 1318.5, 1568].forEach((f, i) => { tone(d, f, t0 + i * 0.16, 0.5, 1.2); tone(d, f * 2, t0 + i * 0.16, 0.12, 0.5); });
+    (once ? [1568] : [1046.5, 1318.5, 1568]).forEach((f, i) => { tone(d, f, t0 + i * 0.16, 0.5, 1.2); tone(d, f * 2, t0 + i * 0.16, 0.12, 0.5); });
   } else {
     const d = out(0.22);
     for (let i = 0; i < 3; i++) tone(d, 1000, t0 + i * 0.22, 0.7, 0.05, 'square', 0.08);

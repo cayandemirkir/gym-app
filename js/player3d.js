@@ -5,14 +5,18 @@
 import { t } from './i18n.js';
 
 /** Exercises that have a 3D movement in js/3d/moves.js. Add the id here when you add a movement. */
-export const HAS_3D = new Set(['goblet_squat', 'lat_pulldown_vbar', 'db_bench_neutral', 'db_lateral', 'leg_extension']);
+export const HAS_3D = new Set([
+  'goblet_squat', 'lat_pulldown_vbar', 'db_bench_neutral', 'db_lateral', 'leg_extension', 'leg_press', 'seated_leg_curl',
+  'db_rdl', 'split_squat_db', 'standing_calf', 'chest_press_machine', 'incline_db_press_neutral', 'pec_deck', 'seated_cable_row',
+  'incline_db_row', 'straight_arm_pulldown', 'face_pull', 'shoulder_press_machine', 'db_shoulder_press_neutral', 'db_hammer_curl', 'rope_pushdown',
+]);
 const KEY = 'gym-3d'; // '0' = the user prefers the old animation. Only a look preference, so it isn't kept with the workout data.
 const store = { get: () => { try { return localStorage.getItem(KEY); } catch (_) { return null; } }, set: (v) => { try { localStorage.setItem(KEY, v); } catch (_) { /* private mode */ } } };
 let broken = false;
 export const use3d = (id) => !broken && HAS_3D.has(id) && store.get() !== '0';
 
 const ICON = { play: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 3l12 7-12 7z"/></svg>', pause: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 3h4v14H4zM12 3h4v14h-4z"/></svg>' };
-const VIEWS = { best: ['Best view'], front: ['Front view', 0], side: ['Side view', 90], back: ['Back view', 180] };
+const VIEWS = { best: ['Best view'], front: ['Front view', 0], side: ['Side view', 90], back: ['Back view', 180] }; // a move can set its own front angle to look past the machine
 let box, stage, loading, moves, wanted = null, view = 'best', raf = 0, last = 0, seen = true, lang = '';
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -37,7 +41,7 @@ async function build() {
     const b = e.target.closest('[data-v3]'); if (!b) return; e.stopPropagation(); const v = b.dataset.v3;
     if (v === 'play') stage.playing = !stage.playing;
     else if (v === 'slow') stage.speed = stage.speed === 1 ? .5 : 1;
-    else { view = v; const [y, p] = moves[stage.id].cam; if (v === 'best') stage.view(y, p); else stage.view(VIEWS[v][1], 6); stage.zoom(1); }
+    else { view = v; const m = moves[stage.id], [y, p] = m.cam; if (v === 'best') stage.view(y, p); else stage.view(v === 'front' ? m.front || 0 : VIEWS[v][1], 6); stage.zoom(1); }
     labels();
   });
   if (typeof IntersectionObserver !== 'undefined') new IntersectionObserver((es) => { seen = es[es.length - 1].isIntersecting; }).observe(box);

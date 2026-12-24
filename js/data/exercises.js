@@ -70,7 +70,7 @@ export const EXERCISES = [
   E('lying_leg_curl', 'Lying Leg Curl', 'Machine', 'Legs', ['hamstrings'], ['calves', 'glutes'], 0, 0, 5, 'Lying_Leg_Curls',
     ['Hips stay pressed into the pad.', 'Hold the handles lightly (no wrist pressure needed).']),
   E('db_rdl', 'Dumbbell Romanian Deadlift', 'Dumbbells', 'Legs', ['hamstrings', 'glutes'], ['lower_back'], 1, 0, 2, 'Stiff-Legged_Dumbbell_Deadlift',
-    ['Dumbbells in front of thighs, palms in.', 'Push hips back with soft knees; back flat.', 'Stop when you feel a strong hamstring stretch (around mid-shin).']),
+    ['Dumbbells close to your thighs, palms facing each other.', 'Push hips back with soft knees; back flat.', 'Stop when you feel a strong hamstring stretch (around mid-shin).']),
   E('hip_thrust_machine', 'Glute Bridge / Hip Thrust (machine or dumbbell)', 'Machine / bench + dumbbell', 'Legs', ['glutes'], ['hamstrings'], 0, 0, 5, 'Barbell_Glute_Bridge',
     ['Use the glute machine if available, or a dumbbell on the hips with a pad.', 'Chin tucked, drive through heels.', 'Squeeze 2 seconds at the top.']),
   E('cable_kickback', 'Cable Glute Kickback', 'Cable station', 'Legs', ['glutes'], ['hamstrings'], 0, 0, 2.5, 'One-Legged_Cable_Kickback',
