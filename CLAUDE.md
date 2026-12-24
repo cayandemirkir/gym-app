@@ -23,7 +23,7 @@ Gym Log is a personal gym training app. It is a plain-JavaScript PWA with no bui
    - Never remove or rename an existing field that old sessions use.
    - A one-time change to a saved setting needs a flag so it runs only once. Example: `settings.lookV = 2` switched the theme to Sand once.
 4. Bump `VERSION` in `sw.js` every time app files change, so phones pick up the update.
-   It is `'v20'` as of 24 Dec 2026.
+   It is `'v21'` as of 24 Dec 2026.
 5. Run `npm test` (Node's built-in test runner) before handing files over.
 
 ## Files
@@ -131,6 +131,8 @@ Gym Log is a personal gym training app. It is a plain-JavaScript PWA with no bui
 1. Add an entry to `MOVES` in `js/3d/moves.js`, with the same id and muscles as in `js/data/exercises.js`.
 2. Add the id to `HAS_3D` in `js/player3d.js`, and the phase names to `js/i18n.js`.
 3. Check the hands: palms must face the right way (`axis` runs from the index finger to the little finger).
+4. Look up the correct form first (ACE, NASM, NFPT…) and measure the joints at p = 0, .25, .5, .75, 1: elbows, wrists straight, knees over toes, contact with bench, seat and floor.
+   Form used now: bench press 45° upper arms, upright forearms, elbows stop just below the bench line. Leg extension: roller just above the ankle, knee on the pivot, about 90° → almost straight. Lateral raise: about 20° in front of the body, soft elbows, stop at shoulder height. Goblet squat: thighs parallel, knees over toes, heels down.
 Oktay's rules for the figure: no red muscle highlight on it, always proper loose shorts, nothing suggestive from any angle.
 He approved the design on 24 Dec 2026 (goblet squat). Keep it for every new movement. Done so far: goblet squat, lat pulldown, dumbbell bench press, lateral raise, leg extension.
 
