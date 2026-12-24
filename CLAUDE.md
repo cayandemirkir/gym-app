@@ -23,7 +23,7 @@ Gym Log is a personal gym training app. It is a plain-JavaScript PWA with no bui
    - Never remove or rename an existing field that old sessions use.
    - A one-time change to a saved setting needs a flag so it runs only once. Example: `settings.lookV = 2` switched the theme to Sand once.
 4. Bump `VERSION` in `sw.js` every time app files change, so phones pick up the update.
-   It is `'v21'` as of 24 Dec 2026.
+   It is `'v22'` as of 24 Dec 2026.
 5. Run `npm test` (Node's built-in test runner) before handing files over.
 
 ## Files
@@ -124,6 +124,9 @@ Gym Log is a personal gym training app. It is a plain-JavaScript PWA with no bui
   - Backup export / import
   - Program info
 - Tab order: Today, Core (focus), Library, History, Settings.
+- Workout screen (`sessionParts`, `FX`): one exercise and one set at a time, big weight/reps with − / +, one main button in `#fx-dock`, rest timer inside the page.
+  "Exercises" opens the whole list (`planSheet`), ⋯ opens rarely used options (`moreSheet`). Records show at once (`E.isRecord`).
+- `render()` only redraws parts whose HTML changed (`put()`). Keep strings stable for the same state, or animations restart.
 - ⓘ buttons open short explanations (`tipBody` in `app.js`).
 
 ## Adding a 3D movement

@@ -12,7 +12,7 @@ import * as sound from './sound.js';
 
 // ───────── state ─────────
 const state = { sessions: [], settings: E.DEFAULT_SETTINGS(), core: E.DEFAULT_CORE(), notes: {} };
-const view = { tab: 'today', detail: null, openUid: null, sheet: null, summary: null, libGroup: 'All', histMode: 'sessions', slide: {}, histOpen: {}, cal: null, calDay: null, coreDraft: null, toast: null, patDraft: null };
+const view = { tab: 'today', detail: null, openUid: null, sheet: null, summary: null, libGroup: 'All', histMode: 'sessions', slide: {}, histOpen: {}, cal: null, calDay: null, coreDraft: null, toast: null, patDraft: null, sel: null, pr: null };
 const rest = { endAt: 0, label: '', total: 0, said: 0 };
 // Timer for timed exercises (plank, carries…): phase 'count' = 3-2-1, phase 'run' = counting down the chosen time.
 const hold = { uid: null, phase: null, secs: 0, countEnd: 0, startAt: 0, endAt: 0, shown: 0 };
@@ -148,7 +148,6 @@ const tabbar = () => { const locked = !!E.active(state);
 function renderToday() {
   const a = E.active(state);
   if (view.summary) return renderSummary();
-  if (a) return renderSession(a);
   const d = E.done(state);
   const auto = E.nextTemplate(state);
   const next = ROTATION.includes(view.pick) ? view.pick : auto;
@@ -189,45 +188,116 @@ function weekCount(d) {
 }
 
 // ───────── ACTIVE SESSION ─────────
-function renderSession(s) {
-  if (!view.openUid) { const firstOpen = s.items.find(i => i.sets.some(x => !x.done)); view.openUid = s.warmup.done ? firstOpen?.uid : 'warmup'; }
-  let lastBlock = null;
-  const blockTitle = { main: t('Main block'), core: t('Core'), extra: focusName(), finisher: t('Finisher · 2 rounds, light & quick') };
-  // a core move added after the finisher gets its own "Core" heading again
-  const cards = s.items.map(it => {
-    let head = '';
-    if (it.block !== lastBlock) { head = `<h2 class="block-h">${blockTitle[it.block]}</h2>`; lastBlock = it.block; }
-    return head + itemCard(it, s);
-  }).join('');
-  const total = s.items.reduce((n, i) => n + i.sets.length, 0);
-  const doneN = s.items.reduce((n, i) => n + i.sets.filter(x => x.done).length, 0);
-  const coreOnly = E.isCoreOnly(s);
-  return `
-  <header class="top row session-top"><div><h1>${tplName(s.template)}</h1><div class="sub">${coreOnly ? t('Core') : t('Training')} ${s.number} · ${t('{a}/{b} sets', { a: doneN, b: total })}</div></div>
-    <button class="btn ghost sm" data-action="discard" aria-label="${t('Discard workout')}">✕</button></header>
-  <div class="progress"><div style="width:${total ? (doneN / total) * 100 : 0}%"></div></div>
-  ${coreOnly ? '' : `<h2 class="block-h">${t('Warm-up')}</h2>${warmCard(s)}`}
-  ${cards}
-  <div class="add-row"><button class="btn ghost add-core" data-action="add-main">${t('+ Main exercise')}</button>
-  <button class="btn ghost add-core" data-action="add-core">${t('+ {x} exercise', { x: focusName().toLowerCase() === 'core' ? 'Core' : focusName() })}</button></div>
-  <div class="finish-wrap"><button class="btn big" data-action="finish">${t('Finish workout')}</button></div>`;
+// One exercise and one set at a time. The page is a few fixed parts (FX); render() only redraws the parts that changed,
+// so the animation, the 3D figure and the rest timer carry on while you tap.
+const FX = ['top', 'ex', 'work', 'info', 'dock'];
+const inWorkout = () => view.tab === 'today' && !view.detail && !view.summary && !!E.active(state);
+const isDone = (it) => it.sets.length > 0 && it.sets.every(x => x.done);
+/** The next exercise with open sets: first the ones after this one, then the ones you skipped. */
+function nextOpen(s, from) {
+  const at = s.items.indexOf(from);
+  return [...s.items.slice(at + 1), ...s.items.slice(0, Math.max(0, at))].find(i => !isDone(i));
+}
+/** What the screen shows now: { warm } or { it, i, set, picked }. i = the set you picked, else the first open one. */
+function focusNow(s) {
+  if (view.openUid !== 'warmup' && !s.items.some(i => i.uid === view.openUid)) view.openUid = s.warmup?.done || E.isCoreOnly(s) ? (s.items.find(i => !isDone(i)) || s.items[0])?.uid : 'warmup';
+  if (view.openUid === 'warmup') return { warm: s.warmup };
+  const it = s.items.find(i => i.uid === view.openUid);
+  if (view.sel && (view.sel.uid !== it.uid || !it.sets[view.sel.i])) view.sel = null;
+  const i = view.sel ? view.sel.i : it.sets.findIndex(x => !x.done);
+  return { it, i, set: it.sets[i], picked: !!view.sel };
+}
+const blockName = (b) => ({ main: t('Main block'), core: t('Core'), extra: focusName(), finisher: t('Finisher') }[b]);
+const hasWeight = (it) => it.block !== 'core' || EX[it.exId].inc > 0;
+const setText = (it, x) => `${+x.w ? `${+x.w} kg × ` : ''}${x.r}${unitS(it)}`;
+const targetText = (it) => `${it.sets.length} × ${it.block === 'core' ? it.target.r + unitS(it) + sideTxt(it) : (it.reps || []).join('–')}`;
+const steps = (s) => [...(E.isCoreOnly(s) ? [] : ['warmup']), ...s.items.map(i => i.uid)];
+
+function sessionParts(s) {
+  const now = focusNow(s); const { it, i, set, warm } = now;
+  const resting = !warm && !now.picked && rest.endAt > Date.now();
+  const total = s.items.reduce((n, x) => n + x.sets.length, 0);
+  const doneN = s.items.reduce((n, x) => n + x.sets.filter(y => y.done).length, 0);
+  const all = steps(s); const at = all.indexOf(view.openUid);
+  const arrow = (d) => `<button class="fx-arrow" data-action="go" data-v="${all[at + d] || ''}" ${all[at + d] ? '' : 'disabled'} aria-label="${d < 0 ? t('Previous exercise') : t('Next exercise')}">${d < 0 ? '‹' : '›'}</button>`;
+  const title = (name, sub) => `<div class="fx-title">${arrow(-1)}<div><h1>${name}</h1><div class="sub">${sub}</div></div>${arrow(1)}</div>`;
+  const top = `<header class="fx-top"><div><b>${tplName(s.template)}</b><span>${t('{a}/{b} sets', { a: doneN, b: total })}</span></div>
+    <button class="btn ghost sm" data-action="open-plan">${t('Exercises')}</button><button class="btn ghost sm" data-action="open-more" aria-label="${t('More options')}">⋯</button></header>
+    <div class="fx-segs">${s.items.map(x => `<i class="${x.uid === view.openUid ? 'on' : ''}" style="flex-grow:${x.sets.length}"><u style="width:${x.sets.length ? x.sets.filter(y => y.done).length / x.sets.length * 100 : 0}%"></u></i>`).join('')}</div>`;
+  if (warm) return { top, ex: title(t('Warm-up'), exName(warm.exId).split(' (')[0]) + `<div class="fx-warm-img">${anim(warm.exId, 'large')}</div>`, work: warmBody(s), info: '', dock: warmDock(s, all[at + 1]) };
+
+  const chips = `<div class="fx-chips">${it.sets.map((x, k) => `<button class="${x.done ? 'done' : ''} ${k === i ? 'on' : ''}" data-action="pick-set" data-uid="${it.uid}" data-i="${k}"><small>${t('Set {n}', { n: k + 1 })}${E.isRecord(s, it, k, state) ? ' 🏆' : ''}</small>${x.done ? `✓ ${setText(it, x)}` : setText(it, x)}</button>`).join('')}</div>`;
+  const pr = view.pr && !now.picked ? `<div class="fx-pr" role="status"><span>🏆</span><div><b>${t('New record!')} ${view.pr.text}</b><small>${esc(view.pr.name)}</small></div></div>` : '';
+  let work; let dock;
+  if (resting) {
+    work = `<div class="fx-rest" id="rest"><div class="ring"><svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="88" class="track"/><circle cx="100" cy="100" r="88" class="bar" id="rest-ring" stroke-dasharray="${RING}" stroke-dashoffset="0"/></svg><b id="rest-t"></b></div>
+      <div class="fx-next">${t('Rest')} · ${t('next: set {n}', { n: i + 1 })}<b>${setText(it, set)}</b></div></div>`;
+    dock = `<button class="btn ghost" data-action="rest-add">+15 s</button><button class="btn big" data-action="rest-skip">${t('Skip rest')}</button>`;
+  } else if (set) {
+    const step = (f, label, val) => `<div class="fx-step"><label>${label}</label><input type="number" inputmode="${f === 'w' ? 'decimal' : 'numeric'}" ${f === 'w' ? 'step="0.25"' : ''} class="num" data-field="${f}" data-uid="${it.uid}" data-i="${i}" value="${val}" placeholder="–" aria-label="${label}">
+      <div><button class="btn ghost" data-action="step" data-f="${f}" data-uid="${it.uid}" data-i="${i}" data-v="-1" aria-label="${label} −">−</button><button class="btn ghost" data-action="step" data-f="${f}" data-uid="${it.uid}" data-i="${i}" data-v="1" aria-label="${label} +">+</button></div></div>`;
+    work = `<div class="fx-steps">${hasWeight(it) ? step('w', 'kg', set.w) : ''}${step('r', it.unit === 'sec' ? t('sec') : t('reps'), set.r)}</div>`;
+    const tick = (cls, label) => `<button class="btn ${cls}" data-action="set-done" data-uid="${it.uid}" data-i="${i}">${label}</button>`;
+    if (set.done) dock = tick('ghost', t('Undo set')) + `<button class="btn big" data-action="pick-end">${t('OK')}</button>`;
+    else if (it.unit === 'sec' && i === it.sets.findIndex(x => !x.done)) dock = tick('ghost', t('No timer ✓')) + `<button class="btn big" data-action="hold-start" data-uid="${it.uid}">▶ ${t('Start')}</button>`;
+    else dock = tick('big', `✓ ${t('Finish set {n}', { n: i + 1 })}`);
+  } else {
+    const nx = nextOpen(s, it);
+    work = `<div class="fx-ok"><b>✓</b>${nx ? t('Exercise done') : t('All sets done')}</div>`;
+    dock = nx ? `<button class="btn big" data-action="go" data-v="${nx.uid}">${t('Next exercise')} ›</button>` : `<button class="btn big" data-action="finish">${t('Finish workout')}</button>`;
+  }
+  const last = E.history(it.exId, state, { excludeId: s.id })[0];
+  const line = (k, v) => `<div class="fx-line"><span>${k}</span><p>${v}</p></div>`;
+  return {
+    top, dock,
+    ex: title(EX[it.exId].name, `${targetText(it)}${it.block === 'main' ? '' : ' · ' + blockName(it.block)}`) + swipeMedia(it.exId, it.uid),
+    work: chips + pr + work,
+    info: `<div class="fx-info">${line(t('Goal'), esc(tDyn(it.target.note)))}
+      ${last ? line(t('Last time'), last.sets.map(x => setText(it, x)).join(' · ')) : ''}
+      ${state.notes[it.exId] ? line(t('My note'), esc(state.notes[it.exId])) : ''}</div>
+      <div class="fx-links"><button class="btn ghost sm" data-action="info" data-v="${it.exId}">${t('How-to')}</button><button class="btn ghost sm" data-action="swap" data-uid="${it.uid}">${t('Swap')}</button></div>`,
+  };
+}
+/** While a number changes under + / − or the keyboard, only the small labels above follow. */
+function syncChips(it) {
+  document.querySelectorAll('.fx-chips button').forEach((b, k) => { const x = it.sets[k]; if (x) b.lastChild.nodeValue = (x.done ? '✓ ' : '') + setText(it, x); });
+}
+/** The whole workout as a list (sheet): jump to any exercise, add one, or finish. */
+function planSheet(s) {
+  let block = null;
+  const row = (id, exId, sub, ok) => `<div class="card row link ${view.openUid === id ? 'cur' : ''}" data-action="go" data-v="${id}">${anim(exId, 'thumb')}<div class="ex-title"><div class="ex-name">${id === 'warmup' ? t('Warm-up') : exName(exId)}</div><div class="ex-sub">${sub}</div></div><span class="check ${ok ? 'on' : ''}">✓</span></div>`;
+  return `<h2>${t('Exercises')}</h2>
+    ${E.isCoreOnly(s) ? '' : row('warmup', s.warmup.exId, exName(s.warmup.exId).split(' (')[0], s.warmup.done)}
+    ${s.items.map(it => { const h = it.block === block ? '' : `<h3 class="block-h">${blockName(it.block)}</h3>`; block = it.block;
+      return h + row(it.uid, it.exId, `${targetText(it)}${it.block !== 'core' && +it.target.w ? ` · ${it.target.w} kg` : ''} · ${it.sets.filter(x => x.done).length}/${it.sets.length}`, isDone(it)); }).join('')}
+    <div class="add-row"><button class="btn ghost add-core" data-action="add-main">${t('+ Main exercise')}</button>
+    <button class="btn ghost add-core" data-action="add-core">${t('+ {x} exercise', { x: focusName().toLowerCase() === 'core' ? 'Core' : focusName() })}</button></div>
+    <div class="finish-wrap"><button class="btn big" data-action="finish">${t('Finish workout')}</button></div>`;
+}
+/** Less used options (sheet behind ⋯). */
+function moreSheet(s) {
+  const { it } = focusNow(s);
+  const b = (a, label, x = '') => `<button class="menu-row ${x.includes('danger') ? 'danger' : ''}" data-action="${a}" ${it ? `data-uid="${it.uid}" data-v="${it.exId}"` : ''}>${label}</button>`;
+  return `${it ? `<h2>${exName(it.exId)}</h2><div class="menu">
+      ${b('info', t('How-to'))}${b('swap', t('Swap'))}${b('add-set', t('+ Set'))}${it.sets.length > 1 ? b('rm-set', t('− Set')) : ''}
+      ${it.block === 'core' && !it.easy && it.coreLevel > 1 ? b('easy', t('Easy day')) : ''}
+      ${HAS_3D.has(it.exId) ? b('toggle-3d', use3d(it.exId) ? t('Old animation') : t('3D view')) : ''}
+      ${b('ex', t('Full page, history & setup notes ›'))}</div>` : ''}
+    <h3 class="block-h">${t('Workout')}</h3><div class="menu">${b('finish', t('Finish workout'))}${b('discard', t('Discard workout'), 'danger')}</div>`;
 }
 
 /** Warm-up: free run (start / stop) or a timed run that ends with a sound. Then distance → speed and calories. */
-function warmCard(s) {
+function warmBody(s) {
   const w = s.warmup; const tpl = TEMPLATES[s.template];
-  const open = view.openUid === 'warmup';
   const running = w.startAt && !w.endAt;
   const finished = w.startAt && w.endAt;
   const mode = w.mode || 'free';
   const plan = w.plan || 8;
   const hasKm = w.exId !== 'stair_climber';
-  const sub = running ? `<span class="live">● ${t('running')}</span>` : `${w.minutes} ${t('min')}${w.km ? ` · ${w.km} km` : ''}${tpl.shoulderPrep ? ' + ' + t('shoulder prep') : ''}`;
   let body;
   if (running) {
     const el = (Date.now() - w.startAt) / 1000;
-    body = `<div class="wclock run"><div class="muted small">${mode === 'timed' ? t('Time left') : t('Time')}</div><b id="warm-t">${mmss(mode === 'timed' ? plan * 60 - el : el)}</b>
-      <button class="btn big" data-action="warm-stop">■ ${t('Stop')}</button></div>`;
+    body = `<div class="wclock run"><div class="muted small">${mode === 'timed' ? t('Time left') : t('Time')}</div><b id="warm-t">${mmss(mode === 'timed' ? plan * 60 - el : el)}</b></div>`;
   } else if (finished) {
     // after the run: only the distance (and incline on the treadmill) → speed and calories
     body = `<div class="wdone"><span>✓ ${t('Time')} <b>${mmss(w.sec || w.minutes * 60)}</b></span><button class="btn ghost sm" data-action="warm-start">↺ ${t('Again')}</button></div>
@@ -238,56 +308,25 @@ function warmCard(s) {
       <div class="wstats" id="warm-stats">${warmStatsHtml(E.warmupStats(w, state.settings.profile))}</div>`;
   } else {
     body = `<div class="seg sm"><button class="${mode === 'free' ? 'on' : ''}" data-action="warm-mode" data-v="free">${t('Free run')}</button><button class="${mode === 'timed' ? 'on' : ''}" data-action="warm-mode" data-v="timed">${t('Timed')}</button></div>
-      ${mode === 'timed' ? `<div class="stepper center"><button class="btn ghost" data-action="warm-plan" data-v="-1">−</button><b>${plan} ${t('min')}</b><button class="btn ghost" data-action="warm-plan" data-v="1">+</button></div>` : ''}
-      <button class="btn big" data-action="warm-start">▶ ${t('Start')}</button>`;
+      ${mode === 'timed' ? `<div class="stepper center"><button class="btn ghost" data-action="warm-plan" data-v="-1">−</button><b>${plan} ${t('min')}</b><button class="btn ghost" data-action="warm-plan" data-v="1">+</button></div>` : ''}`;
   }
-  return `<div class="card ex ${w.done ? 'complete' : ''}">
-    <div class="ex-head" data-action="toggle" data-uid="warmup">${anim(w.exId, 'thumb')}
-      <div class="ex-title"><div class="ex-name">${exName(w.exId)}</div><div class="ex-sub">${sub}</div></div>
-      <span class="check ${w.done ? 'on' : ''}">✓</span></div>
-    ${open ? `<div class="ex-body warm">
+  return `<div class="ex-body warm">
       ${running ? '' : `<label class="field">${t('Machine')}<select data-field="warm-machine">${WARMUP_MACHINES.map(m => `<option value="${m}" ${m === w.exId ? 'selected' : ''}>${exName(m).split(' (')[0]}</option>`).join('')}</select></label>`}
       ${body}
       ${tpl.shoulderPrep ? `<details class="prep"><summary>${t('Shoulder prep (right shoulder care)')}</summary><ul>${SHOULDER_PREP.map(x => `<li>${t(x)}</li>`).join('')}</ul></details>` : ''}
-      ${running ? '' : `<button class="btn ${w.done || !finished ? 'ghost' : ''}" data-action="warm-done">${w.done ? t('Undo') : t('Warm-up done ✓')}</button>`}
-    </div>` : ''}
-  </div>`;
+    </div>`;
+}
+function warmDock(s, next) {
+  const w = s.warmup;
+  if (w.startAt && !w.endAt) return `<button class="btn big" data-action="warm-stop">■ ${t('Stop')}</button>`;
+  if (w.done) return `<button class="btn ghost" data-action="warm-done">${t('Undo')}</button><button class="btn big" data-action="go" data-v="${next}">${t('Next exercise')} ›</button>`;
+  const ok = (cls) => `<button class="btn ${cls}" data-action="warm-done">${t('Warm-up done ✓')}</button>`;
+  return w.endAt ? ok('big') : ok('ghost') + `<button class="btn big" data-action="warm-start">▶ ${t('Start')}</button>`;
 }
 function warmStatsHtml(st) {
   if (!st.min) return '';
   return `${st.kmh ? `<div><b>${st.kmh.toFixed(1)}</b><span>km/h ${t('avg')}</span></div><div><b>${mmss(st.pace * 60)}</b><span>${t('min/km')}</span></div>` : ''}
     <div><b>~${st.kcal}</b><span>kcal</span></div> ${infoBtn('warm')}`;
-}
-
-function itemCard(it, s) {
-  const ex = EX[it.exId];
-  const open = view.openUid === it.uid;
-  const doneN = it.sets.filter(x => x.done).length;
-  const complete = doneN === it.sets.length && doneN > 0;
-  const hasW = it.block !== 'core' || ex.inc > 0;
-  const tgt = it.block === 'core'
-    ? `${it.sets.length} × ${it.target.r}${unitS(it)}${sideTxt(it)}`
-    : `${it.sets.length} × ${(it.reps || []).join('–')}${it.target.w ? ` · ${it.target.w} kg` : ''}`;
-  return `<div class="card ex ${complete ? 'complete' : ''} ${it.block}">
-    <div class="ex-head" data-action="toggle" data-uid="${it.uid}">${anim(it.exId, 'thumb')}
-      <div class="ex-title"><div class="ex-name">${ex.name}</div><div class="ex-sub">${tgt} · ${doneN}/${it.sets.length}</div></div>
-      <span class="check ${complete ? 'on' : ''}">✓</span></div>
-    ${open ? `<div class="ex-body">
-      ${swipeMedia(it.exId, it.uid)}
-      <div class="target-note">🎯 ${esc(tDyn(it.target.note))}</div>
-      <div class="actions">
-        <button class="btn ghost sm" data-action="info" data-v="${it.exId}">ⓘ ${t('How-to')}</button>
-        <button class="btn ghost sm" data-action="swap" data-uid="${it.uid}">⇄ ${t('Swap')}</button>
-        ${it.block === 'core' && !it.easy && it.coreLevel > 1 ? `<button class="btn ghost sm" data-action="easy" data-uid="${it.uid}">🌿 ${t('Easy day')}</button>` : ''}
-      </div>
-      ${state.notes[it.exId] ? `<div class="setup">📝 ${t('My note:')} ${esc(state.notes[it.exId])}</div>` : ''}
-      ${setsTable(it, hasW)}
-      <div class="actions"><button class="btn ghost sm" data-action="add-set" data-uid="${it.uid}">${t('+ Set')}</button>
-        ${it.sets.length > 1 ? `<button class="btn ghost sm" data-action="rm-set" data-uid="${it.uid}">${t('− Set')}</button>` : ''}
-        ${it.block === 'core' ? infoBtn('sets') : ''}</div>
-      ${lastLine(it.exId, s.id)}
-    </div>` : ''}
-  </div>`;
 }
 
 function setsTable(it, hasW) {
@@ -692,6 +731,8 @@ function renderSheet() {
       ${alts.map(id => { const ex = EX[id]; const out = state.settings.excluded.includes(id);
         return `<div class="card row link ${out ? 'dim' : ''}" data-action="do-swap" data-v="${id}">${anim(id, 'thumb')}<div class="ex-title"><div class="ex-name">${ex.name}</div><div class="ex-sub">${ex.equip}${out ? ' · ' + t('marked not in gym') : ''}</div></div></div>`; }).join('')}
       <button class="btn ghost" data-action="exclude-swap" data-v="${it.exId}">${t('“{x}” isn\'t in my gym', { x: EX[it.exId].name })}</button>`;
+  } else if (sh.type === 'plan' && E.active(state)) { body = planSheet(E.active(state));
+  } else if (sh.type === 'more' && E.active(state)) { body = moreSheet(E.active(state));
   } else if (sh.type === 'locked') {
     body = `<h2>${t("You're in a workout")}</h2><p>${t('Finish or discard the workout first. Everything you entered stays saved.')}</p>
       <div class="actions stack"><button class="btn" data-action="close-sheet">${t('Stay in workout')}</button><button class="btn ghost" data-action="locked-finish">${t('Finish workout')}</button></div>`;
@@ -724,27 +765,48 @@ function renderSheet() {
 }
 
 // Rest timer: a big card in the middle of the screen with a ring.
-const restBar = () => `<div id="rest" class="rest-ov ${rest.endAt > Date.now() ? '' : 'hidden'}"><div class="rest-card">
+const restBar = () => `<div id="rest" class="rest-ov hidden"><div class="rest-card">
   <div class="muted small up">${t('Rest')}</div>
   <div class="ring sm"><svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="88" class="track"/><circle cx="100" cy="100" r="88" class="bar" id="rest-ring" stroke-dasharray="${RING}" stroke-dashoffset="0"/></svg><b id="rest-t"></b></div>
   <div class="rest-next" id="rest-l"></div>
   <div class="actions"><button class="btn ghost" data-action="rest-add">+15 s</button><button class="btn" data-action="rest-skip">${t('Skip')}</button></div></div></div>`;
 
 // ───────── render ─────────
+/** Puts html in el only when it changed, so everything that stayed the same keeps running. Typed numbers follow the state. */
+function put(el, html) {
+  const key = html.replace(/\b(gp|glow)\d+/g, '$1'); // the muscle map numbers its colour ids anew each time
+  if (el._html !== key) { el.innerHTML = html; el._html = key; return true; }
+  el.querySelectorAll('input.num').forEach(i => { const v = i.getAttribute('value') || ''; if (i.value !== v && i !== document.activeElement) i.value = v; });
+  return false;
+}
 function render() {
-  let main;
-  if (view.detail?.type === 'ex') main = renderExercise(view.detail.id);
-  else if (view.detail?.type === 'core') main = renderCore();
-  else if (view.tab === 'today') main = renderToday();
-  else if (view.tab === 'history') main = renderHistory();
-  else if (view.tab === 'core') main = renderCore();
-  else if (view.tab === 'library') main = renderLibrary();
-  else main = renderMore();
+  if (!document.getElementById('main')) $app.innerHTML = `<main id="main"></main><div id="r-rest"></div><div id="r-bar"></div><div id="r-sheet"></div><div id="r-hold"></div><div id="toast" class="toast"></div>`;
+  const part = (id) => document.getElementById(id); const main = part('main');
+  const fx = inWorkout();
   document.documentElement.lang = state.settings.lang || 'en';
-  $app.innerHTML = `<main>${main}</main>${restBar()}${tabbar()}${renderSheet()}${holdOverlay()}<div id="toast" class="toast ${view.toast ? 'show' : ''}">${esc(view.toast || '')}</div>`;
+  document.body.classList.toggle('fx-on', fx);
+  if (fx) {
+    const p = sessionParts(E.active(state));
+    if (main._html !== 'fx') { main.innerHTML = FX.map(k => `<div id="fx-${k}"></div>`).join(''); main._html = 'fx'; }
+    for (const k of FX) put(part('fx-' + k), p[k]);
+  } else {
+    let html;
+    if (view.detail?.type === 'ex') html = renderExercise(view.detail.id);
+    else if (view.detail?.type === 'core') html = renderCore();
+    else if (view.tab === 'today') html = renderToday();
+    else if (view.tab === 'history') html = renderHistory();
+    else if (view.tab === 'core') html = renderCore();
+    else if (view.tab === 'library') html = renderLibrary();
+    else html = renderMore();
+    put(main, html);
+  }
+  put(part('r-rest'), fx ? '' : restBar()); // in the workout the rest timer is part of the page
+  put(part('r-bar'), fx ? '' : tabbar());
+  put(part('r-sheet'), renderSheet());
+  put(part('r-hold'), holdOverlay());
   document.body.classList.toggle('noscroll', !!view.sheet || !!hold.uid);
   if (view.tab === 'more' && !view.detail) showPersist();
-  $app.querySelectorAll('[data-swipe]').forEach(el => { if (view.slide[el.dataset.swipe]) el.scrollLeft = el.scrollWidth; });
+  $app.querySelectorAll('[data-swipe]').forEach(el => { if (view.slide[el.dataset.swipe] && !el.scrollLeft) el.scrollLeft = el.scrollWidth; });
   hydrate($app);
   hydrate3d($app);
   tickRest();
@@ -780,24 +842,27 @@ async function showPersist() {
 // ───────── timers ─────────
 function startRest(sec, label) { rest.endAt = Date.now() + sec * 1000; rest.total = sec; rest.label = label; rest.said = 0; tickRest(); }
 function tickRest() {
-  const el = document.getElementById('rest'); if (!el) return;
+  const el = document.getElementById('rest');
   const left = Math.ceil((rest.endAt - Date.now()) / 1000);
   const loud = state.settings.restSound !== false;
   if (left <= 0) {
+    el?.classList.add('hidden');
     if (rest.endAt) {
-      // rest is over: bell + hide the card (only once)
+      // rest is over: bell + back to the set (only once)
+      rest.endAt = 0; view.pr = null;
       if (loud) sound.end(state.settings.endSound === 'beeps' ? 'bell' : state.settings.endSound);
       if (navigator.vibrate) navigator.vibrate(300);
-      rest.endAt = 0;
+      if (inWorkout() && !document.activeElement?.matches('input.num')) render(); // not while you type a number
     }
-    el.classList.add('hidden'); return;
+    return;
   }
-  el.classList.remove('hidden');
   if (loud && left <= 3 && rest.said !== left) { rest.said = left; sound.beep(); } // one beep per second for the last 3 seconds
+  if (!el) return;
+  el.classList.remove('hidden');
   document.getElementById('rest-t').textContent = mmss(left);
-  document.getElementById('rest-l').textContent = rest.label;
+  const lbl = document.getElementById('rest-l'); if (lbl) lbl.textContent = rest.label;
   const ring = document.getElementById('rest-ring');
-  if (ring && rest.total) ring.setAttribute('stroke-dashoffset', RING * (1 - Math.max(0, (rest.endAt - Date.now()) / 1000) / rest.total));
+  if (ring && rest.total) ring.setAttribute('stroke-dashoffset', RING * (1 - Math.min(1, (rest.endAt - Date.now()) / 1000 / rest.total)));
 }
 function tickHold() {
   if (!hold.uid) return;
@@ -819,14 +884,23 @@ function tickHold() {
     logHold(secs); toast(`🔔 ${t('Time! {x} · {s} s logged', { x: name, s: Math.round(secs) })}`); render();
   }
 }
+/** After a finished set: record?, rest timer, and on to the next exercise after the last set. */
+function afterSet(it, i) {
+  const s = view.coreDraft ? null : E.active(state); const more = it.sets.some(x => !x.done);
+  view.sel = null; view.pr = null;
+  if (s && E.isRecord(s, it, i, state)) { view.pr = { text: setText(it, it.sets[i]), name: exName(it.exId) }; if (navigator.vibrate) navigator.vibrate([80, 60, 160]); }
+  const nextIt = !more && s ? nextOpen(s, it) : null;
+  if (more) startRest(E.restFor(it, state.settings), it.unit === 'sec' ? t('next hold') : t('next: set {n}', { n: it.sets.findIndex(x => !x.done) + 1 }));
+  else if (nextIt) { startRest(E.restFor(it, state.settings, true), `${t('next:')} ${exName(nextIt.exId)}`); view.openUid = nextIt.uid; if (inWorkout()) window.scrollTo(0, 0); }
+  else rest.endAt = 0; // that was the last set
+}
 /** Ticks the next open set of the timed exercise with the seconds held. */
 function logHold(secs) {
   const it = findItem(hold.uid); hold.uid = null; hold.phase = null;
   if (!it) return;
-  const st = it.sets.find(x => !x.done); if (!st) return;
-  st.r = secs; st.done = true;
-  if (it.sets.some(x => !x.done)) startRest(E.restFor(it, state.settings), t('next hold'));
-  else if (!view.coreDraft) startRest(E.restFor(it, state.settings, true), t('next exercise'));
+  const i = it.sets.findIndex(x => !x.done); if (i < 0) return;
+  it.sets[i].r = secs; it.sets[i].done = true;
+  afterSet(it, i);
   saveActiveSoon();
 }
 function tickWarm() {
@@ -869,7 +943,7 @@ const actions = {
     const a = E.active(state); if (!a) return;
     const it = { ...E.focusItem(v, focusKey(), state), added: true }; a.items.push(it);
     view.sheet = null; view.openUid = it.uid; view.tab = 'today'; view.detail = null; saveActiveSoon();
-    setTimeout(() => document.querySelector(`[data-uid="${it.uid}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
+    view.sel = null; rest.endAt = 0; window.scrollTo(0, 0);
   },
   'locked-finish': () => { view.sheet = null; actions.finish(); },
   back: () => { view.detail = view.prevDetail || null; view.prevDetail = null; },
@@ -932,15 +1006,33 @@ const actions = {
     let at = -1; a.items.forEach((x, i) => { if (x.block === 'main') at = i; });
     a.items.splice(at >= 0 ? at + 1 : a.items.length, 0, it);
     view.sheet = null; view.openUid = it.uid; view.tab = 'today'; view.detail = null; saveActiveSoon();
-    setTimeout(() => document.querySelector(`[data-uid="${it.uid}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
+    view.sel = null; rest.endAt = 0; window.scrollTo(0, 0);
   },
   'do-add-core': (v) => {
     const a = E.active(state); if (!a) return;
     const it = E.addedCoreItem(v, state); a.items.push(it);
     view.sheet = null; view.openUid = it.uid; view.tab = 'today'; view.detail = null; saveActiveSoon();
-    setTimeout(() => document.querySelector(`[data-uid="${it.uid}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
+    view.sel = null; rest.endAt = 0; window.scrollTo(0, 0);
   },
-  toggle: (_, el) => { const u = el.dataset.uid; view.openUid = view.openUid === u ? '__none' : u; },
+  go: (v) => { if (!v) return; view.openUid = v; view.sel = null; view.sheet = null; if (!(rest.endAt > Date.now())) view.pr = null; window.scrollTo(0, 0); },
+  'open-plan': () => { view.sheet = { type: 'plan' }; },
+  'open-more': () => { view.sheet = { type: 'more' }; },
+  'pick-set': (_, el) => { const i = +el.dataset.i; const it = findItem(el.dataset.uid); // the next set can be picked while you rest, to change it early
+    view.sel = (view.sel?.i === i && view.sel.uid === it.uid) || (i === it.sets.findIndex(x => !x.done) && rest.endAt <= Date.now()) ? null : { uid: it.uid, i }; },
+  'pick-end': () => { view.sel = null; },
+  // − / + under the big numbers. Only the number changes on the page.
+  step: (v, el) => {
+    const it = findItem(el.dataset.uid); const st = it?.sets[+el.dataset.i]; if (!st) return;
+    if (el.dataset.f === 'w') {
+      const w = +st.w || 0; const by = E.loadStep(EX[it.exId], +v < 0 ? w - 0.01 : w);
+      st.w = Math.max(0, Math.round((w + +v * by) * 4) / 4);
+    } else if (it.unit === 'sec') {
+      const r = Math.min(600, Math.max(5, (+st.r || it.target.r) + +v * 10));
+      if (st.done) st.r = r; else for (const x of it.sets.slice(+el.dataset.i)) if (!x.done) x.r = r;
+    } else st.r = Math.max(0, (+st.r || 0) + +v);
+    const inp = el.closest('.fx-step').querySelector('input'); inp.value = st[el.dataset.f]; syncChips(it);
+    saveActiveSoon();
+  },
   'warm-machine': (v) => { const w = E.active(state).warmup; w.exId = v; if (v !== 'treadmill') delete w.incline; saveActiveSoon(); },
   'warm-mode': (v) => { E.active(state).warmup.mode = v; saveActiveSoon(); },
   'warm-plan': (v) => { const w = E.active(state).warmup; w.plan = Math.min(60, Math.max(1, (w.plan || 8) + +v)); saveActiveSoon(); },
@@ -952,23 +1044,20 @@ const actions = {
   'warm-done': () => {
     const a = E.active(state); const w = a.warmup;
     if (w.startAt && !w.endAt) finishWarm(w, Date.now());
-    w.done = !w.done; if (w.done) view.openUid = a.items[0]?.uid; saveActiveSoon();
+    w.done = !w.done; if (w.done) { view.openUid = (a.items.find(i => !isDone(i)) || a.items[0])?.uid; window.scrollTo(0, 0); } saveActiveSoon();
   },
   'set-done': (_, el) => {
-    const it = findItem(el.dataset.uid); if (!it) return; const st = it.sets[+el.dataset.i];
+    const it = findItem(el.dataset.uid); if (!it) return; const i = +el.dataset.i; const st = it.sets[i];
     st.done = !st.done;
     if (st.done) {
       // carry the weight you actually used into the following empty / untouched sets
-      for (let j = +el.dataset.i + 1; j < it.sets.length; j++) {
+      for (let j = i + 1; j < it.sets.length; j++) {
         const nx = it.sets[j];
         if (!nx.done && (nx.w === '' || nx.w === it.target.w)) nx.w = st.w;
       }
-      const more = it.sets.some(x => !x.done);
       sound.unlock(); sound.prime();
-      const nextIt = !more && !view.coreDraft ? E.active(state)?.items.find(i => i !== it && i.sets.some(x => !x.done)) : null;
-      startRest(E.restFor(it, state.settings, !more), more ? t('next: set {n}', { n: it.sets.findIndex(x => !x.done) + 1 }) : nextIt ? `${t('next:')} ${exName(nextIt.exId)}` : t('next exercise'));
-      if (!more && !view.coreDraft) { const a = E.active(state); const nx = a?.items.find(i => i.sets.some(x => !x.done)); if (nx) view.openUid = nx.uid; }
-    }
+      afterSet(it, i);
+    } else { rest.endAt = 0; view.sel = null; view.pr = null; }
     saveActiveSoon();
   },
   'add-set': (_, el) => { const it = findItem(el.dataset.uid); const l = it.sets[it.sets.length - 1]; it.sets.push({ w: l.w, r: l.r, done: false }); saveActiveSoon(); },
@@ -977,7 +1066,7 @@ const actions = {
   swap: (_, el) => { view.sheet = { type: 'swap', uid: el.dataset.uid }; },
   'do-swap': (v) => {
     const a = E.active(state); const idx = a.items.findIndex(i => i.uid === view.sheet.uid);
-    a.items[idx] = E.swapItem(a.items[idx], v, state); view.openUid = a.items[idx].uid; view.sheet = null; saveActiveSoon();
+    a.items[idx] = E.swapItem(a.items[idx], v, state); view.openUid = a.items[idx].uid; view.sel = null; view.sheet = null; saveActiveSoon();
   },
   'exclude-swap': async (v) => {
     if (!state.settings.excluded.includes(v)) state.settings.excluded.push(v);
@@ -1003,14 +1092,14 @@ const actions = {
       if (a.warmup?.startAt && !a.warmup.endAt) finishWarm(a.warmup, Date.now());
       const events = E.finishSession(a, state);
       await db.putSession(a); await saveMeta();
-      view.summary = { sess: a, events }; view.openUid = null; rest.endAt = 0; hold.uid = null; window.scrollTo(0, 0);
+      view.summary = { sess: a, events }; view.openUid = null; view.sel = null; view.pr = null; rest.endAt = 0; hold.uid = null; window.scrollTo(0, 0);
       setTimeout(confetti, 120);
     }, false, { label: t("Discard, don't save"), fn: () => actions.discard() });
   },
   // Only ever deletes the workout that is in progress right now; finished sessions are never touched here.
   discard: () => confirmSheet(t('Discard this workout?'), t('Nothing from this session will be saved. Your earlier workouts stay as they are.'), t('Discard workout'), async () => {
     const a = E.active(state); if (!a) return;
-    state.sessions = state.sessions.filter(s => s !== a); await db.deleteSession(a.id); view.openUid = null; view.slide = {}; rest.endAt = 0; hold.uid = null;
+    state.sessions = state.sessions.filter(s => s !== a); await db.deleteSession(a.id); view.openUid = null; view.sel = null; view.pr = null; view.slide = {}; rest.endAt = 0; hold.uid = null;
   }, true),
   'close-summary': () => { view.summary = null; },
   'hist-mode': (v) => { view.histMode = v; },
@@ -1041,8 +1130,8 @@ const actions = {
   reset: () => confirmSheet(t('Erase everything?'), t('All sessions, core levels and notes will be deleted from this phone. Export a backup first if unsure.'), t('Erase all'), async () => {
     await db.clearAll(); location.reload();
   }, true),
-  'rest-add': () => { rest.endAt += 15000; },
-  'rest-skip': () => { rest.endAt = 0; window.speechSynthesis?.cancel(); document.getElementById('rest')?.classList.add('hidden'); },
+  'rest-add': () => { rest.endAt += 15000; rest.total = Math.max(rest.total, (rest.endAt - Date.now()) / 1000); rest.said = 0; tickRest(); },
+  'rest-skip': () => { rest.endAt = 0; view.pr = null; window.speechSynthesis?.cancel(); document.getElementById('rest')?.classList.add('hidden'); },
   'close-sheet': () => { view.sheet = null; },
   'confirm-yes': async () => { const fn = view.sheet.fn; view.sheet = null; await fn(); },
   'confirm-alt': async () => { const fn = view.sheet.alt.fn; view.sheet = null; await fn(); },
@@ -1054,14 +1143,15 @@ document.addEventListener('click', async (e) => {
   const fn = actions[el.dataset.action];
   if (!fn) return;
   e.preventDefault();
+  if (view.sheet?.type === 'more') view.sheet = null; // the ⋯ menu closes when you pick something
   await fn(el.dataset.v, el);
-  if (!['rest-add', 'rest-skip', 'test-gong', 'slide'].includes(el.dataset.action)) render();
+  if (!['rest-add', 'test-gong', 'slide', 'step'].includes(el.dataset.action)) render();
 });
 
 document.addEventListener('input', (e) => {
   const el = e.target; const f = el.dataset.field;
   if (!f) return;
-  if (f === 'w' || f === 'r') { const it = findItem(el.dataset.uid); it.sets[+el.dataset.i][f] = el.value === '' ? '' : +el.value; saveActiveSoon(); }
+  if (f === 'w' || f === 'r') { const it = findItem(el.dataset.uid); it.sets[+el.dataset.i][f] = el.value === '' ? '' : +el.value; syncChips(it); saveActiveSoon(); }
   else if (f === 'prof') {
     const k = el.dataset.k; state.settings.profile[k] = el.value === '' ? '' : +el.value;
     clearTimeout(el._t); el._t = setTimeout(saveMeta, 400);

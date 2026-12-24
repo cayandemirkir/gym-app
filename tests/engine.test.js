@@ -355,3 +355,21 @@ test('3D movements belong to real exercises and light the same muscles as the li
   }
   for (const f of sw.match(/\['stage.js'[^\]]*\]/)[0].match(/[\w.]+\.(json|js)/g)) assert.ok(existsSync(new URL('../js/3d/' + f, import.meta.url)), f);
 });
+
+test('isRecord: best set ever, checked as soon as the set is finished', () => {
+  const st = freshState();
+  const first = E.buildSession('A', st); const x0 = first.items.find(i => i.block === 'main');
+  Object.assign(x0.sets[0], { w: 40, r: 10, done: true });
+  assert.equal(E.isRecord(first, x0, 0, st), false, 'nothing to compare with yet');
+  doSession(st, 'A', { w: 40, r: 10 });
+  const s = E.buildSession('A', st); st.sessions.push(s);
+  const it = s.items.find(i => i.exId === x0.exId);
+  Object.assign(it.sets[0], { w: 40, r: 10 });
+  assert.equal(E.isRecord(s, it, 0, st), false, 'not finished');
+  it.sets[0].done = true; assert.equal(E.isRecord(s, it, 0, st), false, 'same as before');
+  it.sets[0].r = 12; assert.equal(E.isRecord(s, it, 0, st), true);
+  Object.assign(it.sets[1], { w: 40, r: 12, done: true }); assert.equal(E.isRecord(s, it, 1, st), false, 'same as the set before');
+  it.sets[1].w = 45; assert.equal(E.isRecord(s, it, 1, st), true);
+  const core = s.items.find(i => i.block === 'core');
+  if (core) { Object.assign(core.sets[0], { w: 200, r: 20, done: true }); assert.equal(E.isRecord(s, core, 0, st), false); }
+});

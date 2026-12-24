@@ -139,6 +139,14 @@ export function bestE1rm(exId, state, excludeId) {
   return best;
 }
 
+/** Is this finished set better (estimated 1-rep max) than every set before it, in earlier workouts and today? Same rule as the Wins at the end. */
+export function isRecord(sess, item, i, state) {
+  const st = item.sets[i];
+  if (!st?.done || item.block === 'core' || item.unit !== 'reps') return false;
+  const best = bestE1rm(item.exId, state, sess.id); const now = e1rm(+st.w, +st.r);
+  return best > 0 && now > best && !item.sets.some((x, k) => k < i && x.done && e1rm(+x.w, +x.r) >= now);
+}
+
 /**
  * Double progression, made gentle (ACSM 2009 progression position stand: add 2–10 % load only after you
  * do the current load for 1–2 reps over the target in TWO sessions in a row; we take the low end).

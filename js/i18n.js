@@ -82,6 +82,9 @@ const TR = {
   // 3D figure
   'Old animation': 'Eski görsel', '3D view': '3D görünüm', '‹ 3D view': '‹ 3D görünüm', 'Muscles ›': 'Kaslar ›', 'Best view': 'En iyi', 'Front view': 'Ön', 'Side view': 'Yan', 'Back view': 'Arka',
   'Play': 'Oynat', 'Pause': 'Durdur', 'Speed': 'Hız', 'Lower slowly': 'Yavaşça in', 'Stand up': 'Kalk', 'Press up': 'Yukarı it', 'Raise to the sides': 'Yana aç', 'Straighten your legs': 'Bacaklarını uzat', 'Pull to your chest': 'Göğsüne çek', 'Let it up slowly': 'Yavaşça bırak',
+  // workout screen
+  'More options': 'Diğer seçenekler', 'Previous exercise': 'Önceki hareket', 'Next exercise': 'Sıradaki hareket', 'New record!': 'Yeni rekor!', 'Finish set {n}': '{n}. seti bitir',
+  'Skip rest': 'Dinlenmeyi geç', 'No timer ✓': 'Sayaçsız ✓', 'Undo set': 'Seti geri al', 'Exercise done': 'Hareket tamam', 'All sets done': 'Bütün setler tamam', 'Goal': 'Hedef', 'Last time': 'Geçen sefer', 'My note': 'Notum', 'Workout': 'Antrenman',
   'Add a core exercise': 'Core hareketi ekle', 'Again': 'Tekrar', 'Age': 'Yaş', 'All sessions': 'Tüm seanslar',
   'All sessions, core levels and notes will be deleted from this phone. Export a backup first if unsure.': 'Tüm seanslar, core seviyeleri ve notlar bu telefondan silinir. Emin değilsen önce yedek al.',
   'All workouts': 'Tüm antrenmanlar',
