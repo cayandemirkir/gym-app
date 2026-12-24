@@ -337,3 +337,21 @@ test('added main exercise takes the last weight used', () => {
   const it = E.addedMainItem(ex, state);
   assert.ok(+it.target.w >= 50);
 });
+
+test('3D movements belong to real exercises and light the same muscles as the library', async () => {
+  const { readFileSync, existsSync } = await import('node:fs');
+  const { EX } = await import('../js/data/exercises.js');
+  const { HAS_3D } = await import('../js/player3d.js').catch(() => ({}));
+  const read = (f) => readFileSync(new URL('../' + f, import.meta.url), 'utf8');
+  const src = read('js/3d/moves.js'), sw = read('sw.js');
+  const ids = [...src.matchAll(/^  (\w+): \{$/gm)].map(m => m[1]);
+  assert.ok(ids.length > 0);
+  if (HAS_3D) assert.deepEqual([...HAS_3D].sort(), ids.slice().sort());
+  for (const id of ids) {
+    assert.ok(EX[id], id);
+    const block = src.slice(src.indexOf(`  ${id}: {`));
+    const list = (k) => block.match(new RegExp(`\\b${k}: \\[([^\\]]*)\\]`))[1].match(/\w+/g) || [];
+    assert.deepEqual(list('p'), EX[id].pm); assert.deepEqual(list('s'), EX[id].sm);
+  }
+  for (const f of sw.match(/\['stage.js'[^\]]*\]/)[0].match(/[\w.]+\.(json|js)/g)) assert.ok(existsSync(new URL('../js/3d/' + f, import.meta.url)), f);
+});

@@ -438,3 +438,21 @@ h1.greet { font-size: clamp(26px, 7.4vw, 34px); line-height: 1.12; }
 .add-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
 .add-row .btn.add-core { margin-top: 0; }
 input.txt { width: 100%; background: var(--card2); border: 1px solid var(--line); color: var(--text); font: inherit; font-size: 16px; font-weight: 700; padding: 12px; border-radius: 10px; }
+
+/* 3D exercise figure (js/player3d.js) */
+.anim.v3d { background: radial-gradient(90% 70% at 50% 42%, var(--v3-a), var(--v3-b)); --v3-a: #fffaf2; --v3-b: #e9decd; }
+[data-theme="ember"] .anim.v3d { --v3-a: #465062; --v3-b: #171b24; }
+.anim.v3d > img { mix-blend-mode: multiply; }
+[data-theme="ember"] .anim.v3d:not(.ready) { background: #fff; }
+.anim.v3d.ready > img { display: none; }
+.anim.large.gif.v3d { aspect-ratio: auto; height: 370px; max-height: 58vh; width: 100%; }
+.v3 { position: absolute; inset: 0; }
+.v3 canvas { cursor: grab; }
+.v3 button { appearance: none; border: 0; background: var(--card); color: var(--text); opacity: .94; min-width: 48px; height: 40px; border-radius: 12px; padding: 0 10px; font: inherit; font-size: 13px; font-weight: 700; display: grid; place-items: center; cursor: pointer; }
+.v3 button.on { background: var(--accent); color: var(--on-accent); }
+.v3 svg { width: 18px; height: 18px; fill: currentColor; }
+.v3-phase { position: absolute; left: 12px; top: 10px; font-size: 15px; font-weight: 700; color: var(--accent); pointer-events: none; }
+.v3-play { position: absolute; left: 10px; bottom: 10px; display: flex; gap: 6px; }
+.v3-views { position: absolute; right: 10px; bottom: 10px; display: grid; gap: 6px; }
+.v3-switch { appearance: none; border: 0; background: none; color: var(--muted); font: inherit; font-size: 13px; font-weight: 600; padding: 8px 2px; margin-left: auto; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.swipe-dots em[data-action] { padding: 8px 4px; cursor: pointer; }

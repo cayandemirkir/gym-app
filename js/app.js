@@ -4,6 +4,7 @@ import { TEMPLATES, ROTATION, CORE_SKILLS, CORE_ORDER, CORE_EXTRAS, SHOULDER_PRE
 import * as E from './engine.js';
 import { muscleMap, muscleLegend } from './musclemap.js';
 import { hydrate } from './gifplayer.js';
+import { HAS_3D, use3d, hydrate3d, toggle3d } from './player3d.js';
 import { THEMES, FONTS, applyLook } from './theme.js';
 import { lineChart } from './chart.js';
 import { t, tDyn, setLang, LANGS, locale } from './i18n.js';
@@ -100,6 +101,8 @@ document.addEventListener('visibilitychange', syncWake);
 function anim(exId, cls = '') {
   const gif = gifUrl(EX[exId]);
   if (!gif) return photoAnim(exId, cls);
+  // Exercises with a 3D movement: player3d.js puts the figure on top; the GIF shows until it is ready, or if 3D can't run.
+  if (cls.includes('large') && use3d(exId)) return `<div class="anim gif v3d ${cls}" data-move="${exId}"><img src="${gif}" alt="" crossorigin="anonymous" onerror="this.remove()"></div>`;
   const smooth = cls.includes('large') ? ` data-gif="${gif}"` : '';
   return `<div class="anim gif ${cls}"${smooth}><img src="${gif}" alt="" loading="lazy" crossorigin="anonymous" onerror="window.__animErr(this,'${exId}','${cls}')"></div>`;
 }
@@ -328,6 +331,10 @@ function holdOverlay() {
     <div class="actions stack"><button class="btn" data-action="hold-stop">${t('Stop & log')}</button><button class="btn ghost" data-action="hold-cancel">${t('Cancel')}</button></div></div>`;
 }
 
+/** Small button to change between the 3D figure and the old animation. */
+const switch3d = (exId) => (HAS_3D.has(exId) ? `<button class="v3-switch" data-action="toggle-3d">${use3d(exId) ? t('Old animation') : t('3D view')}</button>` : '');
+// On the 3D figure a sideways swipe turns the figure, so there the muscle page opens with a tap.
+const dotText = (on, is3d) => (is3d ? (on ? t('‹ 3D view') : t('Muscles ›')) : on ? t('Muscles') : t('Swipe for muscles ›'));
 /** Animation and muscle map side by side: swipe left to see the muscles. */
 function swipeMedia(exId, key) {
   const ex = EX[exId]; const on = view.slide[key] || 0;
@@ -335,7 +342,7 @@ function swipeMedia(exId, key) {
     <div class="slide">${anim(exId, 'large')}</div>
     <div class="slide muscles">${muscleMap(ex.pm, ex.sm)}${muscleLegend(ex.pm, ex.sm)}</div>
   </div>
-  <div class="swipe-dots" data-dots="${key}"><span class="${on ? '' : 'on'}"></span><span class="${on ? 'on' : ''}"></span><em>${on ? t('Muscles') : t('Swipe for muscles ›')}</em></div>`;
+  <div class="swipe-dots" data-dots="${key}" ${use3d(exId) ? 'data-is3d="1"' : ''}><span class="${on ? '' : 'on'}"></span><span class="${on ? 'on' : ''}"></span><em data-action="slide" data-v="${key}">${dotText(on, use3d(exId))}</em>${switch3d(exId)}</div>`;
 }
 
 // Things to compare the total weight you moved with (kg).
@@ -485,6 +492,7 @@ function renderExercise(id) {
   <h1 class="pad">${ex.name}</h1>
   <div class="pad muted">${ex.equip} · ${t(ex.group)}</div>
   ${anim(id, 'large')}
+  ${HAS_3D.has(id) ? `<div class="swipe-dots">${switch3d(id)}</div>` : ''}
   <section class="card"><h3>${t('Muscles worked')}</h3>${muscleMap(ex.pm, ex.sm)}${muscleLegend(ex.pm, ex.sm)}</section>
   <section class="card"><h3>${t('How to')}</h3><div class="tags">${safety(ex)}</div><ul class="tips">${ex.tips.map(x => `<li>${esc(x)}</li>`).join('')}</ul></section>
   <section class="card"><h3>${t('My notes')} ${infoBtn('notes')}</h3>
@@ -738,6 +746,7 @@ function render() {
   if (view.tab === 'more' && !view.detail) showPersist();
   $app.querySelectorAll('[data-swipe]').forEach(el => { if (view.slide[el.dataset.swipe]) el.scrollLeft = el.scrollWidth; });
   hydrate($app);
+  hydrate3d($app);
   tickRest();
   syncWake();
 }
@@ -760,7 +769,7 @@ document.addEventListener('scroll', (e) => {
   if ((view.slide[key] || 0) === on) return;
   view.slide[key] = on;
   const dots = document.querySelector(`[data-dots="${key}"]`);
-  if (dots) { dots.children[0].className = on ? '' : 'on'; dots.children[1].className = on ? 'on' : ''; dots.querySelector('em').textContent = on ? t('Muscles') : t('Swipe for muscles ›'); }
+  if (dots) { dots.children[0].className = on ? '' : 'on'; dots.children[1].className = on ? 'on' : ''; dots.querySelector('em').textContent = dotText(on, dots.dataset.is3d); }
 }, true);
 async function showPersist() {
   const el = document.getElementById('persist'); if (!el || !navigator.storage?.persisted) return;
@@ -864,6 +873,8 @@ const actions = {
   },
   'locked-finish': () => { view.sheet = null; actions.finish(); },
   back: () => { view.detail = view.prevDetail || null; view.prevDetail = null; },
+  slide: (key) => { const el = document.querySelector(`[data-swipe="${key}"]`); if (el) el.scrollTo({ left: view.slide[key] ? 0 : el.scrollWidth, behavior: 'smooth' }); },
+  'toggle-3d': () => toggle3d(),
   tip: (v) => { view.sheet = { type: 'tip', k: v }; },
   start: async (v) => {
     const sess = E.buildSession(v, state);
@@ -1044,7 +1055,7 @@ document.addEventListener('click', async (e) => {
   if (!fn) return;
   e.preventDefault();
   await fn(el.dataset.v, el);
-  if (!['rest-add', 'rest-skip', 'test-gong'].includes(el.dataset.action)) render();
+  if (!['rest-add', 'rest-skip', 'test-gong', 'slide'].includes(el.dataset.action)) render();
 });
 
 document.addEventListener('input', (e) => {

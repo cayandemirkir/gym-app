@@ -79,6 +79,9 @@ const TR = {
   '<b>Pick an exercise</b> below and open it.': 'Aşağıdan <b>bir hareket seç</b> ve aç.',
   'A = Chest + Back, B = Legs + Core, C = Shoulders + Arms.': 'A = Göğüs + Sırt, B = Bacak + Core, C = Omuz + Kol.',
   'A-C-A-C-B has fewer leg days. If you pick a different workout on the day, the pattern carries on from the one you did.': 'A-C-A-C-B\'de bacak günü daha az. O gün başka bir antrenman seçersen düzen, yaptığın antrenmandan devam eder.',
+  // 3D figure
+  'Old animation': 'Eski görsel', '3D view': '3D görünüm', '‹ 3D view': '‹ 3D görünüm', 'Muscles ›': 'Kaslar ›', 'Best view': 'En iyi', 'Front view': 'Ön', 'Side view': 'Yan', 'Back view': 'Arka',
+  'Play': 'Oynat', 'Pause': 'Durdur', 'Speed': 'Hız', 'Lower slowly': 'Yavaşça in', 'Stand up': 'Kalk', 'Pull to your chest': 'Göğsüne çek', 'Let it up slowly': 'Yavaşça bırak',
   'Add a core exercise': 'Core hareketi ekle', 'Again': 'Tekrar', 'Age': 'Yaş', 'All sessions': 'Tüm seanslar',
   'All sessions, core levels and notes will be deleted from this phone. Export a backup first if unsure.': 'Tüm seanslar, core seviyeleri ve notlar bu telefondan silinir. Emin değilsen önce yedek al.',
   'All workouts': 'Tüm antrenmanlar',

@@ -1,0 +1,144 @@
+# Gym Log: app guide
+
+This file explains the app to anyone working on it, including a new Claude session.
+The owner is Oktay, who writes in Turkish. Reply to him in Turkish, in plain and simple words.
+
+## What it is
+
+Gym Log is a personal gym training app. It is a plain-JavaScript PWA with no build step and no framework.
+- Live at https://cayandemirkir.github.io/gym-app/ (GitHub Pages, repo `cayandemirkir/gym-app`, branch `main`).
+- Installed on an iPhone with Safari → Share → Add to Home Screen.
+- All data stays on the phone in IndexedDB. There is no server and no account.
+
+## How we work (important)
+
+1. Work only in this folder: `/Users/demirkirc/Desktop/gym_app`.
+2. Do not push to GitHub and do not open pull requests. Oktay uploads the changed files to GitHub by hand.
+   After each change, give him the list of files to upload.
+3. **Never delete or break the training data saved on the phone.** Every change must be backward compatible:
+   - IndexedDB name `gymapp`, `DB_VERSION = 1`. Do not rename or bump it.
+   - Stores: `sessions` (keyPath `id`) and `kv` (keyPath `key`; keys `settings`, `core`, `notes`).
+   - Dates are UTC ISO strings. Keep them that way.
+   - New fields must be optional and have defaults. `load()` in `js/app.js` merges saved settings over `DEFAULT_SETTINGS()`.
+   - Never remove or rename an existing field that old sessions use.
+   - A one-time change to a saved setting needs a flag so it runs only once. Example: `settings.lookV = 2` switched the theme to Sand once.
+4. Bump `VERSION` in `sw.js` every time app files change, so phones pick up the update.
+   It is `'v17'` as of 24 Dec 2026.
+5. Run `npm test` (Node's built-in test runner) before handing files over.
+
+## Files
+
+| File | What it does |
+|---|---|
+| `index.html` | Shell page. Paints the saved theme early from `localStorage` (`gym-look`), with Sand as the default. |
+| `sw.js` | Service worker. App files are network-first (`cache: 'no-cache'`). Images use a separate cache, `gym-img-v1`, capped at 300 entries. `FILES` lists what gets cached. |
+| `manifest.webmanifest` | PWA manifest (Sand colours). |
+| `js/app.js` | All screens, rendering, actions and event handlers (~87 KB). Uses `data-action` for clicks and `data-field` for inputs. |
+| `js/engine.js` | Training logic with no DOM: building sessions, rotation, progression, the core ladder, calories, backup validation. Covered by the tests. |
+| `js/db.js` | IndexedDB wrapper: get/set kv, sessions, and an atomic `replaceAll` used by backup import. |
+| `js/data/program.js` | Workout templates A/B/C, `CORE`, `FOCUS`, finisher, core skills and ladders, warm-up machines, shoulder prep, focus areas, durations. |
+| `js/data/exercises.js` | Exercise library: name, equipment, group, muscles, wrist and shoulder load, weight step, image id, tips. |
+| `js/data/anatomy.js`, `js/musclemap.js` | Muscle map drawing. |
+| `js/gifplayer.js` | Animated exercise images from the free-exercise-db. |
+| `js/player3d.js` | Shows the 3D figure in the large animation box. One WebGL canvas for the whole app, moved into the new page after each `render()`. `HAS_3D` lists the exercises that have a 3D movement. If 3D can't run, the GIF stays. The "Old animation" choice is in `localStorage` (`gym-3d`), not in the workout data. |
+| `js/3d/figure.js` | The rigged human (posing, inverse kinematics, muscle glow) and the equipment (dumbbell, bench, cable tower). |
+| `js/3d/moves.js` | One entry per 3D exercise: camera, tempo, phase names, muscles, equipment and `pose(p)` for p = 0…1. |
+| `js/3d/stage.js` | Camera, lights, turning with a finger, and drawing. |
+| `js/3d/body.json` | Body mesh, rig and muscle areas, made from MakeHuman assets (CC0). |
+| `js/3d/three.*.min.js`, `RoundedBoxGeometry.js` | three.js 0.180 (MIT), kept locally so it works offline. |
+| `js/i18n.js` | `t('English text', vars)` with a Turkish dictionary, `tDyn()` for engine text, and `locale()`. The `nav:` prefix separates double meanings, such as "Back" the button versus "Back" the muscle group. |
+| `js/sound.js` | Web Audio beeps, bell and chime, plus speech (no longer used for the countdown). |
+| `js/theme.js` | Themes (`sand` is the default, `ember` is dark) and fonts. |
+| `js/chart.js` | Small line chart for progress. |
+| `tests/engine.test.js` | Unit tests for the engine (34 tests). |
+| `css/app.css` | All styles. Themes switch with `[data-theme="..."]`. |
+| `fonts/`, `icons/` | Local font files and app icons. |
+
+## Features
+
+**Today tab**
+- Greeting by time of day: "Good morning / afternoon / evening, <name>". The name is set in Settings → Me. It is optional and defaults to "Çayan".
+- Hero card showing "Training N", the workout name, a Start button, a duration choice (30 / 45 / 60 min) and a "Choose another workout" dropdown.
+- Today's plan with thumbnails, plus small stats.
+
+**Rotation and program**
+- Workouts are A Chest + Back, B Legs + Core and C Shoulders + Arms.
+- The workout pattern is set in Settings (`settings.pattern`, with `patternPos`).
+- Main lifts stay the same for `MAIN_BLOCK = 4` occurrences, then rotate. Accessories rotate every session.
+- Phases are based on the number of strength sessions done:
+  - Phase 1 (fewer than 15 sessions): 5 exercises.
+  - Phase 2 (15–29): 6 exercises.
+  - Phase 3 (30 or more): 7 exercises.
+  - The phase is no longer shown on the card.
+- Duration changes the counts. 30 min means 2 fewer main exercises and 1 fewer finisher move. 60 min means 2 more and 1 more.
+
+**Focus area** (Settings, default core)
+- The choices are core, biceps, triceps, shoulders, chest, back, legs and glutes.
+- A non-core focus replaces the core slots with `extra` block items.
+- The third tab shows the focus area.
+
+**During a workout**
+- Warm-up card:
+  - The machine is picked from a dropdown.
+  - The timer runs in Free or Timed mode.
+  - After stopping, the user can enter distance in km and incline % (treadmill only). From these the app shows speed, pace and kcal.
+  - Shoulder prep is a collapsible section.
+- Sets are ticked to log them.
+- Timed holds use a 3-2-1 overlay and a ring countdown.
+- Rest timer:
+  - A centred card with a ring.
+  - The last 3 seconds play one beep per second, then a bell. This can be turned off in Settings.
+  - There is also a longer rest between different exercises.
+- Rest times can be changed in Settings (main / accessory / core / between).
+- "+ Main exercise" adds a lift after the other main exercises. It offers moves that fit the workout or moves from a chosen muscle group. "+ Core/<focus> exercise" adds to the end.
+- Exercises can be swapped; `slot.alts` are swap-only choices.
+- The last 2 previous sessions are shown below the sets.
+- Other tabs are locked until the workout is finished or discarded.
+- The screen stays on through the Wake Lock (iOS 18.4+ for home-screen apps).
+- The finished screen shows colourful stat cards and confetti.
+
+**Progression**
+- Progression is gentle, following the ACSM 2-for-2 idea. Weight goes up only after the top of the rep range is reached at the same weight in 2 sessions in a row.
+- `loadStep()` gives 2.5 kg steps on 5 kg-step machines below 100 kg.
+
+**Core ladder**
+- Core skills (brace, flexion, antirot, lateral, lower) each have levels and a streak.
+- A solo core or focus workout can be logged from the third tab.
+
+**Calories**
+- Activity MET values come from the 2024 Compendium, multiplied by resting burn and minutes.
+- Resting burn uses Harris-Benedict when sex is set.
+- The treadmill with distance uses the ACSM walking and running equations, including incline.
+
+**Other tabs and settings**
+- History: a calendar and a list of past sessions.
+- Library: all exercises with tips and the muscle map.
+- Settings: an accordion where only one section is open at a time. Sections:
+  - Me (name, age, height, weight, sex)
+  - Appearance
+  - Language (English / Türkçe)
+  - Focus area
+  - Workout pattern
+  - Rest times
+  - Screen & sound
+  - Backup export / import
+  - Program info
+- Tab order: Today, Core (focus), Library, History, Settings.
+- ⓘ buttons open short explanations (`tipBody` in `app.js`).
+
+## Adding a 3D movement
+
+1. Add an entry to `MOVES` in `js/3d/moves.js`, with the same id and muscles as in `js/data/exercises.js`.
+2. Add the id to `HAS_3D` in `js/player3d.js`, and the phase names to `js/i18n.js`.
+3. Check the hands: palms must face the right way (`axis` runs from the index finger to the little finger).
+Oktay wants to review the first two (goblet squat, lat pulldown) before more are added.
+
+## Adding text
+
+Any new UI text goes through `t('English')`. Add the Turkish translation to the dictionary in `js/i18n.js`, and avoid duplicate keys.
+
+## Testing tips
+
+- Run the unit tests with `npm test`.
+- For a browser check, serve the folder (`python3 -m http.server`) and open it at a phone-sized viewport (390×844).
+- Test an upgrade with old data: put sessions and settings into IndexedDB, reload, and check that they are unchanged.
