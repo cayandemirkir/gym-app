@@ -359,6 +359,13 @@ test('every exercise in the library has a 3D movement that can be posed from sta
   for (const f of sw.match(/\['stage.js'[^\]]*\]/)[0].match(/[\w.-]+\.(json|js)/g)) assert.ok(existsSync(new URL('../js/3d/' + f, import.meta.url)), f);
 });
 
+test('every 3D movement has a small list preview, and both files use the same cache name', async () => {
+  const { readFileSync, existsSync } = await import('node:fs');
+  const { HAS_3D, PREVIEW_CACHE, preview3d } = await import('../js/player3d.js');
+  for (const id of HAS_3D) assert.ok(existsSync(new URL('../' + preview3d(id), import.meta.url)), id);
+  assert.ok(readFileSync(new URL('../sw.js', import.meta.url), 'utf8').includes(`'${PREVIEW_CACHE}'`));
+});
+
 test('isRecord: best set ever, checked as soon as the set is finished', () => {
   const st = freshState();
   const first = E.buildSession('A', st); const x0 = first.items.find(i => i.block === 'main');

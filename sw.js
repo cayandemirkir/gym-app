@@ -1,9 +1,10 @@
 // Service worker: makes the app work offline in the gym.
 // It only caches app files and images. Your workout data lives in IndexedDB and is never touched here.
 // Bump VERSION whenever you change app files so phones pick up the update.
-const VERSION = 'v27';
+const VERSION = 'v28';
 const APP = 'gym-app-' + VERSION;
 const IMG = 'gym-img-v1';
+const PREVIEW = 'gym-preview-v1'; // small 3D pictures for the lists (img/moves), stored by js/player3d.js. Same name there; change both when a picture changes
 const IMG_MAX = 300; // keep the image cache from growing forever
 
 // Only real responses are cached: an error page must never replace a working file.
@@ -28,7 +29,7 @@ self.addEventListener('install', (e) => {
 });
 
 self.addEventListener('activate', (e) => {
-  e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== APP && k !== IMG).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== APP && k !== IMG && k !== PREVIEW).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
 
 self.addEventListener('fetch', (e) => {
@@ -45,6 +46,15 @@ self.addEventListener('fetch', (e) => {
         if (cacheable(res)) c.put(e.request, res.clone()).then(() => trim(c)).catch(() => {});
         return res;
       }
+      catch (_) { return new Response('', { status: 404 }); }
+    }));
+    return;
+  }
+  // Small list pictures: cache-first, so long lists open at once.
+  if (url.origin === location.origin && url.pathname.includes('/img/moves/')) {
+    e.respondWith(caches.open(PREVIEW).then(async c => {
+      const hit = await c.match(e.request); if (hit) return hit;
+      try { const res = await fetch(e.request); if (res.ok) c.put(e.request, res.clone()).catch(() => {}); return res; }
       catch (_) { return new Response('', { status: 404 }); }
     }));
     return;

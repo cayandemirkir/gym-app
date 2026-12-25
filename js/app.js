@@ -5,7 +5,7 @@ import * as E from './engine.js';
 import * as B from './body.js';
 import { muscleMap, muscleLegend, bodyMap } from './musclemap.js';
 import { hydrate } from './gifplayer.js';
-import { HAS_3D, use3d, hydrate3d, toggle3d } from './player3d.js';
+import { HAS_3D, use3d, preview3d, savePreviews, hydrate3d, toggle3d } from './player3d.js';
 import { THEMES, FONTS, applyLook } from './theme.js';
 import { lineChart } from './chart.js';
 import { t, tDyn, setLang, LANGS, locale } from './i18n.js';
@@ -99,17 +99,20 @@ document.addEventListener('visibilitychange', syncWake);
 // ───────── shared bits ─────────
 // Large animations are decoded and played smoothly on a canvas (gifplayer.js); the <img> is the fallback.
 // If the GIF can't load, try the backup host, then the 2-photo animation.
-function anim(exId, cls = '') {
+function anim(exId, cls = '', old = false) {
   const gif = gifUrl(EX[exId]);
   // Exercises with a 3D movement: player3d.js puts the figure on top; the GIF (or photo) shows until it is ready, or if 3D can't run.
   if (cls.includes('large') && use3d(exId)) {
     const still = gif || imgUrls(EX[exId])[0]; // some exercises have photos only
     return `<div class="anim gif v3d ${cls}" data-move="${exId}">${still ? `<img src="${still}" alt=""${gif ? ' crossorigin="anonymous"' : ''} onerror="this.remove()">` : ''}</div>`;
   }
+  const small = !old && !cls.includes('large') && preview3d(exId);
+  if (small) return `<div class="anim gif p3d ${cls}"><img src="${small}" alt="" loading="lazy" decoding="async" onerror="window.__previewErr(this,'${exId}','${cls}')"></div>`;
   if (!gif) return photoAnim(exId, cls);
   const smooth = cls.includes('large') ? ` data-gif="${gif}"` : '';
   return `<div class="anim gif ${cls}"${smooth}><img src="${gif}" alt="" loading="lazy" crossorigin="anonymous" onerror="window.__animErr(this,'${exId}','${cls}')"></div>`;
 }
+window.__previewErr = (img, exId, cls) => { img.parentNode.outerHTML = anim(exId, cls, true); }; // picture missing: old animation
 window.__animErr = (img, exId, cls) => {
   const backup = gifBackupUrl(EX[exId]);
   if (backup && !img.dataset.backup) { img.dataset.backup = '1'; img.removeAttribute('crossorigin'); img.src = backup; return; }
@@ -1391,3 +1394,4 @@ document.addEventListener('change', async (e) => {
 await load();
 render();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
+setTimeout(savePreviews, 4000); // after the first screen is up

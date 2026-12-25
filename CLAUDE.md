@@ -23,7 +23,7 @@ Gym Log is a personal gym training app. It is a plain-JavaScript PWA with no bui
    - Never remove or rename an existing field that old sessions use.
    - A one-time change to a saved setting needs a flag so it runs only once. Example: `settings.lookV = 2` switched the theme to Sand once.
 4. Bump `VERSION` in `sw.js` every time app files change, so phones pick up the update.
-   It is `'v27'` as of 24 Dec 2026.
+   It is `'v28'` as of 24 Dec 2026.
 5. Run `npm test` (Node's built-in test runner) before handing files over.
 
 ## Files
@@ -42,6 +42,7 @@ Gym Log is a personal gym training app. It is a plain-JavaScript PWA with no bui
 | `js/data/anatomy.js`, `js/musclemap.js` | Muscle map drawing. |
 | `js/gifplayer.js` | Animated exercise images from the free-exercise-db. |
 | `js/player3d.js` | Shows the 3D figure in the large animation box. One WebGL canvas for the whole app, moved into the new page after each `render()`. `HAS_3D` lists the exercises that have a 3D movement. If 3D can't run, the GIF stays. The "Old animation" choice is in `localStorage` (`gym-3d`), not in the workout data. |
+| `img/moves/<id>.webp` | Small moving pictures of the 3D movements for lists (144 px, see-through background, made from the same `MOVES`). `preview3d()` in `js/player3d.js` gives the path; a missing picture falls back to the old GIF. Stored on the phone in the `gym-preview-v1` cache (`savePreviews()`), so a changed picture needs a new cache name in both `js/player3d.js` and `sw.js`. |
 | `js/3d/figure.js` | The rigged human (posing, inverse kinematics, colours in `LOOK`) and the equipment (dumbbell, bench, cable station, weight stack, seat, rope). |
 | `js/3d/moves.js` | `MOVES`: one entry per 3D exercise with camera, tempo (or `loop` seconds for walking, pedalling, taking turns and holding still), phase names, equipment and `pose(p)` for p = 0…1. |
 | `js/3d/moves-legs.js`, `moves-upper.js`, `moves-core.js`, `moves-cardio.js` | The movements added in round 26, merged into `MOVES`. |
@@ -139,7 +140,7 @@ Gym Log is a personal gym training app. It is a plain-JavaScript PWA with no bui
 ## Adding a 3D movement
 
 1. Add an entry with the same id as in `js/data/exercises.js` to the file for that body part (`js/3d/moves-*.js`). A new file must also go in the list in `sw.js`.
-2. Add the id to `HAS_3D` in `js/player3d.js`, and the phase names to `js/i18n.js`.
+2. Add the id to `HAS_3D` in `js/player3d.js`, and the phase names to `js/i18n.js`. Add its list preview `img/moves/<id>.webp` too.
 3. Check the hands: palms must face the right way (`axis` runs from the index finger to the little finger).
 4. Look up the correct form first (ACE, NASM, NFPT…) and measure the joints at p = 0, .25, .5, .75, 1: elbows, wrists straight, knees over toes, contact with bench, seat and floor.
    Form used now: bench press 45° upper arms, upright forearms, elbows stop just below the bench line. Leg extension: roller just above the ankle, knee on the pivot, about 90° → almost straight. Lateral raise: about 20° in front of the body, soft elbows, stop at shoulder height. Goblet squat: thighs parallel, knees over toes, heels down.

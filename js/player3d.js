@@ -22,6 +22,17 @@ const KEY = 'gym-3d'; // '0' = the user prefers the old animation. Only a look p
 const store = { get: () => { try { return localStorage.getItem(KEY); } catch (_) { return null; } }, set: (v) => { try { localStorage.setItem(KEY, v); } catch (_) { /* private mode */ } } };
 let broken = false;
 export const use3d = (id) => !broken && HAS_3D.has(id) && store.get() !== '0';
+/** Small list preview: a ready-made picture of the 3D movement (no WebGL needed). null = show the old animation. */
+export const preview3d = (id) => (HAS_3D.has(id) && store.get() !== '0' ? `./img/moves/${id}.webp` : null);
+export const PREVIEW_CACHE = 'gym-preview-v1'; // same name in sw.js
+/** Stores all list previews for use without internet, one after the other (about 2.5 MB, once). A missing picture is skipped. */
+export async function savePreviews() {
+  if (typeof caches === 'undefined') return;
+  try {
+    const c = await caches.open(PREVIEW_CACHE), have = new Set((await c.keys()).map((r) => r.url.split('/').pop()));
+    for (const id of HAS_3D) { if (!have.has(`${id}.webp`)) await c.add(`./img/moves/${id}.webp`).catch(() => {}); }
+  } catch (_) { /* no room or private mode: the pictures come from the internet */ }
+}
 
 const ICON = { play: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 3l12 7-12 7z"/></svg>', pause: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 3h4v14H4zM12 3h4v14h-4z"/></svg>' };
 const VIEWS = { best: ['Best view'], front: ['Front view', 0], side: ['Side view', 90], back: ['Back view', 180] }; // a move can set its own front, side or back angle, for example to look past the machine

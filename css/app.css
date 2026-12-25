@@ -571,3 +571,8 @@ b.ss { color: var(--accent); }
 .fx-sets { display: flex; gap: 8px; align-items: center; margin: 6px 0 10px; }
 .fx-pm { flex: none; display: grid; grid-template-columns: 40px 40px; border: 1.5px solid var(--line); border-radius: 12px; height: 50px; position: relative; } .fx-pm small { position: absolute; top: 3px; left: 0; right: 0; text-align: center; font-size: 11px; color: var(--muted); font-weight: 600; pointer-events: none; }
 .fx-pm button { appearance: none; border: 0; background: none; color: var(--text); font: 600 22px/1 var(--font); padding: 16px 0 0; cursor: pointer; touch-action: manipulation; } .fx-pm button[disabled] { opacity: .3; }
+
+/* ───────── small 3D previews in lists ───────── */
+.anim.p3d { background: radial-gradient(90% 70% at 50% 42%, #fffaf2, #e9decd); aspect-ratio: 1 / 1; }
+[data-theme="ember"] .anim.p3d { background: radial-gradient(90% 70% at 50% 42%, #566174, #262c38); }
+.anim.thumb.p3d { width: 60px; border-radius: 12px; }
