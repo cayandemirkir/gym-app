@@ -23,7 +23,7 @@ Gym Log is a personal gym training app. It is a plain-JavaScript PWA with no bui
    - Never remove or rename an existing field that old sessions use.
    - A one-time change to a saved setting needs a flag so it runs only once. Example: `settings.lookV = 2` switched the theme to Sand once.
 4. Bump `VERSION` in `sw.js` every time app files change, so phones pick up the update.
-   It is `'v26'` as of 24 Dec 2026.
+   It is `'v27'` as of 24 Dec 2026.
 5. Run `npm test` (Node's built-in test runner) before handing files over.
 
 ## Files
@@ -43,7 +43,9 @@ Gym Log is a personal gym training app. It is a plain-JavaScript PWA with no bui
 | `js/gifplayer.js` | Animated exercise images from the free-exercise-db. |
 | `js/player3d.js` | Shows the 3D figure in the large animation box. One WebGL canvas for the whole app, moved into the new page after each `render()`. `HAS_3D` lists the exercises that have a 3D movement. If 3D can't run, the GIF stays. The "Old animation" choice is in `localStorage` (`gym-3d`), not in the workout data. |
 | `js/3d/figure.js` | The rigged human (posing, inverse kinematics, colours in `LOOK`) and the equipment (dumbbell, bench, cable station, weight stack, seat, rope). |
-| `js/3d/moves.js` | One entry per 3D exercise: camera, tempo, phase names, muscles, equipment and `pose(p)` for p = 0…1. |
+| `js/3d/moves.js` | `MOVES`: one entry per 3D exercise with camera, tempo (or `loop` seconds for walking, pedalling, taking turns and holding still), phase names, equipment and `pose(p)` for p = 0…1. |
+| `js/3d/moves-legs.js`, `moves-upper.js`, `moves-core.js`, `moves-cardio.js` | The movements added in round 26, merged into `MOVES`. |
+| `js/3d/kit.js` | Parts that several movements share: feet, walking (`gait`), turn taking (`alt`), leg press, pulldown station. |
 | `js/3d/stage.js` | Camera, lights, turning with a finger, and drawing. |
 | `js/3d/body.json` | Body mesh and rig from MakeHuman assets (CC0), plus shorts, shoes and soles as separate meshes. The body under the clothes is left out of the file. |
 | `js/3d/three.*.min.js`, `RoundedBoxGeometry.js` | three.js 0.180 (MIT), kept locally so it works offline. |
@@ -136,14 +138,14 @@ Gym Log is a personal gym training app. It is a plain-JavaScript PWA with no bui
 
 ## Adding a 3D movement
 
-1. Add an entry to `MOVES` in `js/3d/moves.js`, with the same id and muscles as in `js/data/exercises.js`.
+1. Add an entry with the same id as in `js/data/exercises.js` to the file for that body part (`js/3d/moves-*.js`). A new file must also go in the list in `sw.js`.
 2. Add the id to `HAS_3D` in `js/player3d.js`, and the phase names to `js/i18n.js`.
 3. Check the hands: palms must face the right way (`axis` runs from the index finger to the little finger).
 4. Look up the correct form first (ACE, NASM, NFPT…) and measure the joints at p = 0, .25, .5, .75, 1: elbows, wrists straight, knees over toes, contact with bench, seat and floor.
    Form used now: bench press 45° upper arms, upright forearms, elbows stop just below the bench line. Leg extension: roller just above the ankle, knee on the pivot, about 90° → almost straight. Lateral raise: about 20° in front of the body, soft elbows, stop at shoulder height. Goblet squat: thighs parallel, knees over toes, heels down.
-   Machine helpers in `figure.js`: `rack` (weight stack), `station` (cable), `ropeEnds`, `grips`, `seat`, `backPad`. `onBall()` in `moves.js` puts a foot on its ball. `front` turns the front view past a machine that stands in front of the figure. An optional fifth `cam` value moves the view forward (z).
+   Machine helpers in `figure.js`: `rack` (weight stack), `station` (cable), `ropeEnds`, `grips`, `seat`, `backPad`. `stationAt` puts a cable station anywhere, `dHandles`, `bar` and `lever` are more handles. `onBall()` in `kit.js` puts a foot on its ball. `front`, `side` and `back` turn that view past a machine that stands in front of the figure. An optional fifth `cam` value moves the view forward (z).
 Oktay's rules for the figure: no red muscle highlight on it, always proper loose shorts, nothing suggestive from any angle.
-He approved the design on 24 Dec 2026 (goblet squat). Keep it for every new movement. Done so far (21): see `HAS_3D`.
+He approved the design on 24 Dec 2026 (goblet squat). Keep it for every new movement. All 78 exercises are in 3D since round 26 (25 Dec 2026).
 
 ## Adding text
 

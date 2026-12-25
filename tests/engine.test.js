@@ -339,22 +339,24 @@ test('added main exercise takes the last weight used', () => {
   assert.ok(+it.target.w >= 50);
 });
 
-test('3D movements belong to real exercises and light the same muscles as the library', async () => {
+test('every exercise in the library has a 3D movement that can be posed from start to end', async () => {
   const { readFileSync, existsSync } = await import('node:fs');
-  const { EX } = await import('../js/data/exercises.js');
-  const { HAS_3D } = await import('../js/player3d.js').catch(() => ({}));
-  const read = (f) => readFileSync(new URL('../' + f, import.meta.url), 'utf8');
-  const src = read('js/3d/moves.js'), sw = read('sw.js');
-  const ids = [...src.matchAll(/^  (\w+): \{$/gm)].map(m => m[1]);
-  assert.ok(ids.length > 0);
-  if (HAS_3D) assert.deepEqual([...HAS_3D].sort(), ids.slice().sort());
-  for (const id of ids) {
-    assert.ok(EX[id], id);
-    const block = src.slice(src.indexOf(`  ${id}: {`));
-    const list = (k) => block.match(new RegExp(`\\b${k}: \\[([^\\]]*)\\]`))[1].match(/\w+/g) || [];
-    assert.deepEqual(list('p'), EX[id].pm); assert.deepEqual(list('s'), EX[id].sm);
+  const { EXERCISES } = await import('../js/data/exercises.js');
+  const { HAS_3D } = await import('../js/player3d.js');
+  const { MOVES, at } = await import('../js/3d/moves.js');
+  const { setLang, t } = await import('../js/i18n.js');
+  const ids = EXERCISES.map(e => e.id).sort();
+  assert.deepEqual([...HAS_3D].sort(), ids); assert.deepEqual(Object.keys(MOVES).sort(), ids);
+  const finite = (v) => typeof v === 'number' ? assert.ok(Number.isFinite(v)) : v && typeof v === 'object' && Object.values(v).forEach(finite);
+  setLang('tr');
+  for (const [id, m] of Object.entries(MOVES)) {
+    for (const p of [0, .3, .7, 1]) { const x = m.pose(p); assert.ok(x.arm && x.leg && (x.hip || x.chestAt), id); finite(x); }
+    for (const s of [0, .4, 1.7, 5]) { const x = at(m, s); assert.ok(m.phases[x.phase], id); assert.ok(x.p >= 0 && x.p <= 1, id); }
+    for (const n of m.phases) assert.notEqual(t(n), n, `no Turkish text for "${n}"`);
   }
-  for (const f of sw.match(/\['stage.js'[^\]]*\]/)[0].match(/[\w.]+\.(json|js)/g)) assert.ok(existsSync(new URL('../js/3d/' + f, import.meta.url)), f);
+  setLang('en');
+  const sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
+  for (const f of sw.match(/\['stage.js'[^\]]*\]/)[0].match(/[\w.-]+\.(json|js)/g)) assert.ok(existsSync(new URL('../js/3d/' + f, import.meta.url)), f);
 });
 
 test('isRecord: best set ever, checked as soon as the set is finished', () => {

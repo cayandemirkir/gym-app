@@ -7,6 +7,7 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const Q = () => new THREE.Quaternion();
 const X = V(1, 0, 0);
 export const rotX = (deg) => Q().setFromAxisAngle(X, deg * Math.PI / 180);
+const turned = (tilt = 0, turn = 0, roll = 0) => Q().setFromEuler(new THREE.Euler(tilt * Math.PI / 180, turn * Math.PI / 180, roll * Math.PI / 180, 'YZX'));
 export const lerp = (a, b, t) => a + (b - a) * t;
 const perp = (v, axis) => v.clone().addScaledVector(axis, -v.dot(axis)).normalize();
 /** Rotation that takes the pair (a, b) onto (a2, b2); a is matched exactly, b as closely as possible. */
@@ -101,18 +102,20 @@ export class Figure {
     return { mid, end, u: mid.clone().sub(from).normalize(), f: end.clone().sub(mid).normalize(), side };
   }
   /**
-   * pose = { hip:[x,y,z], tilt (deg, forward +), flex (spine bend deg), head (deg), arm, leg }
+   * pose = { hip:[x,y,z], tilt (deg, forward +), turn, roll (whole body, deg), flex, twist, side (spine deg), head, arm, leg }
+   * twist and turn: + looks to the left. side and roll: + leans to the right. head: world angle, or null to follow the chest.
+   * chestAt:[x,y,z] keeps the chest there instead of the hips (for moves that curl the pelvis).
    * arm/leg describe the left side (x > 0) and are mirrored, unless armR / legR is given.
-   * arm: { at:[x,y,z] handle centre | u,f: direction vectors, pole, axis (handle direction), curl, inChest, up }
+   * arm: { at:[x,y,z] handle centre | u,f: direction vectors, pole, axis (index to little finger), curl, inChest | inHips, up }
+   * leg: { at:[x,y,z] ankle, yaw, pitch, pole } or, in the frame of the pelvis, { hip, knee, out, ankle } as joint angles
    */
   pose(p) {
-    this.legAngle = p.legAngle;
-    const flex = p.flex || 0, base = rotX(p.tilt || 0);
-    this.pw.hips.set(...p.hip); this.bone.hips.position.copy(this.pw.hips); this.#set('hips', base);
-    let acc = p.tilt || 0;
-    for (const [b, k] of [['spine', .35], ['mid', .35], ['chest', .3]]) { acc += flex * k; this.#set(b, rotX(acc)); }
-    const h = p.head ?? 0; this.#set('neck', rotX(lerp(acc, h, .5))); this.#set('head', rotX(h));
-    const chest = this.rw.chest;
+    this.legAngle = p.legAngle; this.plate = p.plate; this.p = p.p; // for the machines
+    const base = turned(p.tilt, p.turn, p.roll), [flex, twist, side] = [p.flex || 0, p.twist || 0, p.side || 0];
+    const trunk = () => { this.bone.hips.position.copy(this.pw.hips); this.#set('hips', base); let q = base; for (const [b, k] of [['spine', .35], ['mid', .35], ['chest', .3]]) { q = q.clone().multiply(turned(flex * k, twist * k, side * k)); this.#set(b, q); } };
+    this.pw.hips.set(...(p.hip || [0, 0, 0])); trunk();
+    if (p.chestAt) { this.pw.hips.add(V(...p.chestAt)).sub(this.pw.chest); trunk(); }
+    const chest = this.rw.chest, head = p.head === null ? chest.clone() : turned(p.head, p.headTurn ?? p.turn, p.roll); this.#set('neck', chest.clone().slerp(head, .5)); this.#set('head', head);
     this.handles = [];
     for (const S of this.sides) {
       const { s, sign } = S, mir = (a) => V(a[0] * sign, a[1], a[2]);
@@ -120,15 +123,15 @@ export class Figure {
       this.#set('clav' + s, chest.clone().multiply(Q().setFromEuler(new THREE.Euler(0, -fw * sign, up * sign))));
       this.pw['arm1' + s].copy(this.rest['arm1' + s]).sub(this.rest['clav' + s]).applyQuaternion(this.rw['clav' + s]).add(this.pw['clav' + s]);
       const from = this.pw['arm1' + s], axis = mir(A.axis || [0, 0, 1]); axis.multiplyScalar(A.flip ? -1 : 1);
-      const pole = mir(A.pole || [0, -1, -.3]); if (A.inChest) { pole.applyQuaternion(chest); axis.applyQuaternion(chest); }
+      const pole = mir(A.pole || [0, -1, -.3]), on = A.inChest ? 'chest' : A.inHips ? 'hips' : ''; if (on) { pole.applyQuaternion(this.rw[on]); axis.applyQuaternion(this.rw[on]); }
       let r, hand;
       const aim = (f) => frame(S.d, S.k, f, axis);
       if (A.at) {
-        const at = mir(A.at); if (A.inChest) at.sub(this.rest.chest).applyQuaternion(chest).add(this.pw.chest);
+        const at = mir(A.at); if (on) at.sub(this.rest[on]).applyQuaternion(this.rw[on]).add(this.pw[on]);
         let w = at.clone();
         for (let i = 0; i < 6; i++) { r = Figure.ik(from, w, S.L1, S.L2, pole); hand = aim(r.f); if (A.bend) hand.premultiply(Q().setFromAxisAngle(axis.clone().normalize(), A.bend * sign * Math.PI / 180)); w = at.clone().sub(S.grip.clone().applyQuaternion(hand)); }
       } else {
-        const u = mir(A.u).normalize(), f = mir(A.f).normalize(), mid = from.clone().addScaledVector(u, S.L1), end = mid.clone().addScaledVector(f, S.L2);
+        const u = mir(A.u).normalize(), f = mir(A.f).normalize(); if (on) { u.applyQuaternion(this.rw[on]); f.applyQuaternion(this.rw[on]); } const mid = from.clone().addScaledVector(u, S.L1), end = mid.clone().addScaledVector(f, S.L2);
         const bend = u.clone().sub(f); r = { u, f, mid, end, side: bend.length() > .12 ? perp(bend, end.clone().sub(from).normalize()) : pole }; hand = aim(f);
       }
       const full = frame(S.u, S.e, r.u, r.side), swing = chest.clone().multiply(Q().setFromUnitVectors(S.u, r.u.clone().applyQuaternion(chest.clone().invert())));
@@ -140,6 +143,11 @@ export class Figure {
       this.handles.push({ p: S.grip.clone().applyQuaternion(hand).add(this.pw['hand' + s]), q: Q().setFromUnitVectors(X, S.k.clone().applyQuaternion(hand)) });
 
       const G = (sign < 0 && p.legR) || p.leg; this.pw['thigh' + s].copy(this.rest['thigh' + s]).sub(this.rest.hips).applyQuaternion(this.rw.hips).add(this.pw.hips);
+      if (!G.at) { // joint angles: hip and knee flexion, `out` = away from the midline
+        const o = (G.out || 0) * sign, a = base.clone().multiply(turned(0, 0, o)), hq = a.clone().multiply(rotX(-G.hip)), kq = a.multiply(rotX(G.knee - G.hip)), down = V(0, -1, 0), fw = V(0, 0, 1);
+        this.#set('thigh' + s, frame(S.th, fw, down.clone().applyQuaternion(hq), fw.clone().applyQuaternion(hq))); this.#set('shin' + s, frame(S.sh, fw, down.applyQuaternion(kq), fw.clone().applyQuaternion(kq)));
+        const foot = kq.multiply(rotX(G.ankle || 0)); this.#set('foot' + s, foot); this.#set('toe' + s, foot.clone().multiply(rotX(-(G.toe || 0)))); continue;
+      }
       const yaw = (G.yaw || 0) * Math.PI / 180, k = Figure.ik(this.pw['thigh' + s], mir(G.at), S.T1, S.T2, mir(G.pole || [Math.sin(yaw), 0, Math.cos(yaw)]));
       const fwd = V(0, 0, 1);
       this.#set('thigh' + s, frame(S.th, fwd, k.u, k.side)); this.#set('shin' + s, frame(S.sh, fwd, k.f, k.side));
@@ -205,4 +213,31 @@ export function seat(g, hip, tilt, o) {
   const m = frameMat(), top = hip[1] - .09, s = box(.38, .07, .4, pad(), .03), at = backPad(g, hip, tilt, o); s.position.set(0, top - .035, hip[2] + .13);
   g.add(s, tube([0, top - .08, hip[2] + .12], [0, .03, hip[2] + .12], .07, m), tube([-.2, .03, hip[2] + .2], [.2, .03, hip[2] + .2], .06, m), tube(at(.5, .01), at(-.12, .01), .05, m), tube([0, top - .1, hip[2] + .2], [0, top - .1, hip[2] - .2], .05, m)); return at;
 }
-export { THREE, V, steel, dark, pad, frameMat, cyl, mesh };
+/** A cable station anywhere in the room. turn 0: the user stands at -z of it, 90: at -x (the station is on the left), 180: at +z. */
+export function stationAt(g, x, z, turn, y, reach = .14) {
+  const s = new THREE.Group(); s.position.set(x, 0, z); s.rotation.y = turn * Math.PI / 180; g.add(s); s.updateMatrixWorld(true); const r = station(s, 0, y, reach);
+  return { at: s.localToWorld(r.at.clone()), pull: (p, rest) => r.pull(s.worldToLocal(p.clone()), rest) };
+}
+/** D-handles on a strap, one for each side in `which` (0 left, 1 right). sync(f, i, towards) returns the point where the cable starts. */
+export function dHandles(g, which = [0, 1], len = .12) {
+  const m = which.map(() => { const o = [cyl(.015, len, dark()), cable(), cable()]; o.slice(1).forEach(c => c.scale.set(2.4, 1, 2.4)); g.add(...o); return o; }), z = Q().setFromAxisAngle(V(0, 0, 1), Math.PI / 2);
+  return (f, i, to, shift = 0) => { const k = f.handles[i], h = { q: k.q, p: V(shift, 0, 0).applyQuaternion(k.q).add(k.p) }, [bar, a, b] = m[which.indexOf(i)], tip = h.p.clone().addScaledVector(to.clone().sub(h.p).normalize(), .12); bar.position.copy(h.p); bar.quaternion.copy(h.q).multiply(z); [a, b].forEach((c, k) => c.userData.link(V(k ? len / 2 : -len / 2, 0, 0).applyQuaternion(h.q).add(h.p), tip)); return tip; };
+}
+/** Straight or EZ bar held in both hands. ez: angle of the inner grips. disc: radius of the weight at each end, 0 for a cable attachment. sync(f) returns the middle. */
+export function bar(g, { len = .9, ez = 0, disc = 0, r = .014 } = {}) {
+  const o = new THREE.Group(), t = Math.tan(ez * Math.PI / 180), m = steel(), y = .055 * t, pts = ez ? [[-len / 2, 0], [-.2, 0], [-.125, y], [-.03, -y], [.03, -y], [.125, y], [.2, 0], [len / 2, 0]] : [[-len / 2, 0], [len / 2, 0]];
+  pts.slice(1).forEach(([x, b], i) => { const [px, pb] = pts[i], c = cyl(r, 1, m); const A = V(px, pb, 0), B = V(x, b, 0); c.position.copy(A).add(B).multiplyScalar(.5); c.scale.y = A.distanceTo(B) + .006; c.quaternion.setFromUnitVectors(V(0, 1, 0), B.sub(A).normalize()); o.add(c); });
+  if (disc) for (const x of [-1, 1]) for (const [d, q, w] of [[.075, disc, .035], [.045, .026, .02]]) { const c = cyl(q, w, q < .03 ? steel() : dark()); c.rotation.z = Math.PI / 2; c.position.x = x * (len / 2 - d); o.add(c); }
+  g.add(o);
+  return (f, bend = 0) => { const [a, b] = f.handles, x = a.p.clone().sub(b.p).normalize(), n = perp(f.pw['fore1.L'].clone().sub(f.pw['hand.L']).add(f.pw['fore1.R']).sub(f.pw['hand.R']), x), up = x.clone().cross(n).negate(); if (bend) up.applyAxisAngle(x, bend); o.position.copy(a.p).add(b.p).multiplyScalar(.5); o.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, up, x.clone().cross(up))); return o.position.clone(); };
+}
+export function mat(g, z = 0, len = 1.85, w = .62) { const b = box(w, .016, len, pad(), .006); b.position.set(0, .008, z); g.add(b); }
+/** Lever that turns around the axle [y, z]: two side arms of length R - .1, bent inwards to a grip that the hand holds. sync: set(y, z) of the hands. */
+export function lever(g, [y, z], R, { x = .42, inner = .19, back } = {}) {
+  const m = frameMat(), o = new THREE.Group(); o.position.set(0, y, z); g.add(o);
+  for (const s of [1, -1]) { const hub = cyl(.05, .07, dark()); hub.rotation.z = Math.PI / 2; hub.position.x = s * x; o.add(hub, tube([s * x, 0, 0], [s * x, 0, R - .1], .045, m), tube([s * x, 0, R - .1], [s * inner, 0, R - .1], .035, m)); if (back != null) g.add(tube([s * x, y, z], [s * x, y, back], .055, m)); }
+  g.add(tube([-x, y, back ?? z], [x, y, back ?? z], .055, m)); return (hy, hz) => { o.rotation.x = -Math.atan2(hy - y, hz - z); };
+}
+/** Point given in the frame of a trunk that leans `tilt` degrees over the hips at `hip`. */
+export { rot as onTrunk };
+export { THREE, V, Q, steel, dark, pad, frameMat, cyl, mesh, perp };

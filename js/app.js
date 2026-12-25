@@ -101,9 +101,12 @@ document.addEventListener('visibilitychange', syncWake);
 // If the GIF can't load, try the backup host, then the 2-photo animation.
 function anim(exId, cls = '') {
   const gif = gifUrl(EX[exId]);
+  // Exercises with a 3D movement: player3d.js puts the figure on top; the GIF (or photo) shows until it is ready, or if 3D can't run.
+  if (cls.includes('large') && use3d(exId)) {
+    const still = gif || imgUrls(EX[exId])[0]; // some exercises have photos only
+    return `<div class="anim gif v3d ${cls}" data-move="${exId}">${still ? `<img src="${still}" alt=""${gif ? ' crossorigin="anonymous"' : ''} onerror="this.remove()">` : ''}</div>`;
+  }
   if (!gif) return photoAnim(exId, cls);
-  // Exercises with a 3D movement: player3d.js puts the figure on top; the GIF shows until it is ready, or if 3D can't run.
-  if (cls.includes('large') && use3d(exId)) return `<div class="anim gif v3d ${cls}" data-move="${exId}"><img src="${gif}" alt="" crossorigin="anonymous" onerror="this.remove()"></div>`;
   const smooth = cls.includes('large') ? ` data-gif="${gif}"` : '';
   return `<div class="anim gif ${cls}"${smooth}><img src="${gif}" alt="" loading="lazy" crossorigin="anonymous" onerror="window.__animErr(this,'${exId}','${cls}')"></div>`;
 }

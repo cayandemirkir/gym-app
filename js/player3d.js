@@ -9,6 +9,14 @@ export const HAS_3D = new Set([
   'goblet_squat', 'lat_pulldown_vbar', 'db_bench_neutral', 'db_lateral', 'leg_extension', 'leg_press', 'seated_leg_curl',
   'db_rdl', 'split_squat_db', 'standing_calf', 'chest_press_machine', 'incline_db_press_neutral', 'pec_deck', 'seated_cable_row',
   'incline_db_row', 'straight_arm_pulldown', 'face_pull', 'shoulder_press_machine', 'db_shoulder_press_neutral', 'db_hammer_curl', 'rope_pushdown',
+  'cable_chest_press', 'incline_chest_press_machine', 'cable_fly', 'low_cable_fly', 'lat_pulldown_underhand', 'one_arm_pulldown',
+  'row_machine', 'reverse_pec_deck', 'back_extension', 'hack_squat', 'step_up_db', 'lying_leg_curl', 'hip_thrust_machine',
+  'cable_kickback', 'hip_abduction', 'hip_adduction', 'seated_calf', 'leg_press_calf', 'landmine_press', 'cable_lateral',
+  'lateral_machine', 'cable_ext_rotation', 'ez_curl', 'rope_hammer_curl', 'machine_curl', 'cable_curl', 'concentration_curl',
+  'vbar_pushdown', 'triceps_machine', 'db_kickback', 'single_arm_pushdown', 'dead_bug', 'plank_knees', 'plank', 'ab_crunch_machine',
+  'reverse_crunch', 'cable_crunch', 'captain_knee_raise', 'pallof_hold', 'pallof_press', 'pallof_rotation', 'woodchop', 'suitcase_carry',
+  'side_plank_knees', 'side_plank', 'heel_taps', 'flutter_kicks', 'lying_leg_raise', 'russian_twist', 'bicycle_crunch', 'db_side_bend',
+  'treadmill', 'bike', 'recumbent_bike', 'rower', 'cross_trainer', 'stair_climber',
 ]);
 const KEY = 'gym-3d'; // '0' = the user prefers the old animation. Only a look preference, so it isn't kept with the workout data.
 const store = { get: () => { try { return localStorage.getItem(KEY); } catch (_) { return null; } }, set: (v) => { try { localStorage.setItem(KEY, v); } catch (_) { /* private mode */ } } };
@@ -16,7 +24,7 @@ let broken = false;
 export const use3d = (id) => !broken && HAS_3D.has(id) && store.get() !== '0';
 
 const ICON = { play: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 3l12 7-12 7z"/></svg>', pause: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 3h4v14H4zM12 3h4v14h-4z"/></svg>' };
-const VIEWS = { best: ['Best view'], front: ['Front view', 0], side: ['Side view', 90], back: ['Back view', 180] }; // a move can set its own front angle to look past the machine
+const VIEWS = { best: ['Best view'], front: ['Front view', 0], side: ['Side view', 90], back: ['Back view', 180] }; // a move can set its own front, side or back angle, for example to look past the machine
 let box, stage, loading, moves, wanted = null, view = 'best', raf = 0, last = 0, seen = true, lang = '';
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -41,7 +49,7 @@ async function build() {
     const b = e.target.closest('[data-v3]'); if (!b) return; e.stopPropagation(); const v = b.dataset.v3;
     if (v === 'play') stage.playing = !stage.playing;
     else if (v === 'slow') stage.speed = stage.speed === 1 ? .5 : 1;
-    else { view = v; const m = moves[stage.id], [y, p] = m.cam; if (v === 'best') stage.view(y, p); else stage.view(v === 'front' ? m.front || 0 : VIEWS[v][1], 6); stage.zoom(1); }
+    else { view = v; const m = moves[stage.id], [y, p] = m.cam; if (v === 'best') stage.view(y, p); else stage.view(m[v] ?? VIEWS[v][1], 6); stage.zoom(1); }
     labels();
   });
   if (typeof IntersectionObserver !== 'undefined') new IntersectionObserver((es) => { seen = es[es.length - 1].isIntersecting; }).observe(box);
