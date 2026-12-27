@@ -2,6 +2,7 @@ import { db } from './db.js';
 import { EX, EXERCISES, GROUPS, imgUrls, gifUrl, gifBackupUrl } from './data/exercises.js';
 import { TEMPLATES, ROTATION, CORE_SKILLS, CORE_ORDER, CORE_EXTRAS, SHOULDER_PREP, WARMUP_MACHINES, FOCUS_AREAS, DURATIONS } from './data/program.js';
 import * as E from './engine.js';
+import { AREAS } from './data/joints.js';
 import * as B from './body.js';
 import { muscleMap, muscleLegend, bodyMap } from './musclemap.js';
 import { hydrate } from './gifplayer.js';
@@ -160,36 +161,56 @@ function renderToday() {
   if (view.summary) return renderSummary();
   const d = E.done(state);
   const auto = E.nextTemplate(state);
-  const next = ROTATION.includes(view.pick) ? view.pick : auto;
+  const next = E.patternOf(state).includes(view.pick) ? view.pick : auto;
   const preview = E.buildSession(next, state);
   const isIOS = /iPhone|iPad/.test(navigator.userAgent);
   const standalone = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
   const backupDue = d.length >= 3 && (!state.settings.lastBackup || Date.now() - new Date(state.settings.lastBackup) > 7 * 86400000);
   const amount = (it) => `${it.sets.length}×${it.unit === 'sec' ? it.target.r + 's' : it.block === 'core' ? it.target.r : (it.reps || []).join('–')}${it.target.w ? ` @ ${it.target.w} kg` : ''}`;
+  const big = preview.items.filter(it => it.block !== 'finisher');
+  const sets = preview.items.reduce((n, it) => n + it.sets.length, 0);
+  const plan = [...new Set(E.patternOf(state))];
+  const check = E.injuriesToCheck(state)[0];
+  const wk = E.weekGoal(state);
   return `
-  <header class="top row"><div><h1 class="greet">${greeting()}</h1><div class="sub">${fmtDate(new Date().toISOString(), { weekday: 'long', day: 'numeric', month: 'long' })}</div></div><button class="btn ghost gear" data-action="tab" data-v="more">${icon('gear')}<span>${t('Settings')}</span></button></header>
+  <header class="top today-top"><div class="tt-row"><span class="sub">${fmtDate(new Date().toISOString(), { weekday: 'long', day: 'numeric', month: 'long' })}</span>
+    <button class="btn ghost gear" data-action="tab" data-v="more">${icon('gear')}<span>${t('Settings')}</span></button></div>
+    <h1 class="greet">${greeting()}</h1></header>
   ${isIOS && !standalone ? `<div class="banner">📲 ${t('<b>Install the app:</b> tap <b>Share</b> → <b>Add to Home Screen</b>, then always open it from that icon (it keeps your data separate from Safari).')}</div>` : ''}
   ${backupDue ? `<div class="banner warn" data-action="tab" data-v="more">💾 ${t("It's been a while since your last backup. Tap to export your data.")}</div>` : ''}
-  <section class="hero">
-    <div class="hero-tag">${t('Training {n}', { n: preview.number })} ${infoBtn('today')}</div>
-    <div class="hero-title">${tplName(next)}</div>
-    <button class="btn big" data-action="start" data-v="${next}">${t('Start workout')}</button>
+  ${check ? `<div class="banner inj-ask"><div>🩹 ${t('Is your {x} better? You marked it as a temporary injury {n} workouts ago.', { x: `<b>${areaName(check.area).toLowerCase()}</b>`, n: E.strengthDone(state).length - (+check.at || 0) })}</div>
+    <div class="actions"><button class="btn sm" data-action="inj-healed" data-v="${check.area}">${t('Yes, it is fine now')}</button><button class="btn ghost sm" data-action="inj-notyet" data-v="${check.area}">${t('Not yet')}</button></div></div>` : ''}
+  <section class="hero ${kindOf(next)}">
+    <div class="hero-head"><div><div class="hero-tag">${t('Training {n}', { n: preview.number })} ${infoBtn('today')}</div>
+      <div class="hero-title">${tplName(next)}</div>
+      <div class="hero-meta">${t('{n} exercises', { n: big.length })} · ${t('{n} sets', { n: sets })} · ~${E.durationOf(state)} ${t('min')}</div></div>
+      <div class="hero-map">${tplMap(preview)}</div></div>
+    <div class="hero-moves">${big.slice(0, 4).map(it => anim(it.exId, 'mini')).join('')}${big.length > 4 ? `<span class="more-n">+${big.length - 4}</span>` : ''}</div>
+    <button class="btn big" data-action="start" data-v="${next}">▶ ${t('Start workout')}</button>
     <div class="dur"><span class="muted small">${t('Duration')}</span><div class="seg sm">${DURATIONS.map(m => `<button class="${E.durationOf(state) === m ? 'on' : ''}" data-action="duration" data-v="${m}">${m === 60 ? '1 ' + t('h') : m + ' ' + t('min')}</button>`).join('')}</div></div>
-    <label class="pick"><span>${t('Choose another workout')}</span><select data-field="pick-tpl">${ROTATION.map(k => `<option value="${k}" ${k === next ? 'selected' : ''}>${tplName(k)}</option>`).join('')}</select></label>
   </section>
-  <section class="card">
+  ${plan.length > 1 ? `<h3 class="sec-h">${t('Or pick another workout')}</h3>
+  <div class="tpl-cards">${plan.map(k => { const pv = k === next ? preview : E.buildSession(k, state);
+    return `<button class="tpl-card ${kindOf(k)} ${k === next ? 'on' : ''}" data-action="pick" data-v="${k}">${tplMap(pv)}<b>${tplName(k)}</b><small>${k === auto ? t('up next') : '&nbsp;'}</small></button>`; }).join('')}</div>` : ''}
+  <section class="card stats">
+    <div><b>${wk.done}<small>/${wk.goal}</small></b><span>${t('this week')}</span></div>
+    <div><b>🔥 ${wk.streak}</b><span>${t('week streak')}</span></div>
+    <div><b>${d.length}</b><span>${t('sessions')}</span></div>
+  </section>
+  <section class="card today-plan">
     <h3>${t("Today's plan")}</h3>
     <ul class="plan">
       <li>${anim(preview.warmup.exId, 'mini')}<div class="ex-title"><div class="ex-name">${t('Warm-up')}</div><div class="ex-sub">${exName(preview.warmup.exId).split(' (')[0]} · 5–10 ${t('min')}${TEMPLATES[next].shoulderPrep ? ' + ' + t('shoulder prep') : ''}</div></div></li>
       ${preview.items.map(it => `<li class="${it.block}">${anim(it.exId, 'mini')}<div class="ex-title"><div class="ex-name">${exName(it.exId)}</div>
         <div class="ex-sub">${it.block === 'finisher' ? `<span class="blk">${t('Finisher')}</span> ` : it.block === 'core' ? `<span class="blk core">${t('Core')}</span> ` : ''}${amount(it)}</div></div></li>`).join('')}
     </ul>
-  </section>
-  <section class="card stats">
-    <div><b>${d.length}</b><span>${t('sessions')}</span></div>
-    <div><b>${weekCount(d)}</b><span>${t('this week')}</span></div>
-    <div><b>${state.core.streak}</b><span>${t('core streak')}</span></div>
   </section>`;
+}
+/** Small front + back body with the muscles a workout trains (main muscles strong, helping ones light). */
+function tplMap(sess) {
+  const pm = new Set(); const sm = new Set();
+  for (const it of sess.items) { if (it.block === 'finisher') continue; EX[it.exId].pm.forEach(m => pm.add(m)); (EX[it.exId].sm || []).forEach(m => sm.add(m)); }
+  return `<div class="tpl-map">${bodyMap(ms => (ms.some(m => pm.has(m)) ? 'h3' : ms.some(m => sm.has(m)) ? 'h1' : 'h0'), [t('Muscles worked'), '', ''])}</div>`;
 }
 function weekCount(d) {
   const now = new Date(); const day = (now.getDay() + 6) % 7;
@@ -357,12 +378,14 @@ function warmBody(s) {
       ${warmFields(w, 'warm')}
       <div class="wstats" id="warm-stats">${warmStatsHtml(E.warmupStats(w, state.settings.profile))}</div>`;
   } else {
-    body = `<div class="seg sm"><button class="${mode === 'free' ? 'on' : ''}" data-action="warm-mode" data-v="free">${t('Free run')}</button><button class="${mode === 'timed' ? 'on' : ''}" data-action="warm-mode" data-v="timed">${t('Timed')}</button></div>
-      ${mode === 'timed' ? `<div class="stepper center"><button class="btn ghost" data-action="warm-plan" data-v="-1">−</button><b>${plan} ${t('min')}</b><button class="btn ghost" data-action="warm-plan" data-v="1">+</button></div>` : ''}
-      <button class="btn ghost sm wmanual" data-action="warm-manual">✎ ${t('Done without the timer? Enter time & distance')}</button>`;
+    body = `<div class="w-card"><div class="seg sm"><button class="${mode === 'free' ? 'on' : ''}" data-action="warm-mode" data-v="free">⏱ ${t('Free run')}</button><button class="${mode === 'timed' ? 'on' : ''}" data-action="warm-mode" data-v="timed">⏲ ${t('Timed')}</button></div>
+      ${mode === 'timed' ? `<div class="w-time"><button class="btn ghost" data-action="warm-plan" data-v="-1" aria-label="−1 ${t('min')}">−</button><b>${plan}<small>${t('min')}</small></b><button class="btn ghost" data-action="warm-plan" data-v="1" aria-label="+1 ${t('min')}">+</button></div>
+        <p class="w-hint">${t('A sound plays when the time is up.')}</p>`
+      : `<div class="w-time"><b>0:00</b></div><p class="w-hint">${t('The clock runs until you tap Stop.')}</p>`}</div>
+      <button class="link-btn wmanual" data-action="warm-manual">✎ ${t('Done without the timer? Enter time & distance')}</button>`;
   }
   return `<div class="ex-body warm">
-      ${running ? '' : `<label class="field">${t('Machine')}<select data-field="warm-machine">${WARMUP_MACHINES.map(m => `<option value="${m}" ${m === w.exId ? 'selected' : ''}>${exName(m).split(' (')[0]}</option>`).join('')}</select></label>`}
+      ${running ? '' : `<div class="w-machines" role="radiogroup" aria-label="${t('Machine')}">${WARMUP_MACHINES.filter(m => m === w.exId || !E.hurts(m, state).length).map(m => `<button class="w-mach ${m === w.exId ? 'on' : ''}" data-action="warm-machine" data-v="${m}" role="radio" aria-checked="${m === w.exId}">${anim(m, 'mini')}<span>${t(exName(m).split(' (')[0].split(' /')[0].replace('Upright ', ''))}</span></button>`).join('')}</div>`}
       ${body}
       ${tpl.shoulderPrep ? `<details class="prep"><summary>${t('Shoulder prep (right shoulder care)')}</summary><ul>${SHOULDER_PREP.map(x => `<li>${t(x)}</li>`).join('')}</ul></details>` : ''}
     </div>`;
@@ -469,26 +492,77 @@ function summaryStats(sess) {
   const month = E.done(state).filter(s => { const d = new Date(s.date); return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear() && !E.isCoreOnly(s); }).length;
   return { reps, volume: Math.round(volume), heavy, prevVol, obj, week, month };
 }
-function renderSummary() {
-  const { sess, events } = view.summary;
+// Funny comparisons for calories (kcal per piece).
+const FOODS = [['a banana', 105], ['a slice of pizza', 285], ['a doughnut', 250], ['a chocolate bar', 230], ['a glass of cola', 140]];
+function summaryPages(sess, events) {
   const st = E.sessionStats(sess); const x = summaryStats(sess);
-  const nx = E.nextTemplate(state);
   const mins = E.sessionMinutes(sess); const kcal = E.sessionCalories(sess, state.settings.profile);
   const diff = x.prevVol ? Math.round((x.volume - x.prevVol) / x.prevVol * 100) : null;
-  const cards = [
-    ['c1', '⏱', mins ?? '–', t('minutes'), sess.endedAt ? `${fmtTime(sess.startedAt)} → ${fmtTime(sess.endedAt)}` : ''],
-    ['c2', '🔥', `~${kcal ?? '–'}`, t('kcal burned'), t('estimate for {w} kg', { w: state.settings.profile.weightKg })],
-    x.volume ? ['c3', '🏋️', `${x.volume.toLocaleString(locale())}`, t('kg lifted in total'), x.obj ? t('≈ {n} × {thing}', { n: (x.volume / x.obj[1]).toFixed(1).replace('.0', ''), thing: t(x.obj[0]) }) : ''] : null,
-    ['c4', '✅', st.sets, t('sets'), x.reps ? t('{n} reps', { n: x.reps }) : ''],
-    x.heavy ? ['c5', '💪', `${x.heavy.w} kg`, t('heaviest lift'), exName(x.heavy.ex)] : null,
-    diff != null ? ['c6', diff >= 0 ? '📈' : '📉', `${diff >= 0 ? '+' : ''}${diff}%`, t('volume vs last {k}', { k: sess.template }), diff >= 0 ? t('Stronger than last time!') : t('A lighter day is fine too.')] : null,
-    ['c7', '📅', x.week, t('workouts this week'), t('{n} this month', { n: x.month })],
-  ].filter(Boolean);
-  return `<section class="done-hero"><div class="done-emoji">🎉</div><h1>${t('Workout done!')}</h1><div class="sub">${tplLabel(sess.template)}</div></section>
-  <div class="done-cards">${cards.map(([c, ic, big, lbl, sub], i) => `<div class="done-card ${c}" style="animation-delay:${0.15 + i * 0.12}s"><span class="ic">${ic}</span><div><b>${big}</b><span class="lbl">${lbl}</span>${sub ? `<span class="subl">${esc(sub)}</span>` : ''}</div></div>`).join('')}</div>
-  ${events.length ? `<section class="card wins-card"><h3>🏆 ${t('Wins')}</h3><ul class="wins">${events.map(e => `<li>${e.type === 'pr' ? '🏆' : e.type === 'level' ? '⬆️' : '🏅'} ${esc(tDyn(e.text))}</li>`).join('')}</ul></section>` : ''}
-  <section class="card"><p>${t('Next up:')} <b>${nx} · ${tplName(nx)}</b>. ${t('Rest well, drink your protein shake. 💪')}</p></section>
-  <button class="btn big" data-action="close-summary">${t('Done')}</button>`;
+  const all = E.done(state); const n = all.filter(s => !E.isCoreOnly(s)).length;
+  const life = all.reduce((v, s) => v + E.sessionStats(s).volume, 0); const lifeMin = all.reduce((v, s) => v + (E.sessionMinutes(s) || 0), 0);
+  const next = [10, 25, 50, 75, 100, 150, 200, 300, 500].find(m => m > n);
+  const food = kcal ? FOODS[(n + (kcal | 0)) % FOODS.length] : null;
+  const wk = E.weekGoal(state); const nx = E.nextTemplate(state);
+  const recs = events.filter(e => e.type === 'pr').length;
+  const pages = [
+    { title: t('Today'), cards: [
+      ['c1', '⏱', mins ?? '–', t('minutes'), sess.endedAt ? `${fmtTime(sess.startedAt)} → ${fmtTime(sess.endedAt)}` : ''],
+      ['c2', '🔥', `~${kcal ?? '–'}`, t('kcal burned'), t('estimate for {w} kg', { w: state.settings.profile.weightKg })],
+      ['c4', '✅', st.sets, t('sets'), x.reps ? t('{n} reps', { n: x.reps }) : ''],
+      x.volume ? ['c3', '🏋️', `${x.volume.toLocaleString(locale())}`, t('kg lifted in total'), ''] : null] },
+    { title: t('Progress'), cards: [
+      recs ? ['c5', '🏆', recs, t(recs === 1 ? 'new record' : 'new records'), events.filter(e => e.type === 'pr').map(e => tDyn(e.text)).slice(0, 2).join(' · ')] : null,
+      x.heavy ? ['c5', '💪', `${x.heavy.w} kg`, t('heaviest lift'), exName(x.heavy.ex)] : null,
+      diff != null ? ['c6', diff >= 0 ? '📈' : '📉', `${diff >= 0 ? '+' : ''}${diff}%`, t('volume vs last time'), diff >= 0 ? t('Stronger than last time!') : t('A lighter day is fine too.')] : null,
+      ...events.filter(e => e.type !== 'pr').slice(0, 2).map(e => ['c7', e.type === 'level' ? '⬆️' : '🏅', '', tDyn(e.text), '']),
+      ['c4', '🎯', `${n}.`, t('workout'), next ? t('{n} more to your {m}th workout', { n: next - n, m: next }) : ''] ] },
+    { title: t('Fun facts'), cards: [
+      x.obj ? ['c3', '🐘', `≈ ${(x.volume / x.obj[1]).toFixed(1).replace('.0', '')}×`, t(x.obj[0]), t('That is how much you lifted today.')] : null,
+      food ? ['c2', '🍕', `≈ ${Math.max(1, Math.round(kcal / food[1] * 10) / 10)}`, t(food[0]), t('worth of calories burned')] : null,
+      life ? ['c1', '🌍', `${Math.round(life / 1000).toLocaleString(locale())} t`, t('lifted since you started'), t('{h} hours of training in total', { h: Math.round(lifeMin / 6) / 10 })] : null] },
+    { title: t('Streak'), cards: [
+      ['c6', '🔥', wk.streak, t(wk.streak === 1 ? 'week in a row' : 'weeks in a row'), t('A week counts when you reach your {n} workouts.', { n: wk.goal })],
+      ['c7', '📅', `${wk.done}/${wk.goal}`, t('workouts this week'), wk.done >= wk.goal ? t('Week goal reached! 🎉') : t('{n} more for this week', { n: wk.goal - wk.done })],
+      ['c4', '➡️', '', t('Next up:') + ' ' + tplName(nx), t('Rest well, drink your protein shake. 💪')]] },
+  ].map(p => ({ ...p, cards: p.cards.filter(Boolean) })).filter(p => p.cards.length);
+  return pages;
+}
+function renderSummary() {
+  const { sess, events } = view.summary;
+  const pages = summaryPages(sess, events); const on = view.sumPage || 0;
+  const card = ([c, ic, big, lbl, sub], i) => `<div class="done-card ${c}" style="animation-delay:${0.15 + i * 0.12}s"><span class="ic">${ic}</span><div>${big !== '' ? `<b>${big}</b>` : ''}<span class="lbl">${esc(lbl)}</span>${sub ? `<span class="subl">${esc(sub)}</span>` : ''}</div></div>`;
+  return `<section class="done-hero"><div class="done-emoji">🎉</div><h1>${t('Workout done!')}</h1><div class="sub">${tplName(sess.template)}</div></section>
+  <div class="done-pages" data-pages="${pages.length}">${pages.map(p => `<div class="done-page"><h3>${p.title}</h3><div class="done-cards">${p.cards.map(card).join('')}</div></div>`).join('')}</div>
+  <div class="done-dots" id="sum-dots">${pages.map((p, i) => `<button class="${i === on ? 'on' : ''}" data-action="sum-page" data-v="${i}" aria-label="${esc(p.title)}"></button>`).join('')}<span class="muted small">${t('Swipe for more ›')}</span></div>
+  <div class="done-actions"><button class="btn ghost" data-action="share-stats">📤 ${t('Share')}</button><button class="btn big" data-action="close-summary">${t('Done')}</button></div>`;
+}
+/** Share today's workout as a picture (falls back to text, then to copying). */
+async function shareStats() {
+  const { sess, events } = view.summary || {}; if (!sess) return;
+  const st = E.sessionStats(sess); const mins = E.sessionMinutes(sess); const kcal = E.sessionCalories(sess, state.settings.profile); const wk = E.weekGoal(state);
+  const recs = events.filter(e => e.type === 'pr').length;
+  const lines = [[`${mins ?? '–'}`, t('minutes')], [`${st.sets}`, t('sets')], [`${Math.round(st.volume).toLocaleString(locale())} kg`, t('lifted')], [`~${kcal ?? '–'}`, 'kcal'], [`🔥 ${wk.streak}`, t(wk.streak === 1 ? 'week in a row' : 'weeks in a row')], recs ? [`🏆 ${recs}`, t(recs === 1 ? 'new record' : 'new records')] : null].filter(x => x && !/^(~?0|–|~–)( kg)?$/.test(x[0]));
+  const text = `💪 ${tplName(sess.template)} — ${lines.map(([a, b]) => `${a} ${b}`).join(' · ')}`;
+  try {
+    const W = 1080, H = 1350; const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
+    const bg = g.createLinearGradient(0, 0, W, H); bg.addColorStop(0, '#0f766e'); bg.addColorStop(0.55, '#6d3bd1'); bg.addColorStop(1, '#ff5d8f'); g.fillStyle = bg; g.fillRect(0, 0, W, H);
+    const font = (w, px) => `${w} ${px}px -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif`;
+    g.fillStyle = '#fff'; g.textAlign = 'center';
+    g.font = font(800, 120); g.fillText('🎉', W / 2, 220);
+    g.font = font(800, 92); g.fillText(t('Workout done!'), W / 2, 360);
+    g.font = font(600, 54); g.globalAlpha = 0.9; g.fillText(tplName(sess.template), W / 2, 440); g.globalAlpha = 1;
+    lines.slice(0, 6).forEach(([a, b], i) => {
+      const col = i % 2, row = Math.floor(i / 2); const x = 90 + col * 470, y = 520 + row * 230;
+      g.fillStyle = 'rgba(255,255,255,.16)'; g.beginPath(); g.roundRect(x, y, 430, 200, 36); g.fill();
+      g.fillStyle = '#fff'; g.textAlign = 'left'; g.font = font(800, 76); g.fillText(a, x + 36, y + 102); g.font = font(600, 40); g.globalAlpha = 0.9; g.fillText(b, x + 36, y + 160); g.globalAlpha = 1;
+    });
+    g.textAlign = 'center'; g.font = font(600, 36); g.globalAlpha = 0.8; g.fillText(fmtDate(sess.date, { day: 'numeric', month: 'long', year: 'numeric' }) + ' · Gym Log', W / 2, H - 70);
+    const blob = await new Promise(r => c.toBlob(r, 'image/png'));
+    const file = new File([blob], 'workout.png', { type: 'image/png' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], text }); return; }
+    if (navigator.share) { await navigator.share({ text }); return; }
+    await navigator.clipboard.writeText(text); toast(t('Copied. Paste it anywhere.'));
+  } catch (e) { if (e?.name !== 'AbortError') { try { await navigator.clipboard.writeText(text); toast(t('Copied. Paste it anywhere.')); } catch (_) {} } }
 }
 /** Confetti burst on a canvas above the page (removed after ~4 s). */
 function confetti() {
@@ -517,7 +591,7 @@ function confetti() {
 // ───────── HISTORY ─────────
 const dayKey = (d) => E.localDay(d);
 /** Colour class of a workout: A, B, C or core. */
-const typeCls = (s) => (E.isCoreOnly(s) ? 'tcore' : 't' + s.template);
+const typeCls = (s) => (E.isCoreOnly(s) ? 'tcore' : 't' + kindOf(s.template));
 /** One workout in the list: date on the left, coloured by the kind of workout. */
 function sessRow(s, rec) {
   const st = E.sessionStats(s); const n = Object.keys(rec.get(s.id) || {}).length; const d = new Date(s.date); const m = E.sessionMinutes(s);
@@ -796,56 +870,77 @@ function renderMore() {
   const sel = (field, opts, cur) => `<select data-field="${field}">${opts.map(([v, l]) => `<option value="${v}" ${v === cur ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
   const wakeOk = 'wakeLock' in navigator;
   return `<header class="top"><button class="btn ghost sm" data-action="tab" data-v="today">‹ ${t('Today')}</button><h1>${t('Settings')}</h1></header>
-  ${setGroup('me', t('Me'), `${userName() ? esc(userName()) + ' · ' : ''}${p.age} · ${p.heightCm} cm · ${p.weightKg} kg`, `
+  ${setGroup('me', t('Me & health'), `${userName() ? esc(userName()) + ' · ' : ''}${p.age} · ${p.weightKg} kg${E.injuriesOf(state).length ? ' · 🩹 ' + E.injuriesOf(state).length : ''}`, `
     <label class="field">${t('Name')}<input type="text" class="txt" data-field="name" value="${esc(userName())}" placeholder="${t('Your name')}" autocomplete="given-name" maxlength="30"></label>
     <div class="prof">
       <label>${t('Age')}<input type="number" inputmode="numeric" class="num" data-field="prof" data-k="age" value="${p.age}"></label>
       <label>${t('Height (cm)')}<input type="number" inputmode="numeric" class="num" data-field="prof" data-k="heightCm" value="${p.heightCm}"></label>
       <label>${t('Weight (kg)')}<input type="number" inputmode="decimal" step="0.1" class="num" data-field="prof" data-k="weightKg" value="${p.weightKg}"></label>
       <label>${t('Sex')}${sel('prof-sex', [['', t('Not set')], ['m', t('Male')], ['f', t('Female')]], p.sex)}</label>
-    </div><p class="muted small">${t('Used only to estimate calories. Stays on this phone.')} ${infoBtn('me')}</p>`)}
-  ${setGroup('look', t('Appearance'), `${theme.name} · ${font.name.split(' (')[0]}`, `
+    </div><p class="muted small">${t('Used only to estimate calories. Stays on this phone.')} ${infoBtn('me')}</p>
+    <h4 class="set-h">🩹 ${t('Injuries & sensitive areas')} ${infoBtn('injury')}</h4>
+    ${injuryRows()}`)}
+  ${setGroup('plan', t('Training plan'), `${t('{n} days a week', { n: E.daysOf(state) })} · ${focusName()}`, `
+    <h4 class="set-h">${t('Days a week')} ${infoBtn('days')}</h4>
+    <div class="seg days">${[2, 3, 4, 5, 6].map(n => `<button class="${E.daysOf(state) === n ? 'on' : ''}" data-action="days" data-v="${n}">${n}</button>`).join('')}</div>
+    <div class="plan-chips">${pat.map((k, i) => `<span class="pchip ${kindOf(k)}"><small>${i + 1}</small>${tplName(k)}</span>`).join('')}</div>
+    ${E.daysOf(state) === 3 ? `<details class="sub-d"><summary>${t('Order of A, B and C')} <span class="muted small">${pat.join('-')}</span></summary>
+      ${E.PATTERN_PRESETS.map(pr => { const on = pr.join('') === pat.join('');
+        return `<button class="pat-opt ${on ? 'on' : ''}" data-action="pat-preset" data-v="${pr.join('')}">${patChips(pr)}<span class="muted small">${patNote(pr)}</span></button>`; }).join('')}
+      ${draft ? `<div class="pat-edit"><div class="pat-draft">${draft.length ? patChips(draft) : `<span class="muted small">${t('Tap A, B or C to build your order')}</span>`}</div>
+          <div class="actions">${ROTATION.map(k => `<button class="btn ghost sm pc-btn ${k}" data-action="pat-add" data-v="${k}">+ ${k}</button>`).join('')}<button class="btn ghost sm" data-action="pat-del">⌫</button></div>
+          <div class="actions"><button class="btn sm" data-action="pat-save" ${draft.length ? '' : 'disabled'}>${t('Save')}</button><button class="btn ghost sm" data-action="pat-cancel">${t('Cancel')}</button></div></div>`
+        : `<button class="btn ghost sm" data-action="pat-edit">✎ ${t('Make my own')}</button>`}
+      <p class="muted small">${ROTATION.map(k => `<b>${k}</b> ${tplName(k)}`).join(' · ')}</p></details>` : ''}
+    <h4 class="set-h">${t('Next workout')}</h4>
+    <label class="field">${sel('override', [['auto', t('Auto (in order)')], ...[...new Set(pat)].map(k => [k, tplName(k)])], s.nextOverride && pat.includes(s.nextOverride) ? s.nextOverride : 'auto')}</label>
+    <h4 class="set-h">${t('Focus area')} ${infoBtn('focus')}</h4>
+    <label class="field">${sel('focus', Object.keys(FOCUS_AREAS).map(k => [k, focusName(k)]), focusKey())}</label>
+    <p class="muted small">${t('The extra part of your workouts. The Core tab and the extra exercises in B and C (and on 1 h workouts) follow this choice.')}</p>
+    <h4 class="set-h">${t('Not in my gym')} <span class="muted small">${s.excluded.length || ''}</span></h4>
+    ${s.excluded.length ? s.excluded.map(id => `<div class="row"><span>${exName(id)}</span><button class="btn ghost sm" data-action="exclude" data-v="${id}">${t('Restore')}</button></div>`).join('') : `<p class="muted small">${t('Nothing excluded. Mark an exercise from its page or from the Swap sheet.')}</p>`}
+    <p class="muted small">${t('Started {d}', { d: fmtDate(s.startDate, { day: 'numeric', month: 'short', year: 'numeric' }) })} · ${t('Main lifts rotate after you have done that workout {n} times; accessories rotate every session.', { n: E.MAIN_BLOCK })} ${infoBtn('program')}</p>`)}
+  ${setGroup('workout', t('During a workout'), `${s.sound !== false ? '🔊' : '🔇'} · ${mmss(s.rest.main)} · ${s.keepAwake !== false ? '☀︎' : ''}`, `
+    <h4 class="set-h">${t('Rest times')} ${infoBtn('rest')}</h4>
+    ${restStep('main', t('Main lifts'))}${restStep('acc', t('Other exercises'))}${restStep('core', t('Core & holds'))}${restStep('between', t('Between exercises'))}
+    <label class="row toggle"><span>${t('Suggest light warm-up sets before the first exercise')}</span><input type="checkbox" data-field="warm-sets" ${s.warmSets !== false ? 'checked' : ''}></label>
+    <h4 class="set-h">${t('Sound')} ${infoBtn('screen')}</h4>
+    <label class="row toggle"><span><b>${t('Sounds')}</b><br><small class="muted">${t('Beeps and timer sounds. Your music keeps playing.')}</small></span><input type="checkbox" data-field="sound" ${s.sound !== false ? 'checked' : ''}></label>
+    ${s.sound !== false ? `<label class="row toggle"><span>${t('Rest countdown (3 beeps + end sound)')}</span><input type="checkbox" data-field="rest-sound" ${s.restSound !== false ? 'checked' : ''}></label>
+    <label class="field">${t('Sound at the end of a timer')}${sel('end-sound', sound.END_SOUNDS.map(k => [k, t(SOUND_NAMES[k])]), s.endSound || 'beeps')}</label>
+    <div class="row"><span class="muted small">${t('Hear how it sounds')}</span><button class="btn ghost sm" data-action="test-gong">🔔 ${t('Test')}</button></div>` : ''}
+    <h4 class="set-h">${t('Screen')}</h4>
+    <label class="row toggle"><span>${t('Keep screen on during a workout')}</span><input type="checkbox" data-field="awake" ${s.keepAwake !== false ? 'checked' : ''}></label>
+    ${wakeOk ? '' : `<p class="muted small">⚠️ ${t('This iPhone does not support it yet (needs iOS 18.4 or newer).')}</p>`}`)}
+  ${setGroup('look', t('Look & language'), `${theme.name} · ${LANGS.find(l => l.id === s.lang)?.name || 'English'}`, `
     <label class="field">${t('Theme')}${sel('look-theme', THEMES.map(x => [x.id, `${x.name} · ${t(x.note)}`]), s.theme)}</label>
     <label class="field">${t('Font')}${sel('look-font', FONTS.map(f => [f.id, f.name]), s.font)}</label>
-    <div class="font-sample">Chest Press · 3 × 10 · 42.5 kg<span>Aa 12</span></div>`)}
-  ${setGroup('lang', t('Language'), LANGS.find(l => l.id === s.lang)?.name || 'English', `
+    <div class="font-sample">Chest Press · 3 × 10 · 42.5 kg<span>Aa 12</span></div>
     <label class="field">${t('Language')}${sel('lang', LANGS.map(l => [l.id, l.name]), s.lang)}</label>
     <p class="muted small">${t('Exercise names and how-to tips stay in English.')}</p>`)}
-  ${setGroup('focus', t('Focus area'), focusName(), `
-    <label class="field">${t('Focus area')}${sel('focus', Object.keys(FOCUS_AREAS).map(k => [k, focusName(k)]), focusKey())}</label>
-    <p class="muted small">${t('The extra part of your workouts. The Core tab and the extra exercises in B and C (and on 1 h workouts) follow this choice.')} ${infoBtn('focus')}</p>`)}
-  ${setGroup('pattern', t('Workout pattern'), pat.join('-'), `
-    <p class="muted small">${t('The order your workouts come in.')} ${infoBtn('pattern')}</p>
-    ${E.PATTERN_PRESETS.map(pr => { const on = pr.join('') === pat.join('');
-      return `<button class="pat-opt ${on ? 'on' : ''}" data-action="pat-preset" data-v="${pr.join('')}">${patChips(pr)}<span class="muted small">${patNote(pr)}</span></button>`; }).join('')}
-    ${draft ? `<div class="pat-edit"><div class="pat-draft">${draft.length ? patChips(draft) : `<span class="muted small">${t('Tap A, B or C to build your order')}</span>`}</div>
-        <div class="actions">${ROTATION.map(k => `<button class="btn ghost sm pc-btn ${k}" data-action="pat-add" data-v="${k}">+ ${k}</button>`).join('')}<button class="btn ghost sm" data-action="pat-del">⌫</button></div>
-        <div class="actions"><button class="btn sm" data-action="pat-save" ${draft.length ? '' : 'disabled'}>${t('Save')}</button><button class="btn ghost sm" data-action="pat-cancel">${t('Cancel')}</button></div></div>`
-      : `<button class="btn ghost sm" data-action="pat-edit">✎ ${t('Make my own')}</button>`}
-    <p class="muted small">${ROTATION.map(k => `<b>${k}</b> ${tplName(k)}`).join(' · ')}</p>`)}
-  ${setGroup('rest', t('Rest & warm-up sets'), `${mmss(s.rest.main)} · ${mmss(s.rest.acc)} · ${mmss(s.rest.core)} · ${mmss(s.rest.between)}`, `
-    ${restStep('main', t('Main lifts'))}${restStep('acc', t('Other exercises'))}${restStep('core', t('Core & holds'))}${restStep('between', t('Between exercises'))}
-    <label class="row toggle"><span>${t('Rest sounds (3-2-1 beeps + bell)')}</span><input type="checkbox" data-field="rest-sound" ${s.restSound !== false ? 'checked' : ''}></label>
-    <label class="row toggle"><span>${t('Suggest light warm-up sets before the first exercise')}</span><input type="checkbox" data-field="warm-sets" ${s.warmSets !== false ? 'checked' : ''}></label>
-    <p class="muted small">${t('The rest timer starts when you tick a set.')} ${infoBtn('rest')}</p>`)}
-  ${setGroup('screen', t('Screen & sound'), `${s.sound !== false ? '🔊' : '🔇'} · ${s.keepAwake !== false ? t('Screen stays on') : t('Off')}`, `
-    <label class="row toggle"><span><b>${t('Sounds')}</b><br><small class="muted">${t('Beeps and timer sounds. Your music keeps playing.')}</small></span><input type="checkbox" data-field="sound" ${s.sound !== false ? 'checked' : ''}></label>
-    <label class="row toggle"><span>${t('Keep screen on during a workout')}</span><input type="checkbox" data-field="awake" ${s.keepAwake !== false ? 'checked' : ''}></label>
-    ${wakeOk ? '' : `<p class="muted small">⚠️ ${t('This iPhone does not support it yet (needs iOS 18.4 or newer).')}</p>`}
-    <label class="field">${t('Sound at the end of a timer')}${sel('end-sound', sound.END_SOUNDS.map(k => [k, t(SOUND_NAMES[k])]), s.endSound || 'beeps')}</label>
-    <div class="row"><span class="muted small">${t('Hear how it sounds')}</span><button class="btn ghost sm" data-action="test-gong">🔔 ${t('Test')}</button></div>
-    <p class="muted small">${t('No sound? Check the silent switch and the volume: the sounds mix with your music, so the silent switch mutes them.')} ${infoBtn('screen')}</p>`)}
-  ${setGroup('next', t('Next workout'), s.nextOverride ? `${s.nextOverride} · ${tplName(s.nextOverride)}` : t('Auto'), `
-    <div class="chips">${['auto', ...ROTATION].map(k => `<button class="pill ${(s.nextOverride || 'auto') === k ? 'on' : ''}" data-action="override" data-v="${k}">${k === 'auto' ? t('Auto (pattern)') : k + ' · ' + tplName(k)}</button>`).join('')}</div>`)}
-  ${setGroup('backup', t('Backup'), s.lastBackup ? fmtDate(s.lastBackup) : t('No backup yet'), `
+  ${setGroup('backup', t('Backup & data'), s.lastBackup ? fmtDate(s.lastBackup) : t('No backup yet'), `
     <div class="actions"><button class="btn" data-action="export">${t('Export backup')}</button>
     <label class="btn ghost">${t('Import backup')}<input type="file" accept="application/json,.json" data-field="import" hidden></label>${infoBtn('backup')}</div>
-    <p class="muted small" id="persist"></p>`)}
-  ${setGroup('gym', t('Not in my gym'), String(s.excluded.length), s.excluded.length ? s.excluded.map(id => `<div class="row"><span>${exName(id)}</span><button class="btn ghost sm" data-action="exclude" data-v="${id}">${t('Restore')}</button></div>`).join('') : `<p class="muted small">${t('Nothing excluded. Mark an exercise from its page or from the Swap sheet.')}</p>`)}
-  ${setGroup('program', t('Program'), t('Started {d}', { d: fmtDate(s.startDate, { day: 'numeric', month: 'short', year: 'numeric' }) }), `
-    <p class="muted small">${t('Main lifts rotate after you have done that workout {n} times; accessories rotate every session.', { n: E.MAIN_BLOCK })} ${infoBtn('program')}</p>`)}
-  ${setGroup('danger', t('Danger zone'), '', `<button class="btn danger" data-action="reset">${t('Erase all data')}</button>`)}
+    <p class="muted small" id="persist"></p>
+    <h4 class="set-h">${t('Danger zone')}</h4><button class="btn danger" data-action="reset">${t('Erase all data')}</button>`)}
   <p class="muted small center credits">${t('Animations: ExerciseDB media © Gym visual (gymvisual.com) · Photos: free-exercise-db (public domain) · Anatomy map: react-body-highlighter (MIT, © 2020 GV79) · Fonts: OFL.')}</p>`;
+}
+/** Kind of workout → colour class (A teal/orange, B legs, C violet). */
+const kindOf = (k) => (TEMPLATES[k]?.kind || k);
+const areaName = (id) => t(AREAS.find(a => a.id === id)?.name || id);
+/** Settings → Me & health: the areas you marked, and a list to add one. */
+function injuryRows() {
+  const list = E.injuriesOf(state);
+  const left = (area) => EXERCISES.filter(e => E.hurts(e.id, { settings: { ...state.settings, excluded: [], injuries: list.filter(x => x.area === area) } }).length).map(e => e.id);
+  const rows = list.map(x => { const out = left(x.area);
+    return `<div class="inj"><div class="inj-top"><b>${areaName(x.area)}</b><button class="btn ghost sm" data-action="inj-del" data-v="${x.area}" aria-label="${t('Remove')}">✕</button></div>
+      <div class="seg sm"><button class="${x.kind !== 'temp' ? 'on' : ''}" data-action="inj-kind" data-v="${x.area}" data-k="perm">${t('Permanent')}</button><button class="${x.kind === 'temp' ? 'on' : ''}" data-action="inj-kind" data-v="${x.area}" data-k="temp">${t('Temporary')}</button></div>
+      <div class="seg sm"><button class="${!x.strict ? 'on' : ''}" data-action="inj-strict" data-v="${x.area}" data-k="0">${t('Avoid heavy load')}</button><button class="${x.strict ? 'on' : ''}" data-action="inj-strict" data-v="${x.area}" data-k="1">${t('Avoid any load')}</button></div>
+      <details class="sub-d"><summary>${t('{n} exercises left out', { n: out.length })}</summary><p class="muted small">${out.map(exName).join(' · ') || '–'}</p></details>
+      ${x.kind === 'temp' ? `<p class="muted small">${t('The app asks again after {n} workouts whether it is better.', { n: E.INJURY_CHECK })}</p>` : ''}</div>`; }).join('');
+  const free = AREAS.filter(a => !list.some(x => x.area === a.id));
+  return `${rows || `<p class="muted small">${t('Mark an area and the app stops suggesting exercises that put a lot of stress on it. Exercises that only use it lightly stay (for example holding a dumbbell with a straight wrist).')}</p>`}
+    ${free.length ? `<label class="field"><select data-field="inj-add"><option value="">+ ${t('Add an area…')}</option>${free.map(a => `<option value="${a.id}">${t(a.name)}</option>`).join('')}</select></label>` : ''}`;
 }
 const SOUND_NAMES = { beeps: 'Timer beeps (beep-beep-beep-beeep)', bell: 'Boxing bell (ding-ding-ding)', chime: 'Soft chime' };
 function patNote(p) {
@@ -859,7 +954,15 @@ function tipBody(k) {
   const coreN = pv.items.filter(i => i.block === 'core').length;
   const T = {
     today: [t('Today'), `<p>${t('Warm-up · {m} exercises{c} · finisher · about {d} min.', { d: E.durationOf(state), m: pv.items.filter(i => i.block !== 'finisher').length, c: coreN ? ' ' + t('(incl. {n} core)', { n: coreN }) : '' })}</p>
-      <p>${t('Phase 1 (sessions 1–15): 5 exercises · Phase 2 (16–30): 6 · Phase 3 (31+): 7.')}</p><p>${t('The order of your workouts is set in Settings → Workout pattern.')}</p>`],
+      <p>${t('Phase 1 (sessions 1–15): 5 exercises · Phase 2 (16–30): 6 · Phase 3 (31+): 7.')}</p><p>${t('How many days a week and the order of your workouts are set in Settings → Training plan.')}</p>`],
+    days: [t('Days a week'), `<p>${t('Pick how often you can train. The app builds a balanced week from it, like well-known programs do:')}</p>
+      <ul class="tips"><li>${t('<b>2 days:</b> full body twice (every muscle twice a week).')}</li><li>${t('<b>3 days:</b> A Chest + Back · B Legs + Core · C Shoulders + Arms, each with a short full-body finisher.')}</li>
+      <li>${t('<b>4 days:</b> upper body / legs, twice.')}</li><li>${t('<b>5 days:</b> push · pull · legs · upper · legs.')}</li><li>${t('<b>6 days:</b> push · pull · legs, twice.')}</li></ul>
+      <p>${t('Each muscle gets about 10 or more hard sets a week, with about 2 days between workouts for the same muscles. Your weights and history stay: progress is kept per exercise.')}</p>`],
+    injury: [t('Injuries & sensitive areas'), `<p>${t('Every exercise has a list of the body areas it stresses: high (the area carries the weight or moves under it) or some (the area works or holds still).')}</p>
+      <p>${t('<b>Avoid heavy load</b> leaves out only the exercises with high stress on that area. <b>Avoid any load</b> also leaves out the ones that use it a little.')}</p>
+      <p>${t('<b>Temporary:</b> after {n} workouts the app asks whether it is better, and brings the exercises back when it is.', { n: E.INJURY_CHECK })}</p>
+      <p>${t('This is a simple guide, not medical advice. If something hurts, stop and ask a doctor or physiotherapist.')}</p>`],
     bodysets: [t('Sets per muscle'), `<p>${t('A set counts 1 for the main muscle and ½ for a helping muscle.')}</p><p>${t('About 4 sets a week is enough for a muscle to start growing. Around 10 gives more, after that each extra set adds less.')}</p>`],
     bodyrest: [t('Rest'), `<p>${t('A simple estimate from your last workouts: about 2 days for the upper body and belly, about 3 days for the legs, 1 day after only a little work.')}</p><p>${t('It cannot know how you slept or feel. If a muscle still hurts, give it more time.')}</p>`],
     warmsets: [t('Light warm-up sets'), `<p>${t('Two light sets prepare the muscles and joints for the first heavy exercise: 6 reps at about 40% and 80% of your weight.')}</p><p>${t('They are not counted in your records or totals. You can turn them off in Settings → Rest & warm-up sets.')}</p>`],
@@ -988,6 +1091,7 @@ function render() {
   document.body.classList.toggle('noscroll', !!view.sheet || !!hold.uid);
   if (view.tab === 'more' && !view.detail) showPersist();
   $app.querySelectorAll('[data-swipe]').forEach(el => { if (view.slide[el.dataset.swipe] && !el.scrollLeft) el.scrollLeft = el.scrollWidth; });
+  { const dp = $app.querySelector('.done-pages'); if (dp && view.sumPage && !dp.scrollLeft) dp.scrollLeft = dp.clientWidth * view.sumPage; }
   hydrate($app);
   hydrate3d($app);
   tickRest();
@@ -1016,7 +1120,12 @@ document.addEventListener('toggle', (e) => {
 }, true);
 // swipe carousel: remember which slide is showing and update the dots
 document.addEventListener('scroll', (e) => {
-  const el = e.target; if (!el.dataset || !el.dataset.swipe) return;
+  const el = e.target;
+  if (el.classList && el.classList.contains('done-pages')) { // summary pages: move the dot
+    const i = Math.round(el.scrollLeft / Math.max(1, el.clientWidth)); if (i === (view.sumPage || 0)) return; view.sumPage = i;
+    document.querySelectorAll('#sum-dots button').forEach((b, j) => b.classList.toggle('on', j === i)); return;
+  }
+  if (!el.dataset || !el.dataset.swipe) return;
   const on = el.scrollLeft > el.clientWidth / 2 ? 1 : 0; const key = el.dataset.swipe;
   if ((view.slide[key] || 0) === on) return;
   view.slide[key] = on;
@@ -1349,7 +1458,7 @@ const actions = {
       if (a.warmup?.startAt && !a.warmup.endAt) finishWarm(a.warmup, Date.now());
       const events = E.finishSession(a, state);
       await db.putSession(a); await saveMeta();
-      view.summary = { sess: a, events }; view.openUid = null; view.sel = null; view.pr = null; stopRest(); hold.uid = null; window.scrollTo(0, 0);
+      view.sumPage = 0; view.summary = { sess: a, events }; view.openUid = null; view.sel = null; view.pr = null; stopRest(); hold.uid = null; window.scrollTo(0, 0);
       setTimeout(confetti, 120);
     }, false, { label: t("Discard, don't save"), fn: () => actions.discard() });
   },
@@ -1358,7 +1467,9 @@ const actions = {
     const a = E.active(state); if (!a) return;
     state.sessions = state.sessions.filter(s => s !== a); await db.deleteSession(a.id); view.openUid = null; view.sel = null; view.pr = null; view.slide = {}; stopRest(); hold.uid = null;
   }, true),
-  'close-summary': () => { view.summary = null; },
+  'close-summary': () => { view.summary = null; view.sumPage = 0; },
+  'share-stats': () => shareStats(),
+  'sum-page': (v) => { const el = document.querySelector('.done-pages'); if (el) el.scrollTo({ left: el.clientWidth * +v, behavior: 'smooth' }); },
   'hist-mode': (v) => { view.histMode = v; },
   sess: (v) => { view.scrolls = [window.scrollY]; view.detail = { type: 'session', id: v }; window.scrollTo(0, 0); },
   ex: (v) => { view.scrolls = view.detail ? [...view.scrolls, window.scrollY] : [window.scrollY]; view.prevDetail = view.detail; view.detail = { type: 'ex', id: v }; view.sheet = null; window.scrollTo(0, 0); },
@@ -1374,6 +1485,14 @@ const actions = {
   'pat-save': async () => { if (!view.patDraft?.length) return; E.setPattern(view.patDraft, state); state.settings.nextOverride = null; view.patDraft = null; await saveMeta(); },
   'rest-set': async (v, el) => { const r = state.settings.rest; const k = el.dataset.k; r[k] = Math.min(600, Math.max(15, (+r[k] || 60) + +v)); await saveMeta(); },
   override: async (v) => { state.settings.nextOverride = v === 'auto' ? null : v; await saveMeta(); },
+  pick: (v) => { view.pick = v; },
+  days: async (v) => { E.setDays(state, +v); view.pick = null; await saveMeta(); },
+  'inj-del': async (v) => { state.settings.injuries = E.injuriesOf(state).filter(x => x.area !== v); await saveMeta(); },
+  'inj-kind': async (v, el) => { const x = E.injuriesOf(state).find(i => i.area === v); if (x) { x.kind = el.dataset.k; x.at = E.strengthDone(state).length; } await saveMeta(); },
+  'inj-strict': async (v, el) => { const x = E.injuriesOf(state).find(i => i.area === v); if (x) x.strict = el.dataset.k === '1'; await saveMeta(); },
+  // "Is it better?" for a temporary injury after 10 workouts
+  'inj-healed': async (v) => { state.settings.injuries = E.injuriesOf(state).filter(x => x.area !== v); await saveMeta(); toast(t('Great! Exercises for your {x} are back in the plan.', { x: areaName(v).toLowerCase() })); },
+  'inj-notyet': async (v) => { const x = E.injuriesOf(state).find(i => i.area === v); if (x) x.at = E.strengthDone(state).length; await saveMeta(); },
   export: async () => {
     const data = { app: 'gymapp', version: 1, exportedAt: new Date().toISOString(), sessions: state.sessions, settings: state.settings, core: state.core, notes: state.notes };
     const name = `gym-backup-${E.localDay()}.json`;
@@ -1439,6 +1558,25 @@ document.addEventListener('touchend', () => {
   if (drag.grab && dy > 6) drag.noTap = Date.now();
 });
 
+// Swipes: from the left edge to the right = back (like iOS). In a workout, swipe left / right on the set area = next / previous exercise.
+const sw = { on: false };
+document.addEventListener('touchstart', (e) => {
+  sw.on = false; if (e.touches.length !== 1 || view.sheet || drag.on) return;
+  const tg = e.target; const x = e.touches[0].clientX, y = e.touches[0].clientY;
+  if (tg.closest?.('#sheet, input, textarea, select, canvas, .swipe, .fx-chips, .done-pages, .tpl-cards, .w-machines, .rest-ring')) return;
+  const edge = x < 28; const inWork = !!tg.closest?.('#fx-top, #fx-work, #fx-info, #fx-note, #fx-dock');
+  if (!edge && !inWork) return;
+  Object.assign(sw, { on: true, x, y, edge, inWork, t: Date.now() });
+}, { passive: true });
+document.addEventListener('touchend', (e) => {
+  if (!sw.on) return; sw.on = false;
+  const p = e.changedTouches[0]; const dx = p.clientX - sw.x, dy = p.clientY - sw.y;
+  if (Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 1.8 || Date.now() - sw.t > 1200) return;
+  const arrows = document.querySelectorAll('.fx-arrow');
+  if (arrows.length === 2 && (sw.inWork || sw.edge)) { const b = arrows[dx < 0 ? 1 : 0]; if (!b.disabled) b.click(); return; }
+  if (sw.edge && dx > 0) { const b = $app.querySelector('header [data-action="back"], header [data-action="tab"][data-v="today"]'); if (b) b.click(); }
+}, { passive: true });
+
 document.addEventListener('input', (e) => {
   const el = e.target; const f = el.dataset.field;
   if (!f) return;
@@ -1473,6 +1611,8 @@ document.addEventListener('change', async (e) => {
   if (f === 'pick-tpl') { view.pick = el.value; render(); return; }
   if (f === 'addmain-group') { if (view.sheet) view.sheet.group = el.value; render(); return; }
   if (f === 'warm-machine') { const w = E.active(state)?.warmup; if (w) { w.exId = el.value; if (el.value !== 'treadmill') delete w.incline; saveActiveSoon(); render(); } return; }
+  if (f === 'override') { state.settings.nextOverride = el.value === 'auto' ? null : el.value; view.pick = null; await saveMeta(); render(); return; }
+  if (f === 'inj-add') { if (el.value) { state.settings.injuries = [...E.injuriesOf(state), { area: el.value, kind: 'perm', strict: false, at: E.strengthDone(state).length }]; await saveMeta(); } render(); return; }
   if (f === 'focus') { state.settings.focus = el.value; await saveMeta(); render(); return; }
   if (f === 'sound') { state.settings.sound = el.checked; sound.setEnabled(el.checked); await saveMeta(); if (el.checked) { sound.unlock(); sound.beep(); } render(); return; }
   if (f === 'rest-sound') { state.settings.restSound = el.checked; await saveMeta(); render(); return; }

@@ -37,7 +37,8 @@ Gym Log is a personal gym training app. It is a plain-JavaScript PWA with no bui
 | `js/app.js` | All screens, rendering, actions and event handlers (~87 KB). Uses `data-action` for clicks and `data-field` for inputs. |
 | `js/engine.js` | Training logic with no DOM: building sessions, rotation, progression, the core ladder, calories, backup validation. Covered by the tests. |
 | `js/db.js` | IndexedDB wrapper: get/set kv, sessions, and an atomic `replaceAll` used by backup import. |
-| `js/data/program.js` | Workout templates A/B/C, `CORE`, `FOCUS`, finisher, core skills and ladders, warm-up machines, shoulder prep, focus areas, durations. |
+| `js/data/joints.js` | `AREAS` (neck, shoulder, elbow, wrist, hand/grip, upper back, lower back, hip, knee, ankle) and `LOAD`: for every exercise the areas it stresses, 2 = high, 1 = some. `loadOf(exId, area)`. A new exercise needs a line here (a test checks it). |
+| `js/data/program.js` | Workout templates A/B/C and the extra templates for other weeks (F1/F2 full body, U1/U2 upper, L2 legs, PU push, PL pull; `kind` = colour A/B/C), `DAY_PLANS` (days a week → order), `STRENGTH` (all strength templates), `CORE`, `FOCUS`, finisher, core skills and ladders, warm-up machines, shoulder prep, focus areas, durations. |
 | `js/data/exercises.js` | Exercise library: name, equipment, group, muscles, wrist and shoulder load, weight step, image id, tips. |
 | `js/data/anatomy.js`, `js/musclemap.js` | Muscle map drawing. |
 | `js/gifplayer.js` | Animated exercise images from the free-exercise-db. |
@@ -54,7 +55,7 @@ Gym Log is a personal gym training app. It is a plain-JavaScript PWA with no bui
 | `js/sound.js` | Web Audio beeps, bell and chime. Sets `navigator.audioSession.type = 'ambient'` so the sounds mix with music in other apps (Spotify) instead of pausing it; the silent switch mutes them. Never use speechSynthesis: speaking pauses other audio on iPhone. `countdown()` puts the 3 rest beeps and the end sound on the audio clock. `setEnabled()` = Settings → Sounds (`settings.sound`). |
 | `js/theme.js` | Themes (`sand` is the default, `ember` is dark) and fonts. |
 | `js/chart.js` | Small line chart for progress. |
-| `tests/engine.test.js` | Unit tests for the engine (34 tests). |
+| `tests/engine.test.js` | Unit tests for the engine (45 tests). |
 | `css/app.css` | All styles. Themes switch with `[data-theme="..."]`. |
 | `fonts/`, `icons/` | Local font files and app icons. |
 
@@ -62,12 +63,15 @@ Gym Log is a personal gym training app. It is a plain-JavaScript PWA with no bui
 
 **Today tab**
 - Greeting by time of day: "Good morning / afternoon / evening, <name>". The name is set in Settings → Me. It is optional and defaults to "Çayan".
-- Hero card showing "Training N", the workout name, a Start button, a duration choice (30 / 45 / 60 min) and a "Choose another workout" dropdown.
-- Today's plan with thumbnails, plus small stats.
+- Hero card: "Training N", the workout name, number of exercises/sets/minutes, a small body map of the muscles, 4 small move pictures, Start, duration (30 / 45 / 60 min).
+- "Or pick another workout": one card per workout in the week plan (name + small body map, `data-action="pick"`).
+- Stats: this week done / goal, 🔥 week streak (`E.weekGoal`: weeks in a row with your number of workouts, Monday–Sunday), sessions. Then today's plan.
+- A banner asks about a temporary injury after `INJURY_CHECK = 10` strength workouts.
 
 **Rotation and program**
 - Workouts are A Chest + Back, B Legs + Core and C Shoulders + Arms.
-- The workout pattern is set in Settings (`settings.pattern`, with `patternPos`).
+- Days a week (`settings.days`, 2–6, default 3; optional): 2 = full body ×2, 3 = A/B/C (the pattern from `settings.pattern`, with `patternPos`), 4 = upper/legs ×2, 5 = push/pull/legs/upper/legs, 6 = push/pull/legs ×2 (from StrengthLog's split guide, ~10+ hard sets per muscle a week). Changing days keeps all history; progress is per exercise.
+- Injuries (`settings.injuries`, optional list of `{area, kind: 'perm'|'temp', strict, at}`): `E.hurts()` leaves out exercises with high load on the area (strict: any load). Not the equipment: holding a dumbbell with a straight wrist is fine. `at` = strength workouts done when it was added. Never put the owner's own injuries into code, defaults or tests: the repo is public, the user picks them in the app.
 - Main lifts stay the same for `MAIN_BLOCK = 4` occurrences, then rotate. Accessories rotate every session.
 - Phases are based on the number of strength sessions done:
   - Phase 1 (fewer than 15 sessions): 5 exercises.
@@ -83,7 +87,7 @@ Gym Log is a personal gym training app. It is a plain-JavaScript PWA with no bui
 
 **During a workout**
 - Warm-up card:
-  - The machine is picked from a dropdown. The treadmill is the default, unless it is excluded.
+  - The machine is picked from small picture buttons (`warm-machine`). The treadmill is the default, unless it is excluded.
   - The timer runs in Free or Timed mode.
   - After stopping (or with "Done without the timer?"), time, distance in km and incline % (treadmill only) can be typed or changed. From these the app shows speed, pace and kcal. Distance changes kcal on the bike, recumbent bike, rower and cross trainer too (`E.warmMet`). The stair climber has no distance.
   - A past workout's warm-up can be edited in History (✎ Edit).
@@ -104,7 +108,8 @@ Gym Log is a personal gym training app. It is a plain-JavaScript PWA with no bui
 - The last 2 previous sessions are shown below the sets.
 - Other tabs are locked until the workout is finished or discarded.
 - The screen stays on through the Wake Lock (iOS 18.4+ for home-screen apps).
-- The finished screen shows colourful stat cards and confetti.
+- The finished screen: pages you swipe sideways (Today, Progress, Fun facts, Streak; 3–4 cards each), dots, confetti, and Share (a 1080×1350 picture through `navigator.share`, text or clipboard as fallback).
+- Swipes: from the left edge to the right = Back (header back button). In a workout, swiping left/right on the set area = next/previous exercise (same as the arrows); the picture/muscle swipe, inputs and sheets are left out.
 
 **Progression**
 - Progression is gentle, following the ACSM 2-for-2 idea. Weight goes up only after the top of the rep range is reached at the same weight in 2 sessions in a row.
@@ -122,16 +127,12 @@ Gym Log is a personal gym training app. It is a plain-JavaScript PWA with no bui
 **Other tabs and settings**
 - History: a calendar and a list of past sessions.
 - Library: all exercises with tips and the muscle map.
-- Settings: an accordion where only one section is open at a time. Sections:
-  - Me (name, age, height, weight, sex)
-  - Appearance
-  - Language (English / Türkçe)
-  - Focus area
-  - Workout pattern
-  - Rest times
-  - Screen & sound
-  - Backup export / import
-  - Program info
+- Settings: an accordion where only one section is open at a time, 5 groups (keep it at 5–6):
+  - Me & health (name, profile, injuries)
+  - Training plan (days a week, order, next workout, focus, not in my gym, program info)
+  - During a workout (rest times, warm-up sets, sounds, screen)
+  - Look & language
+  - Backup & data
 - Tab order: Today, Core (focus), Library, History, Settings.
 - Workout screen (`sessionParts`, `FX`): one exercise and one set at a time, big weight/reps with − / +, one main button in `#fx-dock`, rest timer inside the page.
   The bar on top has one segment for the warm-up and one per exercise, coloured by block (`--bwarm/--bmain/--bcore/--bfin`).

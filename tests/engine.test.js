@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import * as E from '../js/engine.js';
 import * as B from '../js/body.js';
 import { TEMPLATES } from '../js/data/program.js';
+import { EX } from '../js/data/exercises.js';
 
 const freshState = () => ({ sessions: [], settings: E.DEFAULT_SETTINGS(), core: E.DEFAULT_CORE(), notes: {} });
 
@@ -441,4 +442,59 @@ test('warm-up kcal: the distance counts on the bike, rower and cross trainer too
   assert.equal(E.warmupStats({ ...base, exId: 'bike' }).kcal, E.warmupStats({ ...base, exId: 'bike', km: 0 }).kcal);
   // the treadmill keeps the ACSM equations
   assert.ok(E.warmupStats({ ...base, exId: 'treadmill', km: 1 }).kmh === 6);
+});
+
+test('days a week: 3 = the classic A/B/C; other choices rotate their own balanced plan; history stays', () => {
+  const st = freshState();
+  assert.deepEqual(E.patternOf(st), ['A', 'B', 'C']); assert.equal(E.daysOf(st), 3);
+  doSession(st, 'A'); doSession(st, 'B');
+  const before = JSON.stringify(st.sessions);
+  E.setDays(st, 4); assert.equal(E.nextTemplate(st), 'U2'); // the last one was B (legs), so it goes on after it
+  const seen = []; for (let i = 0; i < 8; i++) { const k = E.nextTemplate(st); seen.push(k); doSession(st, k); }
+  assert.deepEqual(seen, ['U2', 'L2', 'U1', 'B', 'U2', 'L2', 'U1', 'B']);
+  assert.equal(JSON.stringify(st.sessions.slice(0, 2)), before);
+  for (const n of [2, 5, 6]) { E.setDays(st, n); const s = E.buildSession(E.nextTemplate(st), st); assert.ok(s.items.length >= 5, n + ' days: a full workout'); assert.ok(s.number > 10); }
+  E.setDays(st, 3); assert.ok(['A', 'B', 'C'].includes(E.nextTemplate(st)));
+  // every muscle group is trained in each weekly plan
+  for (const n of [2, 3, 4, 5, 6]) {
+    E.setDays(st, n); const groups = new Set();
+    for (const k of E.patternOf(st)) for (const it of E.buildSession(k, st).items) groups.add(EX[it.exId].group);
+    for (const g of ['Chest', 'Back', 'Legs', 'Shoulders', 'Arms', 'Core']) assert.ok(groups.has(g), `${n} days: ${g}`);
+  }
+});
+
+test('injuries: only exercises that load the area a lot are left out (holding a dumbbell is fine for the wrist)', () => {
+  const st = freshState();
+  st.settings.injuries = [{ area: 'wrist', kind: 'perm' }];
+  assert.ok(E.isOut('ez_curl', st)); assert.ok(E.isOut('lat_pulldown_underhand', st));
+  assert.ok(!E.isOut('db_hammer_curl', st)); assert.ok(!E.isOut('db_lateral', st)); assert.ok(!E.isOut('goblet_squat', st));
+  for (const k of ['A', 'B', 'C']) for (let o = 0; o < 6; o++) { const s = E.buildSession(k, st); for (const it of s.items) assert.equal(E.hurts(it.exId, st).length, 0, it.exId); doSession(st, k); }
+  // strict: any load on it
+  st.settings.injuries = [{ area: 'wrist', kind: 'perm', strict: true }];
+  assert.ok(E.isOut('chest_press_machine', st)); assert.ok(!E.isOut('pec_deck', st));
+  // knee: the session still has legs work that is easy on the knee
+  st.settings.injuries = [{ area: 'knee', kind: 'temp', at: E.strengthDone(st).length }];
+  const b = E.buildSession('B', st); assert.ok(b.items.every(it => !E.hurts(it.exId, st).length)); assert.ok(b.items.some(it => EX[it.exId].group === 'Legs'));
+  assert.equal(E.injuriesToCheck(st).length, 0);
+  for (let i = 0; i < 10; i++) doSession(st, E.nextTemplate(st));
+  assert.equal(E.injuriesToCheck(st).length, 1);
+  // alternatives never offer a move that hurts
+  st.settings.injuries = [{ area: 'elbow', kind: 'perm' }];
+  const it = E.buildSession('C', st).items.find(i => i.block === 'main');
+  assert.ok(E.alternatives(it, st).every(id => !E.hurts(id, st).length));
+});
+
+test('week goal and streak: weeks in a row with your number of workouts', () => {
+  const st = freshState(); st.settings.days = 2;
+  const add = (daysAgo) => { const s = E.buildSession('F1', st); s.status = 'done'; s.date = new Date(Date.now() - daysAgo * 86400000).toISOString(); st.sessions.push(s); };
+  const now = new Date(); const dow = (now.getDay() + 6) % 7; // days since Monday
+  add(dow + 1); add(dow + 3); add(dow + 8); add(dow + 9); // 2 weeks before this one: 2 each
+  let g = E.weekGoal(st); assert.equal(g.goal, 2); assert.equal(g.done, 0); assert.equal(g.streak, 2);
+  add(0); add(0); g = E.weekGoal(st); assert.equal(g.done, 2); assert.equal(g.streak, 3);
+});
+
+test('every exercise has a body-area load entry', async () => {
+  const { LOAD, AREAS } = await import('../js/data/joints.js');
+  const ids = new Set(AREAS.map(a => a.id));
+  for (const e of Object.values(EX)) { assert.ok(LOAD[e.id], `missing LOAD for ${e.id}`); for (const [k, v] of Object.entries(LOAD[e.id])) { assert.ok(ids.has(k), `${e.id}: unknown area ${k}`); assert.ok(v === 1 || v === 2); } }
 });

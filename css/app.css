@@ -608,3 +608,81 @@ b.ss { color: var(--accent); }
 .h-warm .row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .h-warm .wfields { grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); }
 .h-warm .wstats { margin-top: 6px; }
+
+/* ───── round 29: Today ───── */
+.today-top { padding: 22px 4px 18px; }
+.tt-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; }
+.tt-row .sub { margin: 0; }
+.today-top h1.greet { font-size: clamp(22px, 6.6vw, 30px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin: 0; }
+.hero.A, .tpl-card.A, .pchip.A { --t: var(--ta); } .hero.B, .tpl-card.B, .pchip.B { --t: var(--tb); } .hero.C, .tpl-card.C, .pchip.C { --t: var(--tc); }
+.hero { margin-top: 6px; position: relative; overflow: hidden; }
+.hero::before { content: ''; position: absolute; inset: 0 0 auto 0; height: 4px; background: var(--t, var(--accent)); }
+.hero-head { display: flex; gap: 10px; align-items: flex-start; justify-content: space-between; }
+.hero-head > div:first-child { min-width: 0; flex: 1; }
+.hero-head .hero-meta { margin-bottom: 0; }
+.hero-map { flex: none; width: 92px; }
+.hero-map .musclemap, .tpl-map .musclemap { max-height: none; }
+.hero-moves { display: flex; gap: 8px; align-items: center; margin: 14px 0; }
+.hero-moves .anim.mini { width: 56px; height: 56px; flex: none; border-radius: 14px; }
+.more-n { width: 56px; height: 56px; border-radius: 14px; display: grid; place-items: center; background: var(--card2); color: var(--muted); font-weight: 700; }
+.sec-h { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 20px 4px 8px; }
+.tpl-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; margin-bottom: 14px; }
+.tpl-card { appearance: none; border: 1px solid var(--line); background: var(--card); color: var(--text); border-radius: 16px; padding: 10px 8px 8px; display: flex; flex-direction: column; align-items: center; gap: 4px; cursor: pointer; position: relative; overflow: hidden; font: inherit; text-align: center; }
+.tpl-card::before { content: ''; position: absolute; inset: 0 0 auto 0; height: 3px; background: var(--t, var(--accent)); }
+.tpl-card .musclemap { width: 64px; }
+.tpl-card b { font-size: 13px; line-height: 1.2; }
+.tpl-card small { font-size: 11px; color: var(--t, var(--accent)); font-weight: 700; }
+.tpl-card.on { border-color: var(--t, var(--accent)); box-shadow: 0 0 0 2px var(--t, var(--accent)) inset; }
+.tpl-card:active { transform: scale(.97); }
+.stats b small { font-size: 14px; color: var(--muted); font-weight: 600; }
+.inj-ask .actions { display: flex; gap: 8px; margin-top: 10px; }
+
+/* ───── round 29: Settings ───── */
+.set-h { font-size: 13px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; margin: 18px 0 8px; display: flex; align-items: center; gap: 6px; }
+.set-body > .set-h:first-child { margin-top: 4px; }
+.sub-d { margin: 6px 0; } .sub-d summary { cursor: pointer; font-size: 14px; padding: 6px 0; color: var(--text); }
+.seg.days button { font-size: 17px; font-weight: 800; }
+.plan-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 8px; }
+.pchip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px 6px 6px; border-radius: 999px; background: var(--card2); font-size: 13px; font-weight: 600; border-left: 3px solid var(--t, var(--accent)); }
+.pchip small { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; background: var(--t, var(--accent)); color: var(--on-t); font-size: 11px; font-weight: 800; }
+.inj { background: var(--card2); border-radius: 14px; padding: 10px 12px; margin-bottom: 8px; }
+.inj-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.inj .seg { margin-bottom: 6px; background: var(--card); }
+.inj .seg button.on { background: var(--accent); color: var(--on-accent); }
+
+/* ───── round 29: warm-up ───── */
+.w-machines { display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 8px; margin-bottom: 12px; }
+.w-mach { appearance: none; border: 1px solid var(--line); background: var(--card); color: var(--text); border-radius: 14px; padding: 8px 4px 6px; display: flex; flex-direction: column; align-items: center; gap: 4px; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; line-height: 1.15; text-align: center; }
+.w-mach .anim.mini { width: 46px; height: 46px; border-radius: 10px; }
+.w-mach.on { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent) inset; }
+.w-card { background: var(--card); border-radius: 18px; padding: 12px; text-align: center; }
+.w-card .seg { background: var(--card2); }
+.w-time { display: flex; align-items: center; justify-content: center; gap: 18px; padding: 14px 0 4px; }
+.w-time b { font-size: 56px; font-weight: 800; letter-spacing: -.03em; font-variant-numeric: tabular-nums; line-height: 1; }
+.w-time b small { font-size: 18px; color: var(--muted); margin-left: 4px; font-weight: 700; }
+.w-time .btn { width: 52px; height: 52px; border-radius: 50%; font-size: 24px; padding: 0; }
+.w-hint { color: var(--muted); font-size: 13px; margin: 6px 0 2px; }
+.link-btn { appearance: none; background: none; border: 0; color: var(--accent); font: inherit; font-size: 14px; font-weight: 600; padding: 12px 4px; cursor: pointer; display: block; margin: 4px auto 0; }
+
+/* ───── round 29: summary pages ───── */
+.done-pages { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; gap: 12px; margin: 0 -14px; padding: 0 14px; scrollbar-width: none; overscroll-behavior-x: contain; }
+.done-pages::-webkit-scrollbar { display: none; }
+.done-page { flex: 0 0 100%; scroll-snap-align: center; scroll-snap-stop: always; }
+.done-page h3 { margin: 0 4px 8px; font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.done-page .done-cards { margin-bottom: 0; }
+.done-page .done-card { padding: 13px 16px; }
+.done-page .done-card b { font-size: 32px; }
+.done-dots { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 12px 0 14px; }
+.done-dots button { width: 8px; height: 8px; border-radius: 4px; border: 0; padding: 0; background: var(--line); transition: width .25s, background .25s; cursor: pointer; }
+.done-dots button.on { width: 22px; background: var(--accent); }
+.done-dots span { margin-left: 6px; }
+.done-actions { display: flex; gap: 10px; } .done-actions .btn.big { flex: 1; margin: 0; } .done-actions .btn.ghost { flex: none; }
+
+/* ───── round 29: muscle map labels beside the figures (whole body stays visible) ───── */
+.mm-wrap { position: relative; }
+.mm-heads { position: absolute; top: 8px; left: 10px; right: 10px; display: flex; justify-content: space-between; margin: 0; pointer-events: none; font-size: 10px; }
+/* warm-up: smaller picture, one row of machines you can scroll, so the timer card is in view */
+#fx-ex .fx-warm-img .anim.large { height: clamp(140px, calc(var(--fx-media) - 70px), 240px); }
+.w-machines { display: flex; overflow-x: auto; scrollbar-width: none; gap: 8px; margin: 0 0 12px; padding: 2px 1px; scroll-snap-type: x proximity; }
+.w-machines::-webkit-scrollbar { display: none; }
+.w-mach { flex: 0 0 82px; scroll-snap-align: start; }

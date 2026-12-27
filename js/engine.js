@@ -1,6 +1,7 @@
 // Program engine: picks today's workout, rotates exercises, calculates targets, runs the core ladder.
 import { EX, EXERCISES } from './data/exercises.js';
-import { TEMPLATES, ROTATION, FINISHER, WARMUP_MACHINES, CORE_SKILLS, CORE_ORDER, CORE_EXTRAS, CORE_TEMPLATE, FOCUS_AREAS, FOCUS_SET, FOCUS_TEMPLATE } from './data/program.js';
+import { AREAS, loadOf } from './data/joints.js';
+import { TEMPLATES, ROTATION, DAY_PLANS, STRENGTH, FINISHER, WARMUP_MACHINES, CORE_SKILLS, CORE_ORDER, CORE_EXTRAS, CORE_TEMPLATE, FOCUS_AREAS, FOCUS_SET, FOCUS_TEMPLATE } from './data/program.js';
 
 export const todayISO = () => new Date().toISOString();
 const uid = () => Math.random().toString(36).slice(2, 10);
@@ -32,7 +33,30 @@ export const DEFAULT_SETTINGS = () => ({
 // The order of workouts, e.g. A-B-C or A-C-A-C-B (fewer leg days). patternPos = the place of the NEXT workout.
 // When patternPos isn't saved yet (older versions), it is worked out from your last workout, exactly like before.
 export const PATTERN_PRESETS = [['A', 'B', 'C'], ['A', 'C', 'B'], ['A', 'C', 'A', 'C', 'B'], ['A', 'B', 'A', 'C'], ['A', 'C', 'A', 'C', 'B', 'A', 'C', 'A', 'C', 'B']];
+/**
+ * This week's workouts against your goal (days a week), and the streak: weeks in a row that reached the goal.
+ * The week runs Monday to Sunday (local time). This week counts once it reaches the goal; until then the streak
+ * is the weeks before, so it never drops in the middle of a week.
+ */
+export function weekGoal(state, now = new Date()) {
+  const goal = daysOf(state);
+  const monday = (d) => { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x.getTime(); };
+  const per = new Map();
+  for (const s of done(state)) { const k = monday(new Date(s.date)); per.set(k, (per.get(k) || 0) + 1); }
+  const thisWeek = monday(now); const doneNow = per.get(thisWeek) || 0;
+  let streak = doneNow >= goal ? 1 : 0;
+  for (let w = new Date(thisWeek); ; ) { w.setDate(w.getDate() - 7); const k = monday(w); if ((per.get(k) || 0) >= goal) streak++; else break; }
+  return { done: doneNow, goal, streak };
+}
+/** New number of training days: the new plan goes on after your last workout (if it is in it, else from its start). History stays. */
+export function setDays(state, n) {
+  if (!DAY_PLANS[+n]) return;
+  state.settings.days = +n; state.settings.patternPos = null; state.settings.nextOverride = null;
+}
+/** Training days a week (Settings). Not chosen → 3, the classic A/B/C. */
+export const daysOf = (state) => (DAY_PLANS[+state.settings.days] ? +state.settings.days : 3);
 export function patternOf(state) {
+  if (daysOf(state) !== 3) return DAY_PLANS[daysOf(state)]; // your own pattern is for the 3-day A/B/C plan
   const p = state.settings.pattern;
   return Array.isArray(p) && p.length && p.every(k => ROTATION.includes(k)) ? p : ROTATION;
 }
@@ -85,7 +109,7 @@ export function mergeCore(saved = {}) {
 
 export const done = (state) => state.sessions.filter(s => s.status === 'done').sort((a, b) => a.date.localeCompare(b.date));
 /** Finished A/B/C workouts only (core-only workouts don't move the rotation, phase or session number). */
-export const strengthDone = (state) => done(state).filter(s => ROTATION.includes(s.template));
+export const strengthDone = (state) => done(state).filter(s => STRENGTH.includes(s.template));
 /** Sessions logged from the Core / focus tab on their own (not an A/B/C workout). */
 export const isCoreOnly = (sess) => sess.template === CORE_TEMPLATE || sess.template === FOCUS_TEMPLATE;
 export const active = (state) => state.sessions.find(s => s.status === 'active');
@@ -97,13 +121,35 @@ export function nextTemplate(state) {
   return patternOf(state)[patternPos(state)];
 }
 
+// ───────── injuries & sensitive areas ─────────
+// settings.injuries = [{ area, kind: 'perm' | 'temp', strict, at }]: strict = avoid any load on it, else only high load.
+// at = strength workouts done when it was added (a temporary one is asked about again 10 workouts later).
+export const injuriesOf = (state) => (Array.isArray(state.settings.injuries) ? state.settings.injuries.filter(x => AREAS.some(a => a.id === x.area)) : []);
+/** The injured / sensitive areas this exercise loads too much (empty = fine). */
+export function hurts(exId, state) {
+  return injuriesOf(state).filter(x => loadOf(exId, x.area) >= (x.strict ? 1 : 2)).map(x => x.area);
+}
+/** Areas it loads a little that you marked (shown as "careful"). */
+export function careful(exId, state) {
+  return injuriesOf(state).filter(x => !x.strict && loadOf(exId, x.area) === 1).map(x => x.area);
+}
+/** Not suggested: marked "not in my gym" or too hard on an injured area. */
+export const isOut = (id, state) => state.settings.excluded.includes(id) || hurts(id, state).length > 0;
+export const INJURY_CHECK = 10;
+/** Temporary injuries due for the "is it better?" question. */
+export const injuriesToCheck = (state) => injuriesOf(state).filter(x => x.kind === 'temp' && strengthDone(state).length - (+x.at || 0) >= INJURY_CHECK);
+
+// Options you can do: not excluded and safe. All excluded (but safe) → the safe ones anyway; nothing safe → none.
 const available = (ids, state) => {
-  const ok = ids.filter(id => !state.settings.excluded.includes(id));
-  return ok.length ? ok : ids;
+  const ok = ids.filter(id => !isOut(id, state));
+  if (ok.length) return ok;
+  return ids.filter(id => !hurts(id, state).length);
 };
 
 export function pickExercise(slot, state, occurrence) {
-  const opts = available(slot.options, state);
+  let opts = available(slot.options, state);
+  if (!opts.length) opts = available(slot.alts || [], state); // every option is hard on an injured area: try the swap-only ones
+  if (!opts.length) return null; // nothing safe: the slot is left out
   const pin = state.settings.pinned[slot.id];
   if (pin && opts.includes(pin)) return pin;
   if (slot.role === 'main') {
@@ -231,7 +277,15 @@ export function buildSession(tplKey, state) {
   let coreIdx = 0; let focusIdx = 0;
   // the extra part: a core ladder skill, or an exercise of your focus area
   const extra = () => {
-    if (focus === 'core' || !fl.length) return coreItem(CORE_ORDER[(state.core.pointer + coreIdx++) % CORE_ORDER.length], state);
+    if (focus === 'core' || !fl.length) {
+      // the next ladder skill whose exercise is fine for your injured areas; none → a safe extra core move
+      for (let k = 0; k < CORE_ORDER.length; k++) {
+        const it = coreItem(CORE_ORDER[(state.core.pointer + coreIdx++) % CORE_ORDER.length], state);
+        if (!hurts(it.exId, state).length) return it;
+      }
+      const x = CORE_EXTRAS.find(e => !isOut(e.ex, state));
+      return x ? { ...addedCoreItem(x.ex, state), added: false } : coreItem(CORE_ORDER[0], state);
+    }
     const exId = fl[(occurrence * 2 + focusIdx++) % fl.length];
     return focusItem(exId, focus, state);
   };
@@ -239,7 +293,8 @@ export function buildSession(tplKey, state) {
   for (const slot of tpl.slots) {
     if (slot.phase > phase) continue;
     if (slot.role === 'core') { rows.push({ item: extra(), role: 'core' }); continue; }
-    rows.push({ item: strengthItem(pickExercise(slot, state, occurrence), slot, 'main', state), role: slot.role });
+    const ex = pickExercise(slot, state, occurrence); if (!ex) continue;
+    rows.push({ item: strengthItem(ex, slot, 'main', state), role: slot.role });
   }
   if (mins === 30) {
     // 2 fewer: drop the last two exercises that aren't a main lift
@@ -253,7 +308,8 @@ export function buildSession(tplKey, state) {
     for (const slot of tpl.slots) {
       if (!add) break;
       if (slot.phase <= phase || slot.role === 'core') continue;
-      rows.push({ item: strengthItem(pickExercise(slot, state, occurrence), slot, 'main', state), role: slot.role }); add--;
+      const ex = pickExercise(slot, state, occurrence); if (!ex) continue;
+      rows.push({ item: strengthItem(ex, slot, 'main', state), role: slot.role }); add--;
     }
     while (add-- > 0) rows.push({ item: extra(), role: 'core' });
   }
@@ -262,10 +318,10 @@ export function buildSession(tplKey, state) {
   if (mins === 30) circuit = circuit.slice(0, 1);
   else if (mins === 60) { const other = tpl.finishers[(occurrence + 1) % tpl.finishers.length].find(x => !circuit.includes(x)); if (other) circuit = [...circuit, other]; }
   for (const exId of circuit) {
-    if (state.settings.excluded.includes(exId)) continue;
+    if (isOut(exId, state)) continue;
     items.push(strengthItem(exId, { id: 'fin_' + exId, sets: FINISHER.rounds, reps: FINISHER.reps, rest: FINISHER.rest }, 'finisher', state));
   }
-  const machines = available(WARMUP_MACHINES, state);
+  const safe = available(WARMUP_MACHINES, state); const machines = safe.length ? safe : WARMUP_MACHINES;
   return {
     id: uid() + Date.now().toString(36), date: todayISO(), status: 'active', template: tplKey, number: d.length + 1, phase,
     warmup: { exId: machines[0], minutes: 8, done: false },
@@ -302,14 +358,14 @@ const LIFT_GROUPS = ['Chest', 'Back', 'Legs', 'Shoulders', 'Arms'];
 /** Exercises that fit the workout you're doing: the options of its strength slots. */
 export function mainSuggestions(sess, state) {
   const tpl = TEMPLATES[sess.template];
-  if (!tpl || !ROTATION.includes(sess.template)) return [];
+  if (!tpl || !STRENGTH.includes(sess.template)) return [];
   const ids = tpl.slots.filter(s => s.options).flatMap(s => s.options);
-  return [...new Set(ids)].filter(id => EX[id] && !state.settings.excluded.includes(id));
+  return [...new Set(ids)].filter(id => EX[id] && !isOut(id, state));
 }
 /** Library exercises of one muscle group (Chest, Back, Legs, Shoulders, Arms). */
 export function mainByGroup(group, state) {
   if (!LIFT_GROUPS.includes(group)) return [];
-  return EXERCISES.filter(e => e.group === group && e.unit !== 'sec' && !state.settings.excluded.includes(e.id)).map(e => e.id);
+  return EXERCISES.filter(e => e.group === group && e.unit !== 'sec' && !isOut(e.id, state)).map(e => e.id);
 }
 /** A main exercise you add during a workout. Weight and reps come from your history, like any main lift. */
 export function addedMainItem(exId, state) {
@@ -326,7 +382,7 @@ export function strengthItem(exId, slot, block, state) {
 
 // ───────── swap options ─────────
 export function slotFor(item) {
-  for (const k of ROTATION) for (const s of TEMPLATES[k].slots) if (s.id === item.slotId) return s;
+  for (const k of STRENGTH) for (const s of TEMPLATES[k].slots) if (s.id === item.slotId) return s;
   return null;
 }
 
@@ -344,10 +400,10 @@ export function alternatives(item, state) {
   } else {
     const slot = slotFor(item);
     if (slot) ids = [...slot.options, ...(slot.alts || [])]; // alts: extra swap choices that are never picked automatically
-    else for (const k of ROTATION) for (const s of TEMPLATES[k].slots) if (s.options && s.options.includes(item.exId)) ids.push(...s.options);
+    else for (const k of STRENGTH) for (const s of TEMPLATES[k].slots) if (s.options && s.options.includes(item.exId)) ids.push(...s.options);
     if (!ids.length && EX[item.exId]) ids = mainByGroup(EX[item.exId].group, state); // an added lift outside every slot
   }
-  return [...new Set(ids)].filter(id => id !== item.exId);
+  return [...new Set(ids)].filter(id => id !== item.exId && !hurts(id, state).length);
 }
 
 export function swapItem(item, newExId, state) {
@@ -414,7 +470,7 @@ export function finishSession(sess, state) {
     if (!isCoreOnly(sess)) state.core.pointer = (state.core.pointer + coreItems.filter(i => !i.added).length) % CORE_ORDER.length;
     events.push(...countCoreSession(coreItems.some(it => it.sets.some(x => x.done)), state));
   }
-  if (ROTATION.includes(sess.template)) advancePattern(sess.template, state);
+  if (STRENGTH.includes(sess.template)) advancePattern(sess.template, state);
   sess.status = 'done';
   sess.endedAt = Date.now();
   sess.durationMin = Math.round((sess.endedAt - sess.startedAt) / 60000);
