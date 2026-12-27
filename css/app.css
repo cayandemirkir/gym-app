@@ -431,7 +431,7 @@ canvas.confetti { position: fixed; inset: 0; width: 100vw; height: 100vh; z-inde
 .wclock b { font-size: 56px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.1; }
 .wdone { display: flex; justify-content: space-between; align-items: center; background: var(--card2); border-radius: 12px; padding: 10px 12px; }
 .wdone b { font-size: 20px; margin-left: 6px; }
-.ex-body.warm .wfields { grid-template-columns: repeat(2, 1fr); margin: 0; }
+.ex-body.warm .wfields { grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); margin: 0; }
 .ex-body.warm .wstats { margin: 0; }
 details.prep { background: var(--card2); border-radius: 10px; padding: 10px 12px; font-size: 14px; margin: 0; }
 details.prep summary { font-weight: 700; cursor: pointer; }
@@ -576,3 +576,35 @@ b.ss { color: var(--accent); }
 .anim.p3d { background: radial-gradient(90% 70% at 50% 42%, #fffaf2, #e9decd); aspect-ratio: 1 / 1; }
 [data-theme="ember"] .anim.p3d { background: radial-gradient(90% 70% at 50% 42%, #566174, #262c38); }
 .anim.thumb.p3d { width: 60px; border-radius: 12px; }
+
+/* round 28 */
+/* Settings button on Today: a gear with its name */
+.gear { width: auto; height: 42px; padding: 0 14px 0 11px; display: inline-flex; align-items: center; gap: 7px; border-radius: 21px; font-weight: 700; font-size: 14px; border: 1px solid var(--line); }
+.gear .ico { width: 21px; height: 21px; }
+/* sheets: a big handle you can pull down */
+.grab { width: auto; height: 26px; margin: -10px -16px 6px; background: none; display: grid; place-items: center; cursor: grab; touch-action: none; }
+.grab i { width: 44px; height: 5px; border-radius: 3px; background: var(--muted); opacity: .45; }
+.sheet { will-change: transform; overscroll-behavior: contain; }
+/* "New record!" card: in smoothly, out smoothly after 3 s */
+.pr-pop { position: fixed; left: 12px; right: 12px; top: calc(var(--safe-t) + 10px); max-width: 600px; margin: 0 auto; z-index: 45; display: flex; align-items: center; gap: 12px;
+  background: #ffd66b; color: #2a1d00; border-radius: var(--radius); padding: 10px 14px; box-shadow: 0 8px 24px rgba(0,0,0,.22);
+  opacity: 0; transform: translateY(-16px) scale(.97); transition: opacity .45s ease, transform .45s cubic-bezier(.2,.9,.3,1); pointer-events: none; }
+.pr-pop.show { opacity: 1; transform: none; }
+.pr-pop > span { font-size: 28px; } .pr-pop b { display: block; font-size: 16px; } .pr-pop small { font-size: 13px; }
+@media (prefers-reduced-motion: reduce) { .pr-pop { transition: opacity .3s; transform: none; } }
+/* workout: buttons under the info, and the note for this machine */
+.fx-links { flex-wrap: wrap; } .fx-links .btn { flex: 1 1 28%; white-space: nowrap; }
+.fx-note { display: block; margin: 12px 4px 0; }
+.fx-note span { display: block; font-size: 13px; color: var(--muted); margin-bottom: 5px; font-weight: 600; }
+.fx-note textarea { width: 100%; box-sizing: border-box; background: var(--card); color: var(--text); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; font: inherit; font-size: 16px; resize: vertical; min-height: 48px; }
+.fx-note textarea:focus { outline: none; border-color: var(--accent); }
+/* muscle map: Front / Back written above the two figures */
+.mm-heads { display: grid; grid-template-columns: 1fr 1fr; text-align: center; font-size: 11px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: var(--mm-label); margin: 0 0 4px; }
+.mm-wrap .mm-label { display: none; }
+.anim.thumb .mm-heads, .anim.mini .mm-heads { display: none; }
+/* warm-up: enter it yourself, and edit it later in History */
+.wmanual { display: block; width: 100%; margin-top: 10px; font-size: 13px; }
+.h-warm { margin-top: 10px; background: var(--card2); border-radius: 12px; padding: 10px 12px; }
+.h-warm .row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.h-warm .wfields { grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); }
+.h-warm .wstats { margin-top: 6px; }

@@ -23,7 +23,7 @@ Gym Log is a personal gym training app. It is a plain-JavaScript PWA with no bui
    - Never remove or rename an existing field that old sessions use.
    - A one-time change to a saved setting needs a flag so it runs only once. Example: `settings.lookV = 2` switched the theme to Sand once.
 4. Bump `VERSION` in `sw.js` every time app files change, so phones pick up the update.
-   It is `'v28'` as of 24 Dec 2026.
+   It is `'v29'` as of 27 Dec 2026.
 5. Run `npm test` (Node's built-in test runner) before handing files over.
 
 ## Files
@@ -51,7 +51,7 @@ Gym Log is a personal gym training app. It is a plain-JavaScript PWA with no bui
 | `js/3d/body.json` | Body mesh and rig from MakeHuman assets (CC0), plus shorts, shoes and soles as separate meshes. The body under the clothes is left out of the file. |
 | `js/3d/three.*.min.js`, `RoundedBoxGeometry.js` | three.js 0.180 (MIT), kept locally so it works offline. |
 | `js/i18n.js` | `t('English text', vars)` with a Turkish dictionary, `tDyn()` for engine text, and `locale()`. The `nav:` prefix separates double meanings, such as "Back" the button versus "Back" the muscle group. |
-| `js/sound.js` | Web Audio beeps, bell and chime, plus speech (no longer used for the countdown). |
+| `js/sound.js` | Web Audio beeps, bell and chime. Sets `navigator.audioSession.type = 'ambient'` so the sounds mix with music in other apps (Spotify) instead of pausing it; the silent switch mutes them. Never use speechSynthesis: speaking pauses other audio on iPhone. `countdown()` puts the 3 rest beeps and the end sound on the audio clock. `setEnabled()` = Settings → Sounds (`settings.sound`). |
 | `js/theme.js` | Themes (`sand` is the default, `ember` is dark) and fonts. |
 | `js/chart.js` | Small line chart for progress. |
 | `tests/engine.test.js` | Unit tests for the engine (34 tests). |
@@ -85,17 +85,22 @@ Gym Log is a personal gym training app. It is a plain-JavaScript PWA with no bui
 - Warm-up card:
   - The machine is picked from a dropdown. The treadmill is the default, unless it is excluded.
   - The timer runs in Free or Timed mode.
-  - After stopping, the user can enter distance in km and incline % (treadmill only). From these the app shows speed, pace and kcal.
+  - After stopping (or with "Done without the timer?"), time, distance in km and incline % (treadmill only) can be typed or changed. From these the app shows speed, pace and kcal. Distance changes kcal on the bike, recumbent bike, rower and cross trainer too (`E.warmMet`). The stair climber has no distance.
+  - A past workout's warm-up can be edited in History (✎ Edit).
   - Shoulder prep is a collapsible section.
 - Sets are ticked to log them.
 - Timed holds use a 3-2-1 overlay and a ring countdown.
 - Rest timer:
   - A centred card with a ring.
-  - The last 3 seconds play one beep per second, then one bell strike (Oktay did not want three). This can be turned off in Settings.
+  - The last 3 seconds play one beep per second (3, 2, 1), then a different end sound at 0 (bell strike by default). Rest sounds and all sounds can be turned off in Settings.
   - There is also a longer rest between different exercises.
 - Rest times can be changed in Settings (main / accessory / core / between).
 - "+ Main exercise" adds a lift after the other main exercises. It offers moves that fit the workout or moves from a chosen muscle group. "+ Core/<focus> exercise" adds to the end.
-- Exercises can be swapped; `slot.alts` are swap-only choices.
+- Exercises can be swapped; `slot.alts` are swap-only choices. "🚫 Not in my gym" under the sets marks the exercise (`settings.excluded`) and swaps to the first alternative.
+- After a set, the sets still to do take its weight and reps (`carryOn`). A later set the user changed by hand keeps its numbers (`set.own`, optional).
+- "My note for this machine" (`state.notes[exId]`) is a text box under each exercise; its FX part (`note`) is drawn once per exercise so typing is not interrupted.
+- "New record!" is a separate layer (`#pr-pop`, `showRecord`): in smoothly, out after 3 s, hidden when you go to another exercise.
+- Sheets close by pulling the handle (or the sheet, when scrolled to the top) down.
 - The last 2 previous sessions are shown below the sets.
 - Other tabs are locked until the workout is finished or discarded.
 - The screen stays on through the Wake Lock (iOS 18.4+ for home-screen apps).

@@ -521,6 +521,29 @@ export function sessionMinutes(s) {
  * equations (walking: VO2 = 3.5 + 0.1·S + 1.8·S·G, running from 8 km/h: VO2 = 3.5 + 0.2·S + 0.9·S·G,
  * S = m/min, G = incline as a fraction; 1 L O2 ≈ 5 kcal). Other machines: MET × resting burn × time.
  */
+/**
+ * MET from the speed you entered, for machines other than the treadmill (Compendium of Physical Activities).
+ * Bike: by road speed (<16 km/h 4.0, 16–19 6.8, 19–22.5 8.0, 22.5–25.7 10.0, faster 12.0); recumbent bike 80 % of that.
+ * Rower: watts from speed (Concept2: W = 2.8 · v³, v in m/s), then 50 W 3.5 · 100 W 7.0 · 150 W 8.5 · 200 W 12.0.
+ * Cross trainer: 5.0 at a moderate 7–9 km/h, less when slower, more when faster (rough: the Compendium has no speeds).
+ * No speed → null (the machine's normal MET is used).
+ */
+export function warmMet(exId, kmh) {
+  if (!(kmh > 0)) return null;
+  if (exId === 'bike' || exId === 'recumbent_bike') {
+    const m = kmh < 16 ? 4.0 : kmh < 19.3 ? 6.8 : kmh < 22.5 ? 8.0 : kmh < 25.7 ? 10.0 : 12.0;
+    return exId === 'bike' ? m : Math.round(m * 0.8 * 10) / 10;
+  }
+  if (exId === 'rower') {
+    const v = kmh / 3.6; const W = 2.8 * v ** 3;
+    const pts = [[50, 3.5], [100, 7.0], [150, 8.5], [200, 12.0]];
+    if (W <= 50) return 3.5; if (W >= 200) return 12.0;
+    for (let i = 1; i < pts.length; i++) if (W <= pts[i][0]) { const [a, ma] = pts[i - 1]; const [b, mb] = pts[i]; return Math.round((ma + (mb - ma) * (W - a) / (b - a)) * 10) / 10; }
+  }
+  if (exId === 'cross_trainer') return kmh < 7 ? 4.5 : kmh < 9 ? 5.0 : kmh < 11 ? 6.5 : 8.0;
+  return null;
+}
+
 export function warmupStats(w, profile = DEFAULT_PROFILE()) {
   const min = w?.sec > 0 ? w.sec / 60 : +w?.minutes || 0; // sec: exact time from the warm-up timer
   if (!min) return { min: 0, kmh: null, pace: null, kcal: 0 };
@@ -535,7 +558,7 @@ export function warmupStats(w, profile = DEFAULT_PROFILE()) {
   } else {
     // No distance: MET × time. On the treadmill the incline still counts: the MET is scaled by how much the ACSM
     // walking equation rises with that incline at a brisk 5.5 km/h (0 % = the same as before).
-    let met = MET.warmup[w.exId] || 4.3;
+    let met = warmMet(w.exId, kmh) || MET.warmup[w.exId] || 4.3;
     const G = w.exId === 'treadmill' ? Math.max(0, +w.incline || 0) / 100 : 0;
     if (G) { const S = 5500 / 60; met *= (3.5 + 0.1 * S + 1.8 * S * G) / (3.5 + 0.1 * S); }
     kcal = restKcalPerHour(profile) * met * min / 60;

@@ -426,3 +426,19 @@ test('warm-up: the treadmill is the default machine in every workout, unless it 
   st.settings.excluded = ['treadmill'];
   assert.notEqual(E.buildSession('A', st).warmup.exId, 'treadmill');
 });
+
+test('warm-up kcal: the distance counts on the bike, rower and cross trainer too', () => {
+  const base = { minutes: 10, sec: 600 };
+  for (const exId of ['bike', 'recumbent_bike', 'rower', 'cross_trainer']) {
+    const slow = E.warmupStats({ ...base, exId, km: 1 }).kcal;
+    const fast = E.warmupStats({ ...base, exId, km: 4 }).kcal;
+    assert.ok(fast > slow, exId + ' faster → more kcal');
+  }
+  assert.equal(E.warmMet('bike', 0), null);
+  assert.equal(E.warmMet('bike', 20), 8.0);
+  assert.equal(E.warmMet('rower', 3.6 * Math.cbrt(100 / 2.8)), 7.0); // 100 W
+  // no distance: same as before
+  assert.equal(E.warmupStats({ ...base, exId: 'bike' }).kcal, E.warmupStats({ ...base, exId: 'bike', km: 0 }).kcal);
+  // the treadmill keeps the ACSM equations
+  assert.ok(E.warmupStats({ ...base, exId: 'treadmill', km: 1 }).kmh === 6);
+});

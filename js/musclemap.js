@@ -1,5 +1,6 @@
 // Anatomical front/back muscle map. Primary = glowing accent gradient, secondary = soft accent.
 import { ANATOMY } from './data/anatomy.js';
+import { t } from './i18n.js';
 
 export const MUSCLE_NAMES = {
   chest: 'Chest', front_delt: 'Front shoulders', side_delt: 'Side shoulders', rear_delt: 'Rear shoulders',
@@ -21,7 +22,7 @@ function figure(regions, dx, p, s, label, uid) {
 
 export function muscleMap(primary = [], secondary = []) {
   const uid = ++n;
-  return `<div class="mm-wrap"><svg class="musclemap" viewBox="-40 -30 2180 2420" role="img" aria-label="Muscles worked">
+  return `<div class="mm-wrap"><div class="mm-heads"><span>${t('mm:Front')}</span><span>${t('mm:Back')}</span></div><svg class="musclemap" viewBox="-40 -30 2180 2420" role="img" aria-label="Muscles worked">
     <defs>
       <linearGradient id="gp${uid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--hl1)"/><stop offset="1" style="stop-color:var(--hl2)"/></linearGradient>
       <filter id="glow${uid}" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="14" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>

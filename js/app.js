@@ -66,6 +66,7 @@ async function load() {
   state.settings.rest = { ...E.DEFAULT_REST(), ...(state.settings.rest || {}) };
   if (!LANGS.some(l => l.id === state.settings.lang)) state.settings.lang = 'en';
   setLang(state.settings.lang);
+  sound.setEnabled(state.settings.sound !== false);
   applyLook(state.settings);
   if (lookChanged || !(await db.get('settings'))) await saveMeta();
   if (navigator.storage && navigator.storage.persist) { try { await navigator.storage.persist(); } catch (_) {} }
@@ -146,6 +147,7 @@ const ICONS = {
   core: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1" fill="currentColor"/>',
   library: '<path d="M5 4.5h4v15H5zM10.5 4.5h4v15h-4zM16 5.5l3.4-.9 3.1 14.4-3.4.8z"/>',
   more: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/>',
+  gear: '<circle cx="12" cy="12" r="3.2"/><path d="M12 2.8l1.6 2.4 2.8-.7.6 2.8 2.7 1-1 2.7 1.9 2.1-2.2 1.8.5 2.9-2.9.3-1.2 2.6-2.6-1.3L9.6 21l-1.2-2.6-2.9-.3.5-2.9-2.2-1.8 1.9-2.1-1-2.7 2.7-1 .6-2.8 2.8.7z"/>',
 };
 const icon = (k) => `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[k]}</svg>`;
 const tabbar = () => { const locked = !!E.active(state);
@@ -165,7 +167,7 @@ function renderToday() {
   const backupDue = d.length >= 3 && (!state.settings.lastBackup || Date.now() - new Date(state.settings.lastBackup) > 7 * 86400000);
   const amount = (it) => `${it.sets.length}×${it.unit === 'sec' ? it.target.r + 's' : it.block === 'core' ? it.target.r : (it.reps || []).join('–')}${it.target.w ? ` @ ${it.target.w} kg` : ''}`;
   return `
-  <header class="top row"><div><h1 class="greet">${greeting()}</h1><div class="sub">${fmtDate(new Date().toISOString(), { weekday: 'long', day: 'numeric', month: 'long' })}</div></div><button class="btn ghost gear" data-action="tab" data-v="more" aria-label="${t('Settings')}">${icon('more')}</button></header>
+  <header class="top row"><div><h1 class="greet">${greeting()}</h1><div class="sub">${fmtDate(new Date().toISOString(), { weekday: 'long', day: 'numeric', month: 'long' })}</div></div><button class="btn ghost gear" data-action="tab" data-v="more">${icon('gear')}<span>${t('Settings')}</span></button></header>
   ${isIOS && !standalone ? `<div class="banner">📲 ${t('<b>Install the app:</b> tap <b>Share</b> → <b>Add to Home Screen</b>, then always open it from that icon (it keeps your data separate from Safari).')}</div>` : ''}
   ${backupDue ? `<div class="banner warn" data-action="tab" data-v="more">💾 ${t("It's been a while since your last backup. Tap to export your data.")}</div>` : ''}
   <section class="hero">
@@ -198,7 +200,7 @@ function weekCount(d) {
 // ───────── ACTIVE SESSION ─────────
 // One exercise and one set at a time. The page is a few fixed parts (FX); render() only redraws the parts that changed,
 // so the animation, the 3D figure and the rest timer carry on while you tap.
-const FX = ['top', 'ex', 'work', 'info', 'dock'];
+const FX = ['top', 'ex', 'work', 'info', 'note', 'dock'];
 const inWorkout = () => view.tab === 'today' && !view.detail && !view.summary && !!E.active(state);
 const isDone = (it) => it.sets.length > 0 && it.sets.every(x => x.done);
 /** The next exercise with open sets: first the ones after this one, then the ones you skipped. */
@@ -240,13 +242,12 @@ function sessionParts(s) {
     <button class="btn ghost sm" data-action="open-plan">${t('Exercises')}</button><button class="btn ghost sm" data-action="open-more" aria-label="${t('More options')}">⋯</button></header>
     <div class="fx-segs">${all.map(id => { const x = s.items.find(y => y.uid === id); const n = x ? x.sets.filter(y => y.done).length / (x.sets.length || 1) : +!!s.warmup.done;
       return `<i class="b-${x ? x.block : 'warm'} ${id === view.openUid ? 'on' : ''}"><u style="width:${n * 100}%"></u></i>`; }).join('')}</div>`;
-  if (warm) return { top, ex: title(t('Warm-up'), exName(warm.exId).split(' (')[0]) + `<div class="fx-warm-img">${anim(warm.exId, 'large')}</div>`, work: warmBody(s), info: '', dock: warmDock(s, all[at + 1]) };
+  if (warm) return { top, ex: title(t('Warm-up'), exName(warm.exId).split(' (')[0]) + `<div class="fx-warm-img">${anim(warm.exId, 'large')}</div>`, work: warmBody(s), info: '', note: '', noteKey: '', dock: warmDock(s, all[at + 1]) };
 
   const wi = now.picked ? -1 : warmIdx(it); const mate = E.mateOf(s, it);
   const warmChips = (it.sets.some(x => x.done) ? [] : it.warm || []).map((x, k) => (x.done || warmIdx(it) >= 0 ? `<button class="${x.done ? 'done' : ''} ${k === wi ? 'on' : ''}" data-action="warmset" data-uid="${it.uid}" data-i="${k}"><small>${t('Light')}</small>${x.done ? '✓ ' : ''}${x.w} × ${x.r}</button>` : '')).join('');
   const chips = `<div class="fx-sets"><div class="fx-chips">${warmChips}${it.sets.map((x, k) => `<button class="${x.done ? 'done' : ''} ${k === i && wi < 0 ? 'on' : ''}" data-action="pick-set" data-uid="${it.uid}" data-i="${k}"><small>${t('Set {n}', { n: k + 1 })}${E.isRecord(s, it, k, state) ? ' 🏆' : ''}</small>${x.done ? '✓ ' : ''}${chipText(it, x)}</button>`).join('')}</div>
     <div class="fx-pm" role="group" aria-label="${t('Sets')}"><small>${t('Sets')}</small><button data-action="rm-set" data-uid="${it.uid}" ${it.sets.length > 1 ? '' : 'disabled'} aria-label="${t('Remove a set')}">−</button><button data-action="add-set" data-uid="${it.uid}" aria-label="${t('Add a set')}">+</button></div></div>`;
-  const pr = view.pr && !now.picked ? `<div class="fx-pr" role="status"><span>🏆</span><div><b>${t('New record!')} ${view.pr.text}</b><small>${esc(view.pr.name)}</small></div></div>` : '';
   let work; let dock;
   if (resting) {
     work = `<div class="fx-rest" id="rest"><div class="ring"><svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="88" class="track"/><circle cx="100" cy="100" r="88" class="bar" id="rest-ring" stroke-dasharray="${RING}" stroke-dashoffset="0"/></svg><b id="rest-t"></b></div>
@@ -274,13 +275,31 @@ function sessionParts(s) {
   return {
     top, dock,
     ex: title(EX[it.exId].name, `${targetText(it)}${mate ? ` · ⇄ ${shortName(mate.exId)}` : it.block === 'main' ? '' : ' · ' + blockName(it.block)}`) + swipeMedia(it.exId, it.uid),
-    work: chips + pr + work,
+    work: chips + work,
     info: `<div class="fx-info">${line(t('Goal'), esc(tDyn(it.target.note)))}
       ${last ? line(t('Last time'), last.sets.map(x => setText(it, x)).join(' · ')) : ''}
-      ${state.notes[it.exId] ? line(t('My note'), esc(state.notes[it.exId])) : ''}</div>
-      <div class="fx-links"><button class="btn ghost sm" data-action="info" data-v="${it.exId}">${t('How-to')}</button><button class="btn ghost sm" data-action="swap" data-uid="${it.uid}">${t('Swap')}</button></div>`,
+      </div>
+      <div class="fx-links"><button class="btn ghost sm" data-action="info" data-v="${it.exId}">${t('How-to')}</button><button class="btn ghost sm" data-action="swap" data-uid="${it.uid}">${t('Swap')}</button>
+      <button class="btn ghost sm" data-action="not-gym" data-uid="${it.uid}">🚫 ${t('gym:Not in my gym')}</button></div>`,
+    // My note for this machine: right below, one per exercise. Drawn once per exercise so typing is never interrupted.
+    note: `<label class="fx-note"><span>📝 ${t('My note for this machine')}</span><textarea data-field="note" data-v="${it.exId}" rows="2" maxlength="300" placeholder="${t('Seat height, pin number, grip…')}">${esc(state.notes[it.exId] || '')}</textarea></label>`,
+    noteKey: 'note:' + it.exId,
   };
 }
+/**
+ * After a set: the sets still to do take its weight and reps, so they always follow your last set
+ * (set 1 → sets 2, 3 …; change set 2 → set 3 follows set 2). A later set you changed yourself (own) keeps its numbers.
+ */
+function carryOn(it, i) {
+  const st = it.sets[i];
+  for (let j = i + 1; j < it.sets.length; j++) {
+    const nx = it.sets[j]; if (nx.done || nx.own) continue;
+    if (hasWeight(it)) nx.w = st.w;
+    nx.r = st.r;
+  }
+}
+/** A change to a set that is not the next one to do: remember that you set it yourself. */
+function markOwn(it, i) { const first = it.sets.findIndex(x => !x.done); const x = it.sets[i]; if (x && !x.done && i > first) x.own = true; }
 /** While a number changes under + / − or the keyboard, only the small labels above follow. */
 function syncChips(it) {
   document.querySelectorAll('.fx-chips [data-action=pick-set]').forEach((b, k) => { const x = it.sets[k]; if (x) b.lastChild.nodeValue = (x.done ? '✓ ' : '') + chipText(it, x); });
@@ -333,21 +352,37 @@ function warmBody(s) {
     body = `<div class="wclock run"><div class="muted small">${mode === 'timed' ? t('Time left') : t('Time')}</div><b id="warm-t">${mmss(mode === 'timed' ? plan * 60 - el : el)}</b></div>`;
   } else if (finished) {
     // after the run: only the distance (and incline on the treadmill) → speed and calories
-    body = `<div class="wdone"><span>✓ ${t('Time')} <b>${mmss(w.sec || w.minutes * 60)}</b></span><button class="btn ghost sm" data-action="warm-start">↺ ${t('Again')}</button></div>
-      ${hasKm || w.exId === 'treadmill' ? `<div class="wfields">
-        ${hasKm ? `<label>${t('Distance (km)')}<input type="number" inputmode="decimal" step="0.01" class="num" data-field="warm-km" value="${w.km ?? ''}" placeholder="0.00"></label>` : ''}
-        ${w.exId === 'treadmill' ? `<label>${t('Incline %')}<input type="number" inputmode="decimal" step="0.5" class="num" data-field="warm-inc" value="${w.incline ?? 0}"></label>` : ''}
-      </div>` : ''}
+    // after the run: time, distance (and incline on the treadmill) can all be changed → speed and calories follow
+    body = `<div class="wdone"><span>✓ ${t('Warm-up logged')}</span><button class="btn ghost sm" data-action="warm-start">↺ ${t('Again')}</button></div>
+      ${warmFields(w, 'warm')}
       <div class="wstats" id="warm-stats">${warmStatsHtml(E.warmupStats(w, state.settings.profile))}</div>`;
   } else {
     body = `<div class="seg sm"><button class="${mode === 'free' ? 'on' : ''}" data-action="warm-mode" data-v="free">${t('Free run')}</button><button class="${mode === 'timed' ? 'on' : ''}" data-action="warm-mode" data-v="timed">${t('Timed')}</button></div>
-      ${mode === 'timed' ? `<div class="stepper center"><button class="btn ghost" data-action="warm-plan" data-v="-1">−</button><b>${plan} ${t('min')}</b><button class="btn ghost" data-action="warm-plan" data-v="1">+</button></div>` : ''}`;
+      ${mode === 'timed' ? `<div class="stepper center"><button class="btn ghost" data-action="warm-plan" data-v="-1">−</button><b>${plan} ${t('min')}</b><button class="btn ghost" data-action="warm-plan" data-v="1">+</button></div>` : ''}
+      <button class="btn ghost sm wmanual" data-action="warm-manual">✎ ${t('Done without the timer? Enter time & distance')}</button>`;
   }
   return `<div class="ex-body warm">
       ${running ? '' : `<label class="field">${t('Machine')}<select data-field="warm-machine">${WARMUP_MACHINES.map(m => `<option value="${m}" ${m === w.exId ? 'selected' : ''}>${exName(m).split(' (')[0]}</option>`).join('')}</select></label>`}
       ${body}
       ${tpl.shoulderPrep ? `<details class="prep"><summary>${t('Shoulder prep (right shoulder care)')}</summary><ul>${SHOULDER_PREP.map(x => `<li>${t(x)}</li>`).join('')}</ul></details>` : ''}
     </div>`;
+}
+/** Time (min), distance (km, not on the stair climber) and incline (treadmill) of a warm-up. pre = field name start. */
+function warmFields(w, pre, id = '') {
+  const v = id ? `data-v="${id}"` : '';
+  const min = w.sec > 0 ? Math.round(w.sec / 6) / 10 : (+w.minutes || '');
+  return `<div class="wfields">
+    <label>${t('Time (min)')}<input type="number" inputmode="decimal" step="0.5" min="0" class="num" data-field="${pre}-time" ${v} value="${min}" placeholder="0"></label>
+    ${w.exId !== 'stair_climber' ? `<label>${t('Distance (km)')}<input type="number" inputmode="decimal" step="0.01" min="0" class="num" data-field="${pre}-km" ${v} value="${w.km ?? ''}" placeholder="0.00"></label>` : ''}
+    ${w.exId === 'treadmill' ? `<label>${t('Incline %')}<input type="number" inputmode="decimal" step="0.5" class="num" data-field="${pre}-inc" ${v} value="${w.incline ?? 0}"></label>` : ''}
+  </div>`;
+}
+/** Writes a typed warm-up number into the warm-up (empty = take it away). */
+function setWarmField(w, k, raw) {
+  const n = raw === '' ? null : Math.max(0, +raw);
+  if (k === 'time') { if (n == null || !n) { delete w.sec; w.minutes = 0; } else { w.sec = Math.round(n * 60); w.minutes = Math.max(1, Math.round(n)); } }
+  else if (k === 'km') { if (n == null) delete w.km; else w.km = n; }
+  else if (k === 'inc') { if (n == null) delete w.incline; else w.incline = +raw; }
 }
 function warmDock(s, next) {
   const w = s.warmup;
@@ -580,7 +615,9 @@ function renderSessionDetail(id) {
   return `<header class="top"><button class="btn ghost sm" data-action="back">‹ ${t('nav:Back')}</button><h1 class="h-title ${typeCls(s)}">${tplName(s.template)}</h1>
     <div class="sub">${fmtDate(s.date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}${s.endedAt ? ` · ${fmtTime(s.startedAt)}–${fmtTime(s.endedAt)}` : ''}</div></header>
   <section class="card"><div class="b-stats h-stats">${stat(mins, t('minutes'))}${stat(st.sets, t('sets'))}${stat(st.volume ? num(st.volume) : 0, t('kg in total'))}${stat(kcal ? '~' + kcal : 0, 'kcal')}</div>
-    ${E.isCoreOnly(s) ? '' : `<p class="muted small center">${t('Warm-up')}: ${exName(w.exId).split(' (')[0]} · ${w.minutes} ${t('min')}${ws.kmh ? ` · ${w.km} km · ${ws.kmh.toFixed(1)} km/h` : ''}${w.done ? ' ✓' : ''}</p>`}</section>
+    ${E.isCoreOnly(s) ? '' : view.warmEdit === s.id ? `<div class="h-warm"><div class="row"><b>${t('Warm-up')} · ${exName(w.exId).split(' (')[0]}</b><button class="btn sm" data-action="hw-edit" data-v="">${t('Done')}</button></div>
+        ${warmFields(w, 'hw', s.id)}<div class="wstats" id="hw-stats">${warmStatsHtml(ws)}</div></div>`
+      : `<p class="muted small center">${t('Warm-up')}: ${exName(w.exId).split(' (')[0]} · ${w.sec > 0 ? mmss(w.sec) : (w.minutes || 0) + ' ' + t('min')}${w.km ? ` · ${w.km} km` : ''}${ws.kmh ? ` · ${ws.kmh.toFixed(1)} km/h` : ''}${ws.kcal ? ` · ~${ws.kcal} kcal` : ''}${w.done ? ' ✓' : ''} <button class="btn ghost sm" data-action="hw-edit" data-v="${s.id}">✎ ${t('Edit')}</button></p>`}</section>
   ${items}
   <button class="btn danger-ghost h-del" data-action="del-sess" data-v="${s.id}">${t('Delete this session')}</button>`;
 }
@@ -791,12 +828,13 @@ function renderMore() {
     <label class="row toggle"><span>${t('Rest sounds (3-2-1 beeps + bell)')}</span><input type="checkbox" data-field="rest-sound" ${s.restSound !== false ? 'checked' : ''}></label>
     <label class="row toggle"><span>${t('Suggest light warm-up sets before the first exercise')}</span><input type="checkbox" data-field="warm-sets" ${s.warmSets !== false ? 'checked' : ''}></label>
     <p class="muted small">${t('The rest timer starts when you tick a set.')} ${infoBtn('rest')}</p>`)}
-  ${setGroup('screen', t('Screen & sound'), s.keepAwake !== false ? t('Screen stays on') : t('Off'), `
+  ${setGroup('screen', t('Screen & sound'), `${s.sound !== false ? '🔊' : '🔇'} · ${s.keepAwake !== false ? t('Screen stays on') : t('Off')}`, `
+    <label class="row toggle"><span><b>${t('Sounds')}</b><br><small class="muted">${t('Beeps and timer sounds. Your music keeps playing.')}</small></span><input type="checkbox" data-field="sound" ${s.sound !== false ? 'checked' : ''}></label>
     <label class="row toggle"><span>${t('Keep screen on during a workout')}</span><input type="checkbox" data-field="awake" ${s.keepAwake !== false ? 'checked' : ''}></label>
     ${wakeOk ? '' : `<p class="muted small">⚠️ ${t('This iPhone does not support it yet (needs iOS 18.4 or newer).')}</p>`}
     <label class="field">${t('Sound at the end of a timer')}${sel('end-sound', sound.END_SOUNDS.map(k => [k, t(SOUND_NAMES[k])]), s.endSound || 'beeps')}</label>
     <div class="row"><span class="muted small">${t('Hear how it sounds')}</span><button class="btn ghost sm" data-action="test-gong">🔔 ${t('Test')}</button></div>
-    <p class="muted small">${t('No sound? Check the silent switch and the volume.')} ${infoBtn('screen')}</p>`)}
+    <p class="muted small">${t('No sound? Check the silent switch and the volume: the sounds mix with your music, so the silent switch mutes them.')} ${infoBtn('screen')}</p>`)}
   ${setGroup('next', t('Next workout'), s.nextOverride ? `${s.nextOverride} · ${tplName(s.nextOverride)}` : t('Auto'), `
     <div class="chips">${['auto', ...ROTATION].map(k => `<button class="pill ${(s.nextOverride || 'auto') === k ? 'on' : ''}" data-action="override" data-v="${k}">${k === 'auto' ? t('Auto (pattern)') : k + ' · ' + tplName(k)}</button>`).join('')}</div>`)}
   ${setGroup('backup', t('Backup'), s.lastBackup ? fmtDate(s.lastBackup) : t('No backup yet'), `
@@ -899,7 +937,7 @@ function renderSheet() {
       <h3 class="block-h">${t('More moves')}</h3>
       ${CORE_EXTRAS.map(x => `<div class="card row link" data-action="do-add-core" data-v="${x.ex}">${anim(x.ex, 'thumb')}<div class="ex-title"><div class="ex-name">${exName(x.ex)}</div><div class="ex-sub">${x.sets} × ${x.target}${unitS(x)}${sideTxt(x)}</div></div><span class="chev">+</span></div>`).join('')}`;
   }
-  return `<div class="overlay" data-action="close-sheet"></div><div class="sheet"><div class="grab"></div>${body}</div>`;
+  return `<div class="overlay" data-action="close-sheet"></div><div class="sheet" id="sheet"><div class="grab" data-action="close-sheet" aria-label="${t('Close')}"><i></i></div>${body}</div>`;
 }
 
 // Rest timer: a big card in the middle of the screen with a ring.
@@ -911,14 +949,14 @@ const restBar = () => `<div id="rest" class="rest-ov hidden"><div class="rest-ca
 
 // ───────── render ─────────
 /** Puts html in el only when it changed, so everything that stayed the same keeps running. Typed numbers follow the state. */
-function put(el, html) {
-  const key = html.replace(/\b(gp|glow)\d+/g, '$1'); // the muscle map numbers its colour ids anew each time
+function put(el, html, fixed) {
+  const key = fixed ?? html.replace(/\b(gp|glow)\d+/g, '$1'); // the muscle map numbers its colour ids anew each time
   if (el._html !== key) { el.innerHTML = html; el._html = key; return true; }
   el.querySelectorAll('input.num').forEach(i => { const v = i.getAttribute('value') || ''; if (i.value !== v && i !== document.activeElement) i.value = v; });
   return false;
 }
 function render() {
-  if (!document.getElementById('main')) $app.innerHTML = `<main id="main"></main><div id="r-rest"></div><div id="r-bar"></div><div id="r-sheet"></div><div id="r-hold"></div><div id="toast" class="toast"></div>`;
+  if (!document.getElementById('main')) $app.innerHTML = `<main id="main"></main><div id="r-rest"></div><div id="r-bar"></div><div id="r-sheet"></div><div id="r-hold"></div><div id="toast" class="toast"></div><div id="pr-pop" class="pr-pop" role="status" aria-live="polite"></div>`;
   const part = (id) => document.getElementById(id); const main = part('main');
   const fx = inWorkout();
   document.documentElement.lang = state.settings.lang || 'en';
@@ -926,7 +964,7 @@ function render() {
   if (fx) {
     const p = sessionParts(E.active(state));
     if (main._html !== 'fx') { main.innerHTML = FX.map(k => `<div id="fx-${k}"></div>`).join(''); main._html = 'fx'; }
-    for (const k of FX) if (put(part('fx-' + k), p[k]) && k === 'work') { // keep the current (or the new) set in view
+    for (const k of FX) if (put(part('fx-' + k), p[k], k === 'note' ? p.noteKey : undefined) && k === 'work') { // keep the current (or the new) set in view
       const box = main.querySelector('.fx-chips'); const on = box?.querySelector('.on');
       if (box) box.scrollLeft = view.chipsEnd ? box.scrollWidth : on ? on.offsetLeft - (box.clientWidth - on.offsetWidth) / 2 : 0;
     }
@@ -955,6 +993,15 @@ function render() {
   tickRest();
   syncWake();
 }
+/** "New record!" card: slides in, stays 3 s, slides out. It is not part of the page, so a redraw can't keep it. */
+function showRecord(text, name) {
+  const el = document.getElementById('pr-pop'); if (!el) return;
+  clearTimeout(showRecord._t);
+  el.innerHTML = `<span>🏆</span><div><b>${t('New record!')} ${esc(text)}</b><small>${esc(name)}</small></div>`;
+  el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
+  showRecord._t = setTimeout(hideRecord, 3000);
+}
+function hideRecord() { clearTimeout(showRecord._t); document.getElementById('pr-pop')?.classList.remove('show'); }
 function toast(msg) {
   view.toast = msg; clearTimeout(toast._t);
   const el = document.getElementById('toast'); if (el) { el.textContent = msg; el.classList.add('show'); }
@@ -983,23 +1030,25 @@ async function showPersist() {
 }
 
 // ───────── timers ─────────
-function startRest(sec, label) { rest.endAt = Date.now() + sec * 1000; rest.total = sec; rest.label = label; rest.said = 0; tickRest(); }
+function stopRest() { rest.endAt = 0; rest.planned = false; sound.cancelCountdown(); }
+function startRest(sec, label) { sound.cancelCountdown(); rest.endAt = Date.now() + sec * 1000; rest.total = sec; rest.label = label; rest.planned = false; tickRest(); }
 function tickRest() {
   const el = document.getElementById('rest');
   const left = Math.ceil((rest.endAt - Date.now()) / 1000);
-  const loud = state.settings.restSound !== false;
+  const loud = state.settings.restSound !== false && state.settings.sound !== false;
   if (left <= 0) {
     el?.classList.add('hidden');
     if (rest.endAt) {
-      // rest is over: bell + back to the set (only once)
-      rest.endAt = 0; view.pr = null;
-      if (loud) sound.end(state.settings.endSound === 'chime' ? 'chime' : 'bell', true); // one strike only
+      // rest is over: back to the set (only once). The sound was already put on the audio clock (see below).
+      if (loud && !rest.planned) sound.countdown(0, state.settings.endSound || 'bell');
+      rest.endAt = 0; rest.planned = false;
       if (navigator.vibrate) navigator.vibrate(300);
       if (inWorkout() && !document.activeElement?.matches('input.num')) render(); // not while you type a number
     }
     return;
   }
-  if (loud && left <= 3 && rest.said !== left) { rest.said = left; sound.beep(); } // one beep per second for the last 3 seconds
+  // 4 s before the end: plan beep (3) · beep (2) · beep (1) · end sound (0) on the audio clock, so they come exactly on time
+  if (loud && !rest.planned && rest.endAt - Date.now() <= 4200) { rest.planned = true; sound.countdown(rest.endAt - Date.now(), state.settings.endSound || 'bell'); }
   if (!el) return;
   el.classList.remove('hidden');
   document.getElementById('rest-t').textContent = mmss(left);
@@ -1031,17 +1080,17 @@ function tickHold() {
 function afterSet(it, i) {
   const s = view.coreDraft ? null : E.active(state); const more = it.sets.some(x => !x.done);
   view.sel = null; view.pr = null;
-  if (s && E.isRecord(s, it, i, state)) { view.pr = { text: setText(it, it.sets[i]), name: exName(it.exId) }; if (navigator.vibrate) navigator.vibrate([80, 60, 160]); }
+  if (s && E.isRecord(s, it, i, state)) { showRecord(setText(it, it.sets[i]), exName(it.exId)); if (navigator.vibrate) navigator.vibrate([80, 60, 160]); }
   const pair = s ? E.supersetNext(s, it) : null;
   if (pair) { // superset: straight to the partner, rest after both
     view.openUid = pair.go.uid; if (inWorkout() && pair.go !== it) window.scrollTo(0, 0);
-    if (pair.rest) startRest(E.restFor(it, state.settings), `${t('next:')} ${exName(pair.go.exId)}`); else rest.endAt = 0;
+    if (pair.rest) startRest(E.restFor(it, state.settings), `${t('next:')} ${exName(pair.go.exId)}`); else stopRest();
     return;
   }
   const nextIt = !more && s ? nextOpen(s, it) : null;
   if (more) startRest(E.restFor(it, state.settings), it.unit === 'sec' ? t('next hold') : t('next: set {n}', { n: it.sets.findIndex(x => !x.done) + 1 }));
   else if (nextIt) { startRest(E.restFor(it, state.settings, true), `${t('next:')} ${exName(nextIt.exId)}`); view.openUid = nextIt.uid; if (inWorkout()) window.scrollTo(0, 0); }
-  else rest.endAt = 0; // that was the last set
+  else stopRest(); // that was the last set
 }
 /** Ticks the next open set of the timed exercise with the seconds held. */
 function logHold(secs) {
@@ -1092,7 +1141,7 @@ const actions = {
     const a = E.active(state); if (!a) return;
     const it = { ...E.focusItem(v, focusKey(), state), added: true }; a.items.push(it);
     view.sheet = null; view.openUid = it.uid; view.tab = 'today'; view.detail = null; saveActiveSoon();
-    view.sel = null; rest.endAt = 0; window.scrollTo(0, 0);
+    view.sel = null; stopRest(); window.scrollTo(0, 0);
   },
   'locked-finish': () => { view.sheet = null; actions.finish(); },
   // Back returns to the same place in the list.
@@ -1135,7 +1184,7 @@ const actions = {
     const st = it.sets.find(x => !x.done); if (!st) return;
     sound.unlock();
     Object.assign(hold, { uid: it.uid, phase: 'count', secs: Math.max(5, +st.r || it.target.r || 30), countEnd: Date.now() + 3000, shown: 0 });
-    rest.endAt = 0;
+    stopRest();
   },
   'hold-stop': () => {
     if (hold.phase !== 'run') { hold.uid = null; hold.phase = null; return; }
@@ -1164,22 +1213,22 @@ const actions = {
     let at = -1; a.items.forEach((x, i) => { if (x.block === 'main') at = i; });
     a.items.splice(at >= 0 ? at + 1 : a.items.length, 0, it);
     view.sheet = null; view.openUid = it.uid; view.tab = 'today'; view.detail = null; saveActiveSoon();
-    view.sel = null; rest.endAt = 0; window.scrollTo(0, 0);
+    view.sel = null; stopRest(); window.scrollTo(0, 0);
   },
   'do-add-core': (v) => {
     const a = E.active(state); if (!a) return;
     const it = E.addedCoreItem(v, state); a.items.push(it);
     view.sheet = null; view.openUid = it.uid; view.tab = 'today'; view.detail = null; saveActiveSoon();
-    view.sel = null; rest.endAt = 0; window.scrollTo(0, 0);
+    view.sel = null; stopRest(); window.scrollTo(0, 0);
   },
   // light warm-up sets
   warmset: (_, el) => {
     const it = findItem(el.dataset.uid); const x = it?.warm?.[+el.dataset.i]; if (!x) return;
-    x.done = !x.done; view.sel = null; rest.endAt = 0;
-    if (x.done) { sound.unlock(); sound.prime(); startRest(60, ''); }
+    x.done = !x.done; view.sel = null; stopRest();
+    if (x.done) { sound.unlock(); startRest(60, ''); }
     saveActiveSoon();
   },
-  'warm-skip': (_, el) => { const it = findItem(el.dataset.uid); it.warm = it.warm.filter(x => x.done); if (!it.warm.length) delete it.warm; rest.endAt = 0; saveActiveSoon(); },
+  'warm-skip': (_, el) => { const it = findItem(el.dataset.uid); it.warm = it.warm.filter(x => x.done); if (!it.warm.length) delete it.warm; stopRest(); saveActiveSoon(); },
   superset: (_, el) => { view.sheet = { type: 'superset', uid: el.dataset.uid }; },
   'do-ss': (v, el) => { const s = E.active(state); const a = findItem(el.dataset.uid), b = findItem(v); if (a && b) E.pairItems(s, a, b); view.sheet = null; saveActiveSoon(); },
   'ss-off': (_, el) => { const s = E.active(state); const it = findItem(el.dataset.uid); const m = E.mateOf(s, it); delete it.ss; if (m) delete m.ss; saveActiveSoon(); },
@@ -1198,7 +1247,7 @@ const actions = {
     view.sheet = null; await saveMeta();
   },
   'body-del': async () => { state.settings.body = B.setBodyEntry(state.settings.body, view.sheet.d, {}); view.sheet = null; await saveMeta(); },
-  go: (v) => { if (!v) return; view.openUid = v; view.sel = null; view.sheet = null; if (!(rest.endAt > Date.now())) view.pr = null; window.scrollTo(0, 0); },
+  go: (v) => { if (!v) return; if (v !== view.openUid) hideRecord(); view.openUid = v; view.sel = null; view.sheet = null; window.scrollTo(0, 0); },
   'open-plan': () => { view.sheet = { type: 'plan' }; },
   'open-more': () => { view.sheet = { type: 'more' }; },
   'pick-set': (_, el) => { const i = +el.dataset.i; const it = findItem(el.dataset.uid); // the next set can be picked while you rest, to change it early
@@ -1207,6 +1256,7 @@ const actions = {
   // − / + under the big numbers. Only the number changes on the page.
   step: (v, el) => {
     const it = findItem(el.dataset.uid); const st = it?.sets[+el.dataset.i]; if (!st) return;
+    markOwn(it, +el.dataset.i);
     if (el.dataset.f === 'w') {
       const w = +st.w || 0; const by = E.loadStep(EX[it.exId], +v < 0 ? w - 0.01 : w);
       st.w = Math.max(0, Math.round((w + +v * by) * 4) / 4);
@@ -1224,6 +1274,8 @@ const actions = {
     const w = E.active(state).warmup; sound.unlock();
     w.mode = w.mode || 'free'; w.startAt = Date.now(); delete w.endAt; delete w.sec; w.done = false; saveActiveSoon();
   },
+  'warm-manual': () => { const w = E.active(state).warmup; const now = Date.now(); w.startAt = now; w.endAt = now; w.sec = (w.mode === 'timed' ? (w.plan || 8) : 0) * 60; w.minutes = Math.round(w.sec / 60); saveActiveSoon();
+    setTimeout(() => document.querySelector('[data-field="warm-time"]')?.focus(), 60); },
   'warm-stop': () => { const w = E.active(state).warmup; if (w.startAt && !w.endAt) finishWarm(w, Date.now()); },
   'warm-done': () => {
     const a = E.active(state); const w = a.warmup;
@@ -1234,14 +1286,10 @@ const actions = {
     const it = findItem(el.dataset.uid); if (!it) return; const i = +el.dataset.i; const st = it.sets[i];
     st.done = !st.done;
     if (st.done) {
-      // carry the weight you actually used into the following empty / untouched sets
-      for (let j = i + 1; j < it.sets.length; j++) {
-        const nx = it.sets[j];
-        if (!nx.done && (nx.w === '' || nx.w === it.target.w)) nx.w = st.w;
-      }
-      sound.unlock(); sound.prime();
+      carryOn(it, i);
+      sound.unlock();
       afterSet(it, i);
-    } else { rest.endAt = 0; view.sel = null; view.pr = null; }
+    } else { stopRest(); view.sel = null; view.pr = null; }
     saveActiveSoon();
   },
   'add-set': (_, el) => { const it = findItem(el.dataset.uid); const l = it.sets[it.sets.length - 1]; it.sets.push({ w: l.w, r: l.r, done: false }); view.chipsEnd = true; saveActiveSoon(); },
@@ -1268,6 +1316,23 @@ const actions = {
     if (alt) swapAt(a, idx, alt);
     view.sheet = null; saveActiveSoon();
   },
+  // "Not in my gym" during a workout: mark it and swap to the first alternative that is in your gym.
+  'not-gym': (_, el) => {
+    const a = E.active(state); const idx = a?.items.findIndex(i => i.uid === el.dataset.uid); if (!(idx >= 0)) return;
+    const it = a.items[idx]; const name = exName(it.exId);
+    const alt = E.alternatives(it, state).find(id => id !== it.exId && !state.settings.excluded.includes(id));
+    const go = async () => {
+      if (!state.settings.excluded.includes(it.exId)) state.settings.excluded.push(it.exId);
+      await saveMeta();
+      if (alt) { swapAt(a, idx, alt); view.openUid = a.items[idx].uid; view.sel = null; stopRest(); hideRecord(); saveActiveSoon(); }
+      view.sheet = null; render();
+      toast(alt ? t('Swapped to {x}. You can bring it back in Settings → Not in my gym.', { x: exName(alt) }) : t('Marked as not in your gym. No other machine for this one: tap Swap to pick any exercise.'));
+    };
+    const done = it.sets.filter(x => x.done).length;
+    confirmSheet(t('“{x}” is not in my gym?', { x: name }),
+      (alt ? t('The app will use {y} instead, today and in future workouts.', { y: `<b>${esc(exName(alt))}</b>` }) : t('It will not be planned again.')) + (done ? ' ' + t('The {n} set(s) you already did on it are replaced.', { n: done }) : ''),
+      alt ? t('Yes, swap it') : t('Yes, mark it'), go);
+  },
   exclude: async (v) => {
     const ex = state.settings.excluded; const i = ex.indexOf(v);
     if (i >= 0) ex.splice(i, 1); else ex.push(v);
@@ -1284,14 +1349,14 @@ const actions = {
       if (a.warmup?.startAt && !a.warmup.endAt) finishWarm(a.warmup, Date.now());
       const events = E.finishSession(a, state);
       await db.putSession(a); await saveMeta();
-      view.summary = { sess: a, events }; view.openUid = null; view.sel = null; view.pr = null; rest.endAt = 0; hold.uid = null; window.scrollTo(0, 0);
+      view.summary = { sess: a, events }; view.openUid = null; view.sel = null; view.pr = null; stopRest(); hold.uid = null; window.scrollTo(0, 0);
       setTimeout(confetti, 120);
     }, false, { label: t("Discard, don't save"), fn: () => actions.discard() });
   },
   // Only ever deletes the workout that is in progress right now; finished sessions are never touched here.
   discard: () => confirmSheet(t('Discard this workout?'), t('Nothing from this session will be saved. Your earlier workouts stay as they are.'), t('Discard workout'), async () => {
     const a = E.active(state); if (!a) return;
-    state.sessions = state.sessions.filter(s => s !== a); await db.deleteSession(a.id); view.openUid = null; view.sel = null; view.pr = null; view.slide = {}; rest.endAt = 0; hold.uid = null;
+    state.sessions = state.sessions.filter(s => s !== a); await db.deleteSession(a.id); view.openUid = null; view.sel = null; view.pr = null; view.slide = {}; stopRest(); hold.uid = null;
   }, true),
   'close-summary': () => { view.summary = null; },
   'hist-mode': (v) => { view.histMode = v; },
@@ -1322,9 +1387,10 @@ const actions = {
   reset: () => confirmSheet(t('Erase everything?'), t('All sessions, core levels and notes will be deleted from this phone. Export a backup first if unsure.'), t('Erase all'), async () => {
     await db.clearAll(); location.reload();
   }, true),
-  'rest-add': () => { rest.endAt += 15000; rest.total = Math.max(rest.total, (rest.endAt - Date.now()) / 1000); rest.said = 0; tickRest(); },
-  'rest-skip': () => { rest.endAt = 0; view.pr = null; window.speechSynthesis?.cancel(); document.getElementById('rest')?.classList.add('hidden'); },
+  'rest-add': () => { rest.endAt += 15000; rest.total = Math.max(rest.total, (rest.endAt - Date.now()) / 1000); rest.planned = false; sound.cancelCountdown(); tickRest(); },
+  'rest-skip': () => { rest.endAt = 0; rest.planned = false; sound.cancelCountdown(); document.getElementById('rest')?.classList.add('hidden'); },
   'close-sheet': () => { view.sheet = null; },
+  'hw-edit': async (v) => { if (!v && view.warmEdit) { const s = state.sessions.find(x => x.id === view.warmEdit); if (s) await db.putSession(s); } view.warmEdit = v || null; },
   'confirm-yes': async () => { const fn = view.sheet.fn; view.sheet = null; await fn(); },
   'confirm-alt': async () => { const fn = view.sheet.alt.fn; view.sheet = null; await fn(); },
 };
@@ -1332,6 +1398,7 @@ const actions = {
 document.addEventListener('click', async (e) => {
   const el = e.target.closest('[data-action]');
   if (!el || el.tagName === 'INPUT') return;
+  if (el.classList.contains('grab') && Date.now() - (drag.noTap || 0) < 400) return;
   const fn = actions[el.dataset.action];
   if (!fn) return;
   e.preventDefault();
@@ -1340,17 +1407,54 @@ document.addEventListener('click', async (e) => {
   if (!['rest-add', 'test-gong', 'slide', 'step'].includes(el.dataset.action)) render();
 });
 
+// Sheets: pull down on the handle (or anywhere, when the sheet is scrolled to the top) to close it.
+const drag = { on: false };
+document.addEventListener('touchstart', (e) => {
+  const sh = e.target.closest?.('#sheet'); drag.on = false; if (!sh || e.touches.length !== 1) return;
+  const grab = !!e.target.closest('.grab');
+  if (!grab && (sh.scrollTop > 0 || e.target.closest('canvas, .swipe, input, textarea, select, .fx-chips'))) return;
+  Object.assign(drag, { on: true, sh, grab, y: e.touches[0].clientY, x: e.touches[0].clientX, t: Date.now(), dy: 0, dir: null });
+}, { passive: true });
+document.addEventListener('touchmove', (e) => {
+  if (!drag.on) return;
+  const dy = e.touches[0].clientY - drag.y; const dx = e.touches[0].clientX - drag.x;
+  if (!drag.dir) { if (Math.abs(dy) < 6 && Math.abs(dx) < 6) return; drag.dir = Math.abs(dx) > Math.abs(dy) || dy < 0 ? 'no' : 'down'; }
+  if (drag.dir !== 'down') { drag.on = false; return; }
+  e.preventDefault();
+  drag.dy = Math.max(0, dy);
+  drag.sh.style.transition = 'none'; drag.sh.style.transform = `translateY(${drag.dy}px)`;
+  const ov = drag.sh.previousElementSibling; if (ov) ov.style.opacity = String(Math.max(0.2, 1 - drag.dy / 400));
+}, { passive: false });
+document.addEventListener('touchend', () => {
+  if (!drag.on) return; drag.on = false;
+  const { sh, dy } = drag; const fast = dy > 30 && dy / Math.max(1, Date.now() - drag.t) > 0.5;
+  if (!drag.dir || drag.dir !== 'down') return;
+  sh.style.transition = 'transform .22s ease-out';
+  const ov = sh.previousElementSibling;
+  if (dy > 90 || fast) {
+    sh.style.transform = 'translateY(105%)'; if (ov) { ov.style.transition = 'opacity .22s'; ov.style.opacity = '0'; }
+    setTimeout(() => { view.sheet = null; render(); }, 210);
+  } else { sh.style.transform = ''; if (ov) ov.style.opacity = ''; }
+  // a pull on the handle is not a tap on it
+  if (drag.grab && dy > 6) drag.noTap = Date.now();
+});
+
 document.addEventListener('input', (e) => {
   const el = e.target; const f = el.dataset.field;
   if (!f) return;
-  if (f === 'w' || f === 'r') { const it = findItem(el.dataset.uid); it.sets[+el.dataset.i][f] = el.value === '' ? '' : +el.value; syncChips(it); saveActiveSoon(); }
+  if (f === 'w' || f === 'r') { const it = findItem(el.dataset.uid); markOwn(it, +el.dataset.i); it.sets[+el.dataset.i][f] = el.value === '' ? '' : +el.value; syncChips(it); saveActiveSoon(); }
   else if (f === 'prof') {
     const k = el.dataset.k; state.settings.profile[k] = el.value === '' ? '' : +el.value;
     clearTimeout(el._t); el._t = setTimeout(saveMeta, 400);
   }
   else if (f === 'warm-min') { const w = E.active(state).warmup; w.minutes = +el.value || 0; delete w.sec; saveActiveSoon(); updateWarmStats(); }
-  else if (f === 'warm-km') { const w = E.active(state).warmup; if (el.value === '') delete w.km; else w.km = +el.value; saveActiveSoon(); updateWarmStats(); }
-  else if (f === 'warm-inc') { const w = E.active(state).warmup; if (el.value === '') delete w.incline; else w.incline = +el.value; saveActiveSoon(); updateWarmStats(); }
+  else if (f === 'warm-time' || f === 'warm-km' || f === 'warm-inc') { const w = E.active(state).warmup; setWarmField(w, f.slice(5), el.value); saveActiveSoon(); updateWarmStats(); }
+  else if (f === 'hw-time' || f === 'hw-km' || f === 'hw-inc') { // warm-up of a past workout (History)
+    const s = state.sessions.find(x => x.id === el.dataset.v); if (!s) return; s.warmup = s.warmup || { exId: 'treadmill', minutes: 0 };
+    setWarmField(s.warmup, f.slice(3), el.value);
+    const st = document.getElementById('hw-stats'); if (st) st.innerHTML = warmStatsHtml(E.warmupStats(s.warmup, state.settings.profile));
+    clearTimeout(el._t); el._t = setTimeout(() => db.putSession(s), 400);
+  }
   else if (f === 'name') { state.settings.name = el.value.slice(0, 30); clearTimeout(el._t); el._t = setTimeout(saveMeta, 400); }
   else if (f === 'note') { const v = el.value.trim(); if (v) state.notes[el.dataset.v] = v; else delete state.notes[el.dataset.v]; clearTimeout(el._t); el._t = setTimeout(saveMeta, 400); }
   else if (f === 'search') {
@@ -1370,6 +1474,7 @@ document.addEventListener('change', async (e) => {
   if (f === 'addmain-group') { if (view.sheet) view.sheet.group = el.value; render(); return; }
   if (f === 'warm-machine') { const w = E.active(state)?.warmup; if (w) { w.exId = el.value; if (el.value !== 'treadmill') delete w.incline; saveActiveSoon(); render(); } return; }
   if (f === 'focus') { state.settings.focus = el.value; await saveMeta(); render(); return; }
+  if (f === 'sound') { state.settings.sound = el.checked; sound.setEnabled(el.checked); await saveMeta(); if (el.checked) { sound.unlock(); sound.beep(); } render(); return; }
   if (f === 'rest-sound') { state.settings.restSound = el.checked; await saveMeta(); render(); return; }
   if (f === 'warm-sets') { state.settings.warmSets = el.checked; await saveMeta(); render(); return; }
   if (f === 'body-date') { // a day you already filled in opens with its values

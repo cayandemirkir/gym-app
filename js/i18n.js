@@ -10,7 +10,7 @@ export const locale = () => (lang === 'tr' ? 'tr-TR' : 'en-GB');
 const fill = (s, vars) => (vars ? s.replace(/\{(\w+)\}/g, (_, k) => (vars[k] ?? '')) : s);
 export function t(s, vars) {
   const tr = lang === 'tr' ? TR[s] : null;
-  return fill(tr ?? s.replace(/^nav:/, ''), vars); // 'nav:' marks a word that means something else elsewhere (Back button vs. Back muscles)
+  return fill(tr ?? s.replace(/^(nav|mm|gym):/, ''), vars); // 'nav:' marks a word that means something else elsewhere (Back button vs. Back muscles)
 }
 
 /** Texts made by the program engine (targets, wins), translated by pattern. */
@@ -54,6 +54,15 @@ const TR = {
   '+ Main exercise': '+ Ana hareket', '+ {x} exercise': '+ {x} hareketi', 'Add a main exercise': 'Ana hareket ekle',
   'It goes after the other main exercises. Weights follow your history.': 'Diğer ana hareketlerin arkasına eklenir. Ağırlıklar geçmişine göre gelir.',
   'Fits this workout': 'Bu antrenmana uygun', 'Muscle group': 'Kas grubu',
+  'Sounds': 'Sesler', 'Beeps and timer sounds. Your music keeps playing.': 'Bipler ve sayaç sesleri. Müziğin çalmaya devam eder.',
+  'No sound? Check the silent switch and the volume: the sounds mix with your music, so the silent switch mutes them.': 'Ses yok mu? Sessiz düğmesine ve sese bak: sesler müziğinle birlikte çalar, bu yüzden sessiz modda duyulmaz.',
+  'My note for this machine': 'Bu makine için notum', 'Seat height, pin number, grip…': 'Koltuk yüksekliği, pim numarası, tutuş…',
+  'Swapped to {x}. You can bring it back in Settings → Not in my gym.': '{x} ile değiştirildi. Geri almak için: Ayarlar → Salonumda yok.',
+  'Marked as not in your gym. No other machine for this one: tap Swap to pick any exercise.': 'Salonunda yok olarak işaretlendi. Bunun yerine geçecek makine yok: Değiştir ile başka bir hareket seç.',
+  '“{x}” is not in my gym?': '“{x}” salonumda yok mu?', 'The app will use {y} instead, today and in future workouts.': 'Uygulama bugün ve sonraki antrenmanlarda bunun yerine {y} kullanacak.',
+  'It will not be planned again.': 'Bir daha plana konmayacak.', 'The {n} set(s) you already did on it are replaced.': 'Bu harekette yaptığın {n} set de değişecek.',
+  'gym:Not in my gym': 'Salonumda yok', 'Yes, swap it': 'Evet, değiştir', 'Yes, mark it': 'Evet, işaretle', 'Close': 'Kapat', 'mm:Front': 'Ön', 'mm:Back': 'Arka',
+  'Warm-up logged': 'Isınma kaydedildi', 'Done without the timer? Enter time & distance': 'Sayaçsız mı yaptın? Süre ve mesafeyi gir', 'Time (min)': 'Süre (dk)', 'Edit': 'Düzenle',
   'Today': 'Bugün', 'History': 'Geçmiş', 'Core': 'Core', 'Library': 'Kütüphane', 'Settings': 'Ayarlar',
   'Chest + Back': 'Göğüs + Sırt', 'Legs + Core': 'Bacak + Core', 'Shoulders + Arms': 'Omuz + Kol', 'Core workout': 'Core antrenmanı',
   'All': 'Tümü', 'Chest': 'Göğüs', 'Back': 'Sırt', 'nav:Back': 'Geri', 'Legs': 'Bacak', 'Shoulders': 'Omuz', 'Arms': 'Kol', 'Cardio': 'Kardiyo',
