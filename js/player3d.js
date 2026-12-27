@@ -16,6 +16,9 @@ export const HAS_3D = new Set([
   'vbar_pushdown', 'triceps_machine', 'db_kickback', 'single_arm_pushdown', 'dead_bug', 'plank_knees', 'plank', 'ab_crunch_machine',
   'reverse_crunch', 'cable_crunch', 'captain_knee_raise', 'pallof_hold', 'pallof_press', 'pallof_rotation', 'woodchop', 'suitcase_carry',
   'side_plank_knees', 'side_plank', 'heel_taps', 'flutter_kicks', 'lying_leg_raise', 'russian_twist', 'bicycle_crunch', 'db_side_bend',
+  'one_arm_cable_row', 'db_shrug', 'incline_rear_fly', 'reverse_lunge_db',
+  'arm_circles', 'open_book', 'leg_swings', 'squat_bw', 'lunge_twist', 'cat_cow', 'chest_wall', 'shoulder_cross', 'triceps_overhead', 'side_stretch',
+  'quad_stand', 'calf_wall', 'hip_flexor_kneel', 'knee_to_chest', 'hamstring_lying', 'figure_four', 'lying_twist', 'childs_pose', 'sphinx', 'down_dog',
   'treadmill', 'bike', 'recumbent_bike', 'rower', 'cross_trainer', 'stair_climber',
 ]);
 const KEY = 'gym-3d'; // '0' = the user prefers the old animation. Only a look preference, so it isn't kept with the workout data.
@@ -77,7 +80,8 @@ async function show(el) {
   wanted = el;
   try { await (loading ||= build()); } catch (err) { console.warn('3D view not available', err); loading = null; if (navigator.onLine !== false) broken = true; return; }
   if (wanted !== el || !el.isConnected || !box) return;
-  if (stage.id !== el.dataset.move) { view = 'best'; stage.set(el.dataset.move); labels(); }
+  const right = !!el.dataset.mirror; // a stretch for the right side: the same movement in the mirror
+  if (stage.id !== el.dataset.move || stage.mirror !== right) { view = 'best'; stage.set(el.dataset.move, false, right); labels(); }
   if (lang !== document.documentElement.lang) labels();
   if (box.parentNode !== el) el.append(box);
   el.classList.add('ready');

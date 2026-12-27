@@ -107,7 +107,9 @@ export class Figure {
    * chestAt:[x,y,z] keeps the chest there instead of the hips (for moves that curl the pelvis).
    * arm/leg describe the left side (x > 0) and are mirrored, unless armR / legR is given.
    * arm: { at:[x,y,z] handle centre | u,f: direction vectors, pole, axis (index to little finger), curl, inChest | inHips, up }
-   * leg: { at:[x,y,z] ankle, yaw, pitch, pole } or, in the frame of the pelvis, { hip, knee, out, ankle } as joint angles
+   *      fingers: direction of the hand when it doesn't follow the forearm (a flat palm on the floor)
+   * leg: { at:[x,y,z] ankle, yaw, pitch, pole } or, in the frame of the pelvis, { hip, knee, out, in, ankle } as joint angles
+   *      (out: away from the midline, in: a bent hip brings the knee across)
    */
   pose(p) {
     this.legAngle = p.legAngle; this.plate = p.plate; this.p = p.p; // for the machines
@@ -125,7 +127,7 @@ export class Figure {
       const from = this.pw['arm1' + s], axis = mir(A.axis || [0, 0, 1]); axis.multiplyScalar(A.flip ? -1 : 1);
       const pole = mir(A.pole || [0, -1, -.3]), on = A.inChest ? 'chest' : A.inHips ? 'hips' : ''; if (on) { pole.applyQuaternion(this.rw[on]); axis.applyQuaternion(this.rw[on]); }
       let r, hand;
-      const aim = (f) => frame(S.d, S.k, f, axis);
+      const aim = (f) => frame(S.d, S.k, A.fingers ? mir(A.fingers) : f, axis);
       if (A.at) {
         const at = mir(A.at); if (on) at.sub(this.rest[on]).applyQuaternion(this.rw[on]).add(this.pw[on]);
         let w = at.clone();
@@ -144,7 +146,7 @@ export class Figure {
 
       const G = (sign < 0 && p.legR) || p.leg; this.pw['thigh' + s].copy(this.rest['thigh' + s]).sub(this.rest.hips).applyQuaternion(this.rw.hips).add(this.pw.hips);
       if (!G.at) { // joint angles: hip and knee flexion, `out` = away from the midline
-        const o = (G.out || 0) * sign, a = base.clone().multiply(turned(0, 0, o)), hq = a.clone().multiply(rotX(-G.hip)), kq = a.multiply(rotX(G.knee - G.hip)), down = V(0, -1, 0), fw = V(0, 0, 1);
+        const o = (G.out || 0) * sign, a = base.clone().multiply(turned(0, -(G.in || 0) * sign, o)), hq = a.clone().multiply(rotX(-G.hip)), kq = a.multiply(rotX(G.knee - G.hip)), down = V(0, -1, 0), fw = V(0, 0, 1);
         this.#set('thigh' + s, frame(S.th, fw, down.clone().applyQuaternion(hq), fw.clone().applyQuaternion(hq))); this.#set('shin' + s, frame(S.sh, fw, down.applyQuaternion(kq), fw.clone().applyQuaternion(kq)));
         const foot = kq.multiply(rotX(G.ankle || 0)); this.#set('foot' + s, foot); this.#set('toe' + s, foot.clone().multiply(rotX(-(G.toe || 0)))); continue;
       }

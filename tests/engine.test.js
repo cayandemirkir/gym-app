@@ -5,8 +5,12 @@ import * as E from '../js/engine.js';
 import * as B from '../js/body.js';
 import { TEMPLATES } from '../js/data/program.js';
 import { EX } from '../js/data/exercises.js';
+import { LOAD } from '../js/data/joints.js';
 
 const freshState = () => ({ sessions: [], settings: E.DEFAULT_SETTINGS(), core: E.DEFAULT_CORE(), notes: {} });
+
+// The exercises without the stretches around them.
+const lifts = (s) => s.items.filter(i => !E.isStretch(i));
 
 // Builds a finished session the same way the app does, ticking every set at the given weight/reps.
 function doSession(state, tpl, { w = 40, r = 10 } = {}) {
@@ -271,7 +275,7 @@ test('warm-up: treadmill 8 min, 1 km at 0% (7.5 km/h walk) → ACSM calories', (
 test('workout length: 30 min = 2 fewer main + 1 fewer finisher, 60 min = 2 more + 1 more', () => {
   const st = freshState();
   const count = (mins) => { st.settings.duration = mins; const s = E.buildSession('B', st);
-    return [s.items.filter(i => i.block !== 'finisher').length, s.items.filter(i => i.block === 'finisher').length]; };
+    return [lifts(s).filter(i => i.block !== 'finisher').length, s.items.filter(i => i.block === 'finisher').length]; };
   const [m45, f45] = count(45);
   assert.deepEqual(count(30), [m45 - 2, f45 - 1]);
   assert.deepEqual(count(60), [m45 + 2, f45 + 1]);
@@ -279,7 +283,7 @@ test('workout length: 30 min = 2 fewer main + 1 fewer finisher, 60 min = 2 more 
   const s30 = E.buildSession('A', st);
   assert.ok(s30.items.some(i => E.slotFor(i)?.role === 'main'), 'main lifts are kept');
   delete st.settings.duration; // old settings
-  assert.equal(E.buildSession('B', st).items.filter(i => i.block !== 'finisher').length, m45);
+  assert.equal(lifts(E.buildSession('B', st)).filter(i => i.block !== 'finisher').length, m45);
 });
 
 test('focus area biceps: the core slots of B become biceps exercises; core ladder untouched', () => {
@@ -307,7 +311,7 @@ test('focus exercise logged on its own becomes an extra session, not a core sess
 
 test('rest between different exercises: 2:00 by default and adjustable', () => {
   const st = freshState();
-  const it = E.buildSession('A', st).items[2];
+  const it = lifts(E.buildSession('A', st))[2];
   assert.equal(E.restFor(it, st.settings, true), 120);
   st.settings.rest.between = 150; assert.equal(E.restFor(it, st.settings, true), 150);
   assert.equal(E.restFor(it, { rest: { main: 120, acc: 90, core: 60 } }, true), 120); // saved before this setting existed
@@ -387,16 +391,16 @@ test('isRecord: best set ever, checked as soon as the set is finished', () => {
 
 test('warm-up sets: two light sets, apart from the real ones; none without a weight', () => {
   const st = freshState(); doSession(st, 'A', { w: 50, r: 10 });
-  const it = E.buildSession('A', st).items[0];
+  const it = lifts(E.buildSession('A', st))[0];
   assert.deepEqual(E.warmSets({ ...it, exId: 'chest_press_machine', target: { w: 50 } }).map(x => [x.w, x.r]), [[20, 6], [40, 6]]);
   assert.deepEqual(E.warmSets({ ...it, target: { w: '' } }), []);
   assert.deepEqual(E.warmSets({ ...it, target: { w: 6 } }), []);
 });
 
 test('superset: partner first, rest after both, uneven sets still finish', () => {
-  const st = freshState(); const s = E.buildSession('A', st); const [a, , c] = s.items;
+  const st = freshState(); const s = E.buildSession('A', st); const [a, , c] = lifts(s);
   a.sets.length = 3; c.sets.length = 2; E.pairItems(s, a, c);
-  assert.equal(s.items[1], c); assert.equal(E.mateOf(s, a), c);
+  assert.equal(lifts(s)[1], c); assert.equal(E.mateOf(s, a), c);
   const log = []; let cur = a;
   for (let k = 0; k < 5; k++) { cur.sets.find(x => !x.done).done = true; const n = E.supersetNext(s, cur); log.push((cur === a ? 'a' : 'c') + (n ? (n.rest ? '+rest' : '') : ' end')); if (n) cur = n.go; }
   assert.deepEqual(log, ['a', 'c+rest', 'a', 'c+rest', 'a end']);
@@ -497,4 +501,50 @@ test('every exercise has a body-area load entry', async () => {
   const { LOAD, AREAS } = await import('../js/data/joints.js');
   const ids = new Set(AREAS.map(a => a.id));
   for (const e of Object.values(EX)) { assert.ok(LOAD[e.id], `missing LOAD for ${e.id}`); for (const [k, v] of Object.entries(LOAD[e.id])) { assert.ok(ids.has(k), `${e.id}: unknown area ${k}`); assert.ok(v === 1 || v === 2); } }
+});
+
+test('stretches: 1 at the end for 30 min, 2 for 45 and 60 min, in every plan, after everything else', () => {
+  for (const tpl of Object.keys(TEMPLATES)) for (const [mins, warm, end] of [[30, 2, 1], [45, 3, 2], [60, 3, 2]]) {
+    const st = freshState(); st.settings.duration = mins; const s = E.buildSession(tpl, st);
+    const at = (b) => s.items.map((it, i) => (it.block === b ? i : -1)).filter(i => i >= 0);
+    assert.deepEqual(at('mobility'), [...Array(warm).keys()], `${tpl} ${mins} warm-up`);
+    assert.deepEqual(at('stretch'), Array.from({ length: end }, (_, i) => s.items.length - end + i), `${tpl} ${mins} end`);
+    const str = s.items.filter(E.isStretch).map(i => i.exId); assert.equal(new Set(str).size, str.length, `${tpl} ${mins} no stretch twice`);
+    for (const it of s.items.filter(E.isStretch)) assert.ok(it.sets.every(x => x.w === '' && +x.r >= 15 && +x.r <= 60), it.exId);
+  }
+  const st = freshState(); st.settings.stretch = false;
+  assert.ok(!E.buildSession('A', st).items.some(E.isStretch), 'can be turned off');
+});
+
+test('stretches: no planned move leans on the wrists; none that loads a sore joint', () => {
+  const area = (id) => LOAD[id];
+  for (const tpl of Object.keys(TEMPLATES)) for (const a of ['wrist', 'shoulder', 'knee', 'lower_back', 'hip', 'neck']) for (let n = 0; n < 4; n++) {
+    const st = freshState(); st.settings.injuries = [{ area: a, kind: 'perm' }];
+    for (let i = 0; i < n; i++) doSession(st, tpl);
+    const s = E.buildSession(tpl, st), str = s.items.filter(E.isStretch);
+    assert.ok(!str.some(i => ['cat_cow', 'down_dog'].includes(i.exId)));
+    assert.equal(s.items.filter(i => i.block === 'stretch').length, 2, `${tpl} ${a}: something suitable comes instead`);
+    for (const i of str) assert.ok(!(area(i.exId)?.[a] >= 2), `${i.exId} with ${a}`);
+  }
+});
+
+test('stretches never touch records, volume, muscle sets or the next target', () => {
+  const run = (stretch) => { const st = freshState(); st.settings.stretch = stretch; doSession(st, 'A', { w: 50, r: 10 }); doSession(st, 'A', { w: 50, r: 10 }); return st; };
+  const a = run(true), b = run(false); const pick = (st) => E.sessionStats(st.sessions[0], st);
+  assert.ok(a.sessions[0].items.some(E.isStretch)); const x = pick(a), y = pick(b);
+  for (const k of ['volume', 'sets', 'reps']) if (k in y) assert.equal(x[k], y[k], k);
+  assert.deepEqual(x.prs, y.prs);
+  assert.deepEqual(lifts(E.buildSession('A', a)).map(i => [i.exId, i.target]), lifts(E.buildSession('A', b)).map(i => [i.exId, i.target]));
+  assert.equal(B.muscleSets(a.sessions, ['chest_mid', 'chest', 'glutes', 'quads', 'hams']), B.muscleSets(b.sessions, ['chest_mid', 'chest', 'glutes', 'quads', 'hams']));
+});
+
+test('add a stretch in the middle, swap it, and a workout saved before stretches existed still works', () => {
+  const st = freshState(); const s = E.buildSession('A', st); const cur = lifts(s)[1]; const n = s.items.length;
+  const it = E.addStretch(s, 'hip_flexor_kneel', cur.uid);
+  assert.equal(s.items.length, n + 1); assert.equal(s.items[s.items.indexOf(it) + 1], cur, 'before the open exercise, so you carry on with it afterwards'); assert.deepEqual(it.sets.map(x => x.side), ['L', 'R']);
+  assert.ok(E.alternatives(it, st, s).length > 0);
+  const old = E.buildSession('A', { ...st, settings: { ...st.settings, stretch: false } }); old.items[0].sets[0] = { w: 40, r: 10, done: true };
+  const back = JSON.parse(JSON.stringify(old)); E.addStretch(back, 'childs_pose', back.items[0].uid);
+  assert.deepEqual(lifts(back), old.items); E.finishSession(back, st);
+  assert.ok(st.sessions.length === 0 || st.sessions.every(x => x.items));
 });

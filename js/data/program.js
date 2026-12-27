@@ -21,9 +21,9 @@ export const TEMPLATES = {
       { id: 'A_chest_iso', name: 'Chest fly', role: 'acc', phase: 1, sets: 3, reps: [10, 15], rest: 75,
         options: ['pec_deck', 'cable_fly', 'low_cable_fly'] },
       { id: 'A_row', name: 'Row', role: 'acc', phase: 1, sets: 3, reps: [10, 12], rest: 90,
-        options: ['seated_cable_row', 'row_machine', 'incline_db_row'], alts: ['reverse_pec_deck'] },
+        options: ['seated_cable_row', 'row_machine', 'incline_db_row'], alts: ['reverse_pec_deck', 'one_arm_cable_row'] },
       { id: 'A_posture', name: 'Posture / rear shoulder', role: 'acc', phase: 1, sets: 3, reps: [12, 15], rest: 60,
-        options: ['face_pull', 'reverse_pec_deck', 'straight_arm_pulldown'] },
+        options: ['face_pull', 'reverse_pec_deck', 'straight_arm_pulldown'], alts: ['incline_rear_fly', 'db_shrug'] },
       { id: 'A_incline', name: 'Upper chest', role: 'acc', phase: 2, sets: 3, reps: [10, 12], rest: 90,
         options: ['incline_chest_press_machine', 'incline_db_press_neutral', 'low_cable_fly'], alts: ['pec_deck'] },
       { id: 'A_lowback', name: 'Lower back', role: 'acc', phase: 3, sets: 2, reps: [10, 15], rest: 60,
@@ -43,7 +43,7 @@ export const TEMPLATES = {
       { id: 'B_ham_main', name: 'Hamstrings', role: 'main', phase: 1, sets: 3, reps: [8, 12], rest: 90,
         options: ['seated_leg_curl', 'lying_leg_curl', 'db_rdl'] },
       { id: 'B_leg_acc', name: 'Quads / glutes', role: 'acc', phase: 1, sets: 3, reps: [10, 15], rest: 90,
-        options: ['leg_extension', 'split_squat_db', 'step_up_db', 'hip_thrust_machine'] },
+        options: ['leg_extension', 'split_squat_db', 'step_up_db', 'hip_thrust_machine'], alts: ['reverse_lunge_db'] },
       { id: 'B_core1', name: 'Core', role: 'core', phase: 1 },
       { id: 'B_core2', name: 'Core', role: 'core', phase: 1 },
       { id: 'B_calves', name: 'Calves', role: 'acc', phase: 2, sets: 3, reps: [12, 15], rest: 60,
@@ -70,7 +70,7 @@ export const TEMPLATES = {
         options: ['rope_pushdown', 'vbar_pushdown', 'triceps_machine', 'db_kickback'] },
       { id: 'C_core1', name: 'Core', role: 'core', phase: 1 },
       { id: 'C_rear', name: 'Rear delts / rotator cuff', role: 'acc', phase: 2, sets: 3, reps: [12, 15], rest: 60,
-        options: ['face_pull', 'reverse_pec_deck', 'cable_ext_rotation'] },
+        options: ['face_pull', 'reverse_pec_deck', 'cable_ext_rotation'], alts: ['incline_rear_fly'] },
       { id: 'C_arms2', name: 'Arms (2nd)', role: 'acc', phase: 3, sets: 2, reps: [12, 15], rest: 60,
         options: ['concentration_curl', 'single_arm_pushdown', 'cable_curl'] },
     ],
@@ -98,12 +98,12 @@ export const TEMPLATES = {
     name: 'Full body 2', kind: 'C', shoulderPrep: true,
     slots: [
       { id: 'F2_press', name: 'Shoulder press', role: 'main', phase: 1, sets: 3, reps: [8, 12], rest: 120, options: ['shoulder_press_machine', 'landmine_press', 'db_shoulder_press_neutral'] },
-      { id: 'F2_row', name: 'Row', role: 'main', phase: 1, sets: 3, reps: [8, 12], rest: 120, options: ['seated_cable_row', 'row_machine', 'incline_db_row'], alts: ['reverse_pec_deck'] },
-      { id: 'F2_legs', name: 'Quads / glutes', role: 'main', phase: 1, sets: 3, reps: [8, 12], rest: 120, options: ['split_squat_db', 'leg_press', 'step_up_db', 'hip_thrust_machine'] },
+      { id: 'F2_row', name: 'Row', role: 'main', phase: 1, sets: 3, reps: [8, 12], rest: 120, options: ['seated_cable_row', 'row_machine', 'incline_db_row'], alts: ['reverse_pec_deck', 'one_arm_cable_row'] },
+      { id: 'F2_legs', name: 'Quads / glutes', role: 'main', phase: 1, sets: 3, reps: [8, 12], rest: 120, options: ['split_squat_db', 'leg_press', 'step_up_db', 'hip_thrust_machine'], alts: ['reverse_lunge_db'] },
       { id: 'F2_ham', name: 'Hamstrings', role: 'acc', phase: 1, sets: 3, reps: [10, 12], rest: 90, options: ['lying_leg_curl', 'seated_leg_curl', 'db_rdl'] },
       { id: 'F2_core', name: 'Core', role: 'core', phase: 1 },
       { id: 'F2_triceps', name: 'Triceps', role: 'acc', phase: 2, sets: 3, reps: [10, 12], rest: 75, options: ['rope_pushdown', 'vbar_pushdown', 'triceps_machine', 'db_kickback'] },
-      { id: 'F2_rear', name: 'Rear delts / rotator cuff', role: 'acc', phase: 3, sets: 2, reps: [12, 15], rest: 60, options: ['face_pull', 'reverse_pec_deck', 'cable_ext_rotation'] },
+      { id: 'F2_rear', name: 'Rear delts / rotator cuff', role: 'acc', phase: 3, sets: 2, reps: [12, 15], rest: 60, options: ['face_pull', 'reverse_pec_deck', 'cable_ext_rotation'], alts: ['incline_rear_fly'] },
     ],
     finishers: [['rope_pushdown', 'leg_extension'], ['vbar_pushdown', 'seated_calf']],
   },
@@ -112,7 +112,7 @@ export const TEMPLATES = {
     slots: [
       { id: 'U1_chest', name: 'Chest press', role: 'main', phase: 1, sets: 3, reps: [8, 12], rest: 120, options: ['chest_press_machine', 'db_bench_neutral', 'cable_chest_press', 'incline_chest_press_machine'], alts: ['pec_deck'] },
       { id: 'U1_vpull', name: 'Vertical pull', role: 'main', phase: 1, sets: 3, reps: [8, 12], rest: 120, options: ['lat_pulldown_vbar', 'one_arm_pulldown', 'lat_pulldown_underhand'] },
-      { id: 'U1_row', name: 'Row', role: 'acc', phase: 1, sets: 3, reps: [10, 12], rest: 90, options: ['seated_cable_row', 'row_machine', 'incline_db_row'] },
+      { id: 'U1_row', name: 'Row', role: 'acc', phase: 1, sets: 3, reps: [10, 12], rest: 90, options: ['seated_cable_row', 'row_machine', 'incline_db_row'], alts: ['one_arm_cable_row'] },
       { id: 'U1_lateral', name: 'Side delts', role: 'acc', phase: 1, sets: 3, reps: [12, 15], rest: 60, options: ['cable_lateral', 'db_lateral', 'lateral_machine'] },
       { id: 'U1_triceps', name: 'Triceps', role: 'acc', phase: 1, sets: 3, reps: [10, 12], rest: 75, options: ['rope_pushdown', 'vbar_pushdown', 'triceps_machine', 'db_kickback'] },
       { id: 'U1_fly', name: 'Chest fly', role: 'acc', phase: 2, sets: 3, reps: [10, 15], rest: 75, options: ['pec_deck', 'cable_fly', 'low_cable_fly'] },
@@ -124,11 +124,11 @@ export const TEMPLATES = {
     name: 'Upper body 2', kind: 'C', shoulderPrep: true,
     slots: [
       { id: 'U2_press', name: 'Shoulder press', role: 'main', phase: 1, sets: 3, reps: [8, 12], rest: 120, options: ['shoulder_press_machine', 'landmine_press', 'db_shoulder_press_neutral'] },
-      { id: 'U2_row', name: 'Row', role: 'main', phase: 1, sets: 3, reps: [8, 12], rest: 120, options: ['row_machine', 'seated_cable_row', 'incline_db_row'], alts: ['reverse_pec_deck'] },
+      { id: 'U2_row', name: 'Row', role: 'main', phase: 1, sets: 3, reps: [8, 12], rest: 120, options: ['row_machine', 'seated_cable_row', 'incline_db_row'], alts: ['reverse_pec_deck', 'one_arm_cable_row'] },
       { id: 'U2_incline', name: 'Upper chest', role: 'acc', phase: 1, sets: 3, reps: [10, 12], rest: 90, options: ['incline_chest_press_machine', 'incline_db_press_neutral', 'low_cable_fly'], alts: ['pec_deck'] },
       { id: 'U2_vpull', name: 'Vertical pull', role: 'acc', phase: 1, sets: 3, reps: [10, 12], rest: 90, options: ['one_arm_pulldown', 'lat_pulldown_underhand', 'straight_arm_pulldown'] },
       { id: 'U2_biceps', name: 'Biceps', role: 'acc', phase: 1, sets: 3, reps: [10, 12], rest: 75, options: ['ez_curl', 'db_hammer_curl', 'machine_curl', 'rope_hammer_curl'] },
-      { id: 'U2_rear', name: 'Rear delts / rotator cuff', role: 'acc', phase: 2, sets: 3, reps: [12, 15], rest: 60, options: ['face_pull', 'reverse_pec_deck', 'cable_ext_rotation'] },
+      { id: 'U2_rear', name: 'Rear delts / rotator cuff', role: 'acc', phase: 2, sets: 3, reps: [12, 15], rest: 60, options: ['face_pull', 'reverse_pec_deck', 'cable_ext_rotation'], alts: ['incline_rear_fly'] },
       { id: 'U2_triceps', name: 'Triceps', role: 'acc', phase: 3, sets: 2, reps: [12, 15], rest: 60, options: ['single_arm_pushdown', 'triceps_machine', 'vbar_pushdown'] },
     ],
     finishers: [['cable_lateral', 'concentration_curl'], ['lateral_machine', 'db_kickback']],
@@ -136,7 +136,7 @@ export const TEMPLATES = {
   L2: {
     name: 'Legs 2 + Core', kind: 'B', shoulderPrep: false,
     slots: [
-      { id: 'L2_quads', name: 'Squat pattern', role: 'main', phase: 1, sets: 3, reps: [8, 12], rest: 120, options: ['hack_squat', 'leg_press', 'split_squat_db'] },
+      { id: 'L2_quads', name: 'Squat pattern', role: 'main', phase: 1, sets: 3, reps: [8, 12], rest: 120, options: ['hack_squat', 'leg_press', 'split_squat_db'], alts: ['reverse_lunge_db'] },
       { id: 'L2_hips', name: 'Glutes', role: 'main', phase: 1, sets: 3, reps: [8, 12], rest: 120, options: ['hip_thrust_machine', 'db_rdl', 'step_up_db'] },
       { id: 'L2_ham', name: 'Hamstrings', role: 'acc', phase: 1, sets: 3, reps: [10, 15], rest: 90, options: ['lying_leg_curl', 'seated_leg_curl'] },
       { id: 'L2_core1', name: 'Core', role: 'core', phase: 1 },
@@ -163,8 +163,8 @@ export const TEMPLATES = {
     name: 'Pull + Core', kind: 'C', shoulderPrep: true,
     slots: [
       { id: 'PL_vpull', name: 'Vertical pull', role: 'main', phase: 1, sets: 3, reps: [8, 12], rest: 120, options: ['lat_pulldown_vbar', 'one_arm_pulldown', 'lat_pulldown_underhand'] },
-      { id: 'PL_row', name: 'Row', role: 'main', phase: 1, sets: 3, reps: [8, 12], rest: 120, options: ['seated_cable_row', 'row_machine', 'incline_db_row'], alts: ['reverse_pec_deck'] },
-      { id: 'PL_rear', name: 'Rear delts / rotator cuff', role: 'acc', phase: 1, sets: 3, reps: [12, 15], rest: 60, options: ['face_pull', 'reverse_pec_deck', 'cable_ext_rotation'] },
+      { id: 'PL_row', name: 'Row', role: 'main', phase: 1, sets: 3, reps: [8, 12], rest: 120, options: ['seated_cable_row', 'row_machine', 'incline_db_row'], alts: ['reverse_pec_deck', 'one_arm_cable_row'] },
+      { id: 'PL_rear', name: 'Rear delts / rotator cuff', role: 'acc', phase: 1, sets: 3, reps: [12, 15], rest: 60, options: ['face_pull', 'reverse_pec_deck', 'cable_ext_rotation'], alts: ['incline_rear_fly'] },
       { id: 'PL_biceps', name: 'Biceps', role: 'acc', phase: 1, sets: 3, reps: [10, 12], rest: 75, options: ['rope_hammer_curl', 'ez_curl', 'db_hammer_curl', 'machine_curl'] },
       { id: 'PL_core', name: 'Core', role: 'core', phase: 1 },
       { id: 'PL_lats', name: 'Lats', role: 'acc', phase: 2, sets: 3, reps: [12, 15], rest: 60, options: ['straight_arm_pulldown', 'one_arm_pulldown', 'lat_pulldown_underhand'] },
@@ -276,6 +276,43 @@ export const CORE_EXTRAS = [
 
 // A core-only workout (started from the Core tab). Not part of the A → B → C rotation.
 export const CORE_TEMPLATE = 'CORE';
+
+// ───────── STRETCH & MOBILITY ─────────
+// Body-weight moves by time. kind 'move': keeps moving (warm-up), 'hold': eased into and held (end of the workout).
+// sec = how long, for each side when side is true. auto: false = never planned by itself (it loads the wrists), only by choice.
+// Times: Mayo Clinic (about 30 s a stretch). Static holds in the warm-up stay short: under 60 s a muscle costs no
+// strength that matters (Chaabene 2019, PMC6895680), so the warm-up uses 20 s.
+export const STRETCHES = {
+  arm_circles: { kind: 'move', sec: 30 },
+  squat_bw: { kind: 'move', sec: 30 },
+  lunge_twist: { kind: 'move', sec: 40 },
+  open_book: { kind: 'move', sec: 20, side: true },
+  leg_swings: { kind: 'move', sec: 20, side: true },
+  cat_cow: { kind: 'move', sec: 40, auto: false },
+  chest_wall: { kind: 'hold', sec: 30, side: true },
+  shoulder_cross: { kind: 'hold', sec: 30, side: true },
+  triceps_overhead: { kind: 'hold', sec: 30, side: true },
+  side_stretch: { kind: 'hold', sec: 30, side: true },
+  quad_stand: { kind: 'hold', sec: 30, side: true },
+  calf_wall: { kind: 'hold', sec: 30, side: true },
+  hip_flexor_kneel: { kind: 'hold', sec: 30, side: true },
+  hamstring_lying: { kind: 'hold', sec: 30, side: true },
+  figure_four: { kind: 'hold', sec: 30, side: true },
+  knee_to_chest: { kind: 'hold', sec: 30, side: true },
+  lying_twist: { kind: 'hold', sec: 30, side: true },
+  childs_pose: { kind: 'hold', sec: 40 },
+  sphinx: { kind: 'hold', sec: 30 },
+  down_dog: { kind: 'hold', sec: 30, auto: false },
+};
+/** How many the app plans: warm-up and end, by the length of the workout. */
+export const STRETCH_PLAN = { 30: { warm: 2, end: 1 }, 45: { warm: 3, end: 2 }, 60: { warm: 3, end: 2 } };
+export const STRETCH_WARM_HOLD = 20; // seconds a side for a held stretch in the warm-up
+/** Warm-up order for a day with mostly upper body, mostly legs, or both; the plan starts at the first one you can do and rotates the rest. */
+export const STRETCH_WARM = {
+  upper: ['arm_circles', 'open_book', 'side_stretch', 'chest_wall', 'squat_bw'],
+  legs: ['leg_swings', 'squat_bw', 'lunge_twist', 'hip_flexor_kneel', 'open_book'],
+  both: ['squat_bw', 'arm_circles', 'leg_swings', 'open_book', 'lunge_twist'],
+};
 
 export const SHOULDER_PREP = [
   'Cable external rotation: 1 × 15 each arm, very light',

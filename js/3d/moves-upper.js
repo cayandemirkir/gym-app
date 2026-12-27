@@ -1,6 +1,6 @@
 // 3D movements: chest, back, shoulders and arms. See moves.js for the format.
 import { THREE, V, lerp as L, dumbbell, bench, box, tube, cyl, cable, pad, steel, dark, frameMat, rack, station, stationAt, ropeEnds, grips, dHandles, bar, lever, backPad, seat, onTrunk } from './figure.js';
-import { rad, onBall, SEAT, FEET, pulldown, hipFrom, HIPS } from './kit.js';
+import { rad, pair, onBall, SEAT, FEET, pulldown, hipFrom, HIPS } from './kit.js';
 
 const sin = (a) => Math.sin(a * rad), cos = (a) => Math.cos(a * rad);
 const one = (g) => { const d = dumbbell(); g.add(d); return (f) => { d.position.copy(f.handles[0].p); d.quaternion.copy(f.handles[0].q); }; };
@@ -56,6 +56,18 @@ export const UPPER = {
     build(g) { const pull = pulldown(g), b = bar(g, { len: .95 }), eye = cyl(.018, .05, steel()); g.add(eye); return (f) => { const c = b(f); eye.position.copy(c).add(V(0, .03, 0)); pull(c.add(V(0, .05, 0)), f.handles[0].p.y); }; },
     // palms towards you, shoulder-width grip; the elbows travel down and back beside the ribs
     pose: (p) => ({ hip: [0, .6, -.05], tilt: L(-3, -14, p), flex: L(2, -8, p), head: L(-14, -12, p), arm: { up: L(16, -4, p), at: [.2, L(1.69, 1.13, p), L(.12, .165, p) + .22 * p * (1 - p)], axis: [-1, 0, 0], pole: [L(.4, .25, p), L(-.4, -1, p), L(.5, -.7, p)] }, leg: { at: [.17, .085, .38], yaw: 8, pole: [.1, 1, .6] } }),
+  },
+  one_arm_cable_row: {
+    cam: [58, 8, 4.2, 1, .3], front: 24, tempo: [1.2, .6, 2, .3], phases: ['Pull your elbow back', 'Reach forward slowly'],
+    build(g) { const s = station(g, 1.3, 1.12), h = dHandles(g, [0]); return (f) => s.pull(h(f, 0, s.at), .3); },
+    // split stance, chest square to the machine; the elbow brushes the ribs and the trunk does not turn
+    pose: (p) => ({ hip: [0, .9, -.1], tilt: 8, flex: 0, head: 0, arm: { fwd: L(14, -10, p), at: [L(.17, .215, p), L(1.19, 1.1, p), L(.55, .135, p)], axis: [0, -1, L(-.1, .1, p)], pole: [.25, -1, L(-.2, -.6, p)] }, armR: HIPS, leg: { ...onBall(.13, -.3, 24), yaw: 6 }, legR: { at: [.13, .085, .14], yaw: 5 } }),
+  },
+  db_shrug: {
+    cam: [30, 7, 3.6, 1], side: 90, tempo: [1.1, .8, 1.8, .3], phases: ['Lift your shoulders straight up', 'Lower it slowly'],
+    build: pair,
+    // straight up and down: the arms hang long like ropes, the shoulders do not roll and the neck stays tall
+    pose: (p) => ({ hip: [0, .95, 0], tilt: 2, flex: 0, head: 0, arm: { up: L(-3, 22, p), u: [.19, -1, .01], f: [.08, -1, .07], axis: [0, 0, -1], pole: [0, 0, -1] }, leg: { at: [.14, .085, 0], yaw: 8 } }),
   },
   one_arm_pulldown: {
     cam: [142, 12, 3.75, 1.2], front: 35, tempo: [1.1, .5, 1.9, .3], phases: ['Pull your elbow down', 'Let it up slowly'],

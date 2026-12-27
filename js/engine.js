@@ -1,7 +1,7 @@
 // Program engine: picks today's workout, rotates exercises, calculates targets, runs the core ladder.
 import { EX, EXERCISES } from './data/exercises.js';
 import { AREAS, loadOf } from './data/joints.js';
-import { TEMPLATES, ROTATION, DAY_PLANS, STRENGTH, FINISHER, WARMUP_MACHINES, CORE_SKILLS, CORE_ORDER, CORE_EXTRAS, CORE_TEMPLATE, FOCUS_AREAS, FOCUS_SET, FOCUS_TEMPLATE } from './data/program.js';
+import { TEMPLATES, ROTATION, DAY_PLANS, STRENGTH, FINISHER, WARMUP_MACHINES, CORE_SKILLS, CORE_ORDER, CORE_EXTRAS, CORE_TEMPLATE, FOCUS_AREAS, FOCUS_SET, FOCUS_TEMPLATE, STRETCHES, STRETCH_PLAN, STRETCH_WARM, STRETCH_WARM_HOLD } from './data/program.js';
 
 export const todayISO = () => new Date().toISOString();
 const uid = () => Math.random().toString(36).slice(2, 10);
@@ -90,6 +90,7 @@ export function setPattern(pattern, state) {
  *  After the LAST set of an exercise (moving to a different exercise) the "between exercises" rest is used. */
 export function restFor(item, settings, between = false) {
   const r = { ...DEFAULT_REST(), ...(settings?.rest || {}) };
+  if (isStretch(item)) return between ? 15 : 10; // just time to change position
   if (between && item.block !== 'finisher') return +r.between || 120;
   if (item.block === 'core') return +r.core || 60;
   if (item.block === 'finisher') return item.rest || 40;
@@ -321,12 +322,71 @@ export function buildSession(tplKey, state) {
     if (isOut(exId, state)) continue;
     items.push(strengthItem(exId, { id: 'fin_' + exId, sets: FINISHER.rounds, reps: FINISHER.reps, rest: FINISHER.rest }, 'finisher', state));
   }
+  if (state.settings.stretch !== false) { items.unshift(...warmStretches(items, mins, occurrence, state)); items.push(...endStretches(items, mins, occurrence, state)); }
   const safe = available(WARMUP_MACHINES, state); const machines = safe.length ? safe : WARMUP_MACHINES;
   return {
     id: uid() + Date.now().toString(36), date: todayISO(), status: 'active', template: tplKey, number: d.length + 1, phase,
     warmup: { exId: machines[0], minutes: 8, done: false },
     items, startedAt: Date.now(), notes: '', plannedMin: mins,
   };
+}
+
+// ───────── stretches ─────────
+// Blocks: 'mobility' (right after the warm-up machine) and 'stretch' (the end, or added by you at any moment).
+// They run by time and stay out of records, set and weight totals, weekly muscle sets and weight targets.
+export const isStretch = (it) => it.block === 'mobility' || it.block === 'stretch';
+/** One stretch. With a left and a right side each side is its own set. */
+export function stretchItem(exId, block = 'stretch', sec = null) {
+  const d = STRETCHES[exId] || { sec: 30 }; const r = sec || d.sec; const one = (side) => ({ w: '', r, done: false, ...(side ? { side } : {}) });
+  return {
+    uid: uid(), block, slotId: 'stretch_' + exId, exId, unit: 'sec', side: !!d.side, rest: 10,
+    target: { r, note: d.kind === 'move' ? 'Slow and smooth, no force' : 'Gentle pull, never pain. Keep breathing' },
+    sets: d.side ? [one('L'), one('R')] : [one()],
+  };
+}
+/** How much each muscle is trained in these exercises (sets; a helping muscle counts half, a finisher a quarter). */
+function muscleLoad(items) {
+  const m = {};
+  for (const it of items) { if (isStretch(it)) continue; const n = it.sets.length * (it.block === 'finisher' ? 0.25 : 1); for (const x of EX[it.exId]?.pm || []) m[x] = (m[x] || 0) + n; for (const x of EX[it.exId]?.sm || []) m[x] = (m[x] || 0) + n / 2; }
+  return m;
+}
+const avg = (ids, load) => (ids.length ? ids.reduce((n, x) => n + (load[x] || 0), 0) / ids.length : 0);
+const fits = (exId, load) => avg(EX[exId].pm, load) + avg(EX[exId].sm, load) / 2;
+const autoOk = (id, state) => STRETCHES[id].auto !== false && !isOut(id, state);
+/** Body-weight moves after the warm-up machine: the first fits the day, the others change every time. */
+function warmStretches(items, mins, occurrence, state) {
+  const g = (name) => items.filter(i => i.block === 'main' && (EX[i.exId].group === 'Legs') === (name === 'legs')).length;
+  const legs = g('legs'), upper = g('upper'); const key = upper > legs * 2 ? 'upper' : legs > upper * 2 ? 'legs' : 'both';
+  const ok = STRETCH_WARM[key].filter(id => autoOk(id, state));
+  // injuries can leave the list short: fill up from the other lists
+  const pool = [...ok, ...[...new Set(Object.values(STRETCH_WARM).flat())].filter(id => !ok.includes(id) && autoOk(id, state)).slice(0, Math.max(0, 3 - ok.length))];
+  const [first, ...more] = pool; if (!first) return [];
+  const rest = more.map((_, i) => more[(i + occurrence) % more.length]);
+  return [first, ...rest].slice(0, STRETCH_PLAN[mins].warm).map(id => stretchItem(id, 'mobility', STRETCHES[id].kind === 'hold' ? STRETCH_WARM_HOLD : null));
+}
+/** Held stretches for the muscles you trained most today. The best four take turns, so it is not the same every week. */
+function endStretches(items, mins, occurrence, state) {
+  const n = STRETCH_PLAN[mins].end; const load = muscleLoad(items);
+  const left = Object.keys(STRETCHES).filter(id => STRETCHES[id].kind === 'hold' && autoOk(id, state) && !items.some(i => i.exId === id)); const pool = []; let best = 0;
+  while (left.length && pool.length < 4) {
+    left.sort((a, b) => fits(b, load) - fits(a, load)); const v = fits(left[0], load); best ||= v; if (pool.length >= n && v < best * 0.35) break;
+    const id = left.shift(); pool.push(id); for (const m of EX[id].pm) load[m] = (load[m] || 0) * 0.3; // the next one goes to another muscle
+  }
+  return Array.from({ length: Math.min(n, pool.length) }, (_, i) => stretchItem(pool[(occurrence * n + i) % pool.length]));
+}
+/** Stretches you can choose from: best match for one exercise first (when given), without the ones that are hard on an injury. */
+export function stretchList(state, exId = null) {
+  const ids = Object.keys(STRETCHES).filter(id => !isOut(id, state)); const m = [...(EX[exId]?.pm || []), ...(EX[exId]?.sm || [])];
+  const near = exId && !STRETCHES[exId] ? ids.filter(id => STRETCHES[id].kind === 'hold' && EX[id].pm.some(x => EX[exId].pm.includes(x))) : [];
+  const more = near.length || !m.length ? near : ids.filter(id => STRETCHES[id].kind === 'hold' && EX[id].pm.some(x => m.includes(x)));
+  return { near: more.slice(0, 3), hold: ids.filter(id => STRETCHES[id].kind === 'hold'), move: ids.filter(id => STRETCHES[id].kind === 'move') };
+}
+/** Puts a stretch in the workout right now: before the exercise you are on when it still has open sets (you carry on with it afterwards), else behind it. */
+export function addStretch(sess, exId, curUid) {
+  const it = { ...stretchItem(exId), added: true }; const at = sess.items.findIndex(i => i.uid === curUid); const cur = sess.items[at];
+  let i = at < 0 ? 0 : cur.sets.some(x => !x.done) ? at : at + 1;
+  if (cur?.ss) { const two = sess.items.map((x, k) => (x.ss === cur.ss ? k : -1)).filter(k => k >= 0); i = two.some(k => sess.items[k].sets.some(x => !x.done)) ? two[0] : two[two.length - 1] + 1; } // never between a superset
+  sess.items.splice(i, 0, it); return it;
 }
 
 /** Core-only workout: every ladder skill at your current level. */
@@ -388,7 +448,10 @@ export function slotFor(item) {
 
 export function alternatives(item, state) {
   let ids = [];
-  if (item.block === 'core') {
+  if (isStretch(item)) {
+    const same = Object.keys(STRETCHES).filter(id => STRETCHES[id].kind === STRETCHES[item.exId]?.kind); const near = (id) => +EX[id].pm.some(m => EX[item.exId].pm.includes(m));
+    ids = [...same.sort((a, b) => near(b) - near(a)), ...Object.keys(STRETCHES)];
+  } else if (item.block === 'core') {
     if (CORE_SKILLS[item.coreSkill]) {
       const lvl = state.core.levels[item.coreSkill] || 1;
       CORE_SKILLS[item.coreSkill].levels.slice(0, lvl).forEach(l => ids.push(l.ex));
@@ -407,6 +470,7 @@ export function alternatives(item, state) {
 }
 
 export function swapItem(item, newExId, state) {
+  if (isStretch(item)) return { ...stretchItem(newExId, item.block, item.block === 'mobility' && STRETCHES[newExId]?.kind === 'hold' ? STRETCH_WARM_HOLD : null), uid: item.uid, ...(item.added ? { added: true } : {}) };
   if (item.block === 'core') {
     const ex = EX[newExId];
     const unit = ex.unit === 'sec' ? 'sec' : 'reps';
@@ -457,7 +521,7 @@ export function finishSession(sess, state) {
   const events = [];
   // PRs
   for (const it of sess.items) {
-    if (it.block === 'core') continue;
+    if (it.block === 'core' || isStretch(it)) continue;
     const best = bestE1rm(it.exId, state, sess.id);
     const now = Math.max(0, ...it.sets.filter(s => s.done).map(s => e1rm(+s.w, +s.r)));
     if (best > 0 && now > best) events.push({ type: 'pr', text: `New record on ${EX[it.exId].name}` });
@@ -635,6 +699,6 @@ export function sessionCalories(s, profile) {
 
 export function sessionStats(sess) {
   let sets = 0, volume = 0;
-  for (const it of sess.items) for (const s of it.sets) if (s.done) { sets++; if (it.unit === 'reps') volume += (+s.w || 0) * (+s.r || 0); }
+  for (const it of sess.items) if (!isStretch(it)) for (const s of it.sets) if (s.done) { sets++; if (it.unit === 'reps') volume += (+s.w || 0) * (+s.r || 0); }
   return { sets, volume: Math.round(volume) };
 }

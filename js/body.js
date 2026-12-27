@@ -1,6 +1,6 @@
 // "Body" screen numbers. Everything is worked out from the sets you logged; nothing here changes saved data.
 import { EX } from './data/exercises.js';
-import { e1rm, done, sessionMinutes, sessionStats, localDay } from './engine.js';
+import { e1rm, done, isStretch, sessionMinutes, sessionStats, localDay } from './engine.js';
 
 /** The rows of the muscle list. ids match js/musclemap.js. legs: big lower-body muscles, which need longer. */
 export const BODY_GROUPS = [
@@ -32,6 +32,7 @@ const inRange = (state, { from, to }) => done(state).filter(s => { const d = new
 export function muscleSets(sessions, ids) {
   let n = 0;
   for (const s of sessions) for (const it of s.items) {
+    if (isStretch(it)) continue;
     const ex = EX[it.exId]; if (!ex) continue;
     const by = ex.pm.some(m => ids.includes(m)) ? 1 : ex.sm.some(m => ids.includes(m)) ? 0.5 : 0;
     if (by) n += by * it.sets.filter(x => x.done).length;
@@ -47,7 +48,7 @@ export function recordMap(state) {
   for (const s of done(state)) {
     const top = {}; const rec = {};
     s.items.forEach((it, k) => {
-      if (it.block === 'core') return;
+      if (it.block === 'core' || isStretch(it)) return;
       const v = it.sets.map(x => (x.done ? e1rm(+x.w, +x.r) : 0)); const now = Math.max(0, ...v);
       if (best[it.exId] > 0 && now > best[it.exId]) rec[k] = v.indexOf(now);
       if (it.block === 'main' || it.block === 'finisher') top[it.exId] = Math.max(top[it.exId] || 0, now);

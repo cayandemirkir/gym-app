@@ -1,11 +1,12 @@
 // The 3D movements, by exercise id (js/data/exercises.js). An exercise without an entry here keeps its GIF.
 // Phase names go through t() in js/i18n.js. p goes 0 → 1 (start → end of the lift). All lengths are metres, all angles degrees.
 import { THREE, V, lerp, dumbbell, bench, rack, station, ropeEnds, grips, backPad, seat, cable, tube, box, pad, steel, frameMat, dark, cyl } from './figure.js';
-import { rad, pair, onBall, SEAT, FEET, wire, legPress, pulldown } from './kit.js';
+import { rad, pair, onBall, SEAT, FEET, wire, legPress, pulldown, part } from './kit.js';
 import { LEGS } from './moves-legs.js';
 import { UPPER } from './moves-upper.js';
 import { CORE } from './moves-core.js';
 import { CARDIO } from './moves-cardio.js';
+import { STRETCH } from './moves-stretch.js';
 const L = lerp;
 const KNEE = [.11, .665, .508], SHIN = [-4, 84]; // leg extension: where the knees sit, shin angle at the start and end
 const CURL = [82, -14]; // seated leg curl: shin angle at the start and end
@@ -35,7 +36,7 @@ function legMachine(g, range, front) {
 }
 
 export const MOVES = {
-  ...LEGS, ...UPPER, ...CORE, ...CARDIO,
+  ...LEGS, ...UPPER, ...CORE, ...CARDIO, ...STRETCH,
   goblet_squat: {
     cam: [38, 8, 3.0, .87], tempo: [2, .4, 1.3, .4], phases: ['Lower slowly', 'Stand up'],
     build(g) { const d = dumbbell(1.35); g.add(d); return (f) => { const [a, b] = f.handles; d.position.copy(a.p).add(b.p).multiplyScalar(.5).add(V(0, -.075, 0).applyQuaternion(f.rw.chest)); d.quaternion.copy(f.rw.chest).multiply(new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), Math.PI / 2)); }; },
@@ -91,6 +92,16 @@ export const MOVES = {
     build: pair,
     // long stance: the front shin stays upright and the back knee drops straight down, stopping just above the floor
     pose: (p) => { const y = L(.848, .54, p); return { hip: [0, y, -.045], tilt: L(3, 9, p), flex: 0, head: L(0, 3, p), arm: { u: [.2, -1, -.02], f: [.1, -1, .08], axis: [0, 0, -1], pole: [0, 0, -1] }, leg: { at: [.13, .085, .41], yaw: 3, pole: [0, .3, 1] }, legR: { ...onBall(.13, -.47, L(42, 58, p)), yaw: 0, pole: [0, -.5, 1] } }; },
+  },
+  reverse_lunge_db: {
+    cam: [66, 7, 4, .8, -.15], front: 22, loop: 9, phases: ['Step back and lower', 'Push back up', 'Other leg', 'Push back up'],
+    build: pair,
+    // the front foot stays put with its shin upright; the back knee drops towards the floor and stops just above it
+    pose(p) {
+      const s = p % 1 < .5, t = (p % .5) * 2, w = Math.min(1, Math.min(t, 1 - t) / .44), a = part(w, 0, .45), d = part(w, .32, 1);
+      const back = onBall(.12, L(.143, -.52, a), L(0, 40, a) + 18 * d, .06 * Math.sin(Math.PI * Math.min(1, w / .45)) * (w < .45)), front = { at: [.12, .085, 0], yaw: 3, pole: [0, .3, 1] }, rear = { ...back, pole: [0, -.4 * d, 1] };
+      return { hip: [0, L(L(.95, .885, a), .56, d), L(L(0, -.24, a), -.36, d)], tilt: L(1, 11, d), flex: 0, head: L(0, 4, d), arm: { u: [.2, -1, -.02], f: [.1, -1, .08], axis: [0, 0, -1], pole: [0, 0, -1] }, leg: s ? rear : front, legR: s ? front : rear };
+    },
   },
   standing_calf: {
     cam: [58, 6, 4.2, 1.02, .2], front: 42, tempo: [1.2, .7, 2, .5], phases: ['Rise onto your toes', 'Lower your heels'],
@@ -148,6 +159,12 @@ export const MOVES = {
     build(g) { const m = frameMat(), at = backPad(g, LEAN, 50, { mid: .22, len: .62, w: .28, z: .208 }), s = box(.24, .06, .2, pad(), .025); s.position.set(0, .385, -.2); g.add(s, tube(at(.48, .01), at(-.04, .01), .05, m), tube([0, .38, -.18], [0, .03, -.18], .06, m), tube(at(.34, .02), [0, .03, .42], .05, m), tube([0, .03, -.3], [0, .03, .5], .06, m), tube([-.24, .03, -.3], [.24, .03, -.3], .06, m), tube([-.24, .03, .5], [.24, .03, .5], .06, m)); return pair(g); },
     // chest on a 40° bench, neck in line with the back; the weights hang under the shoulders, then travel towards the hips
     pose: (p) => ({ hip: LEAN, tilt: 50, flex: 0, head: 42, arm: { fwd: L(10, -10, p), at: [L(.225, .26, p), L(.342, .69, p), L(.2, .03, p)], axis: [0, 0, -1], pole: [L(.4, .3, p), .3, -1] }, leg: { ...onBall(.2, -.76, 38), yaw: 5, pole: [.1, -.6, 1] } }),
+  },
+  incline_rear_fly: {
+    cam: [40, 8, 4, .7, -.1], front: 14, tempo: [1.4, .7, 2.2, .3], phases: ['Open your arms to the sides', 'Lower it slowly'],
+    build: (g) => MOVES.incline_db_row.build(g),
+    // chest stays on the bench, elbows soft; the weights stop level with the shoulders
+    pose: (p) => { const a = L(9, 84, p) * rad, b = L(3, 74, p) * rad; return { hip: LEAN, tilt: 50, flex: 0, head: 42, arm: { fwd: L(12, -10, p), u: [Math.sin(a), -Math.cos(a), L(0, .06, p)], f: [Math.sin(b), -Math.cos(b), L(.04, .22, p)], axis: [0, 0, -1], pole: [0, .3, -1] }, leg: { ...onBall(.2, -.76, 38), yaw: 5, pole: [.1, -.6, 1] } }; },
   },
   straight_arm_pulldown: {
     cam: [62, 6, 4.25, 1.06, .3], front: 32, tempo: [1.4, .6, 2.2, .3], phases: ['Sweep down to your thighs', 'Let it up slowly'],

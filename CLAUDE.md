@@ -13,8 +13,10 @@ Gym Log is a personal gym training app. It is a plain-JavaScript PWA with no bui
 ## How we work (important)
 
 1. Work only in this folder: `/Users/demirkirc/Desktop/gym_app`.
-2. Do not push to GitHub and do not open pull requests. Oktay uploads the changed files to GitHub by hand.
-   After each change, give him the list of files to upload.
+2. Oktay chose fully automatic updates on 27 Dec 2026: commit each finished round straight to `main`, no pull request. Keep the Mac folder and GitHub the same.
+   - One commit per round with a short explanation: title `vNN: what changed`, then a few plain bullets.
+   - Never force-push or rewrite history. To undo, make a new commit that restores the old files with a higher `VERSION` in `sw.js`.
+   - The repo is public: no personal health information, no `.DS_Store`.
 3. **Never delete or break the training data saved on the phone.** Every change must be backward compatible:
    - IndexedDB name `gymapp`, `DB_VERSION = 1`. Do not rename or bump it.
    - Stores: `sessions` (keyPath `id`) and `kv` (keyPath `key`; keys `settings`, `core`, `notes`).
@@ -23,7 +25,7 @@ Gym Log is a personal gym training app. It is a plain-JavaScript PWA with no bui
    - Never remove or rename an existing field that old sessions use.
    - A one-time change to a saved setting needs a flag so it runs only once. Example: `settings.lookV = 2` switched the theme to Sand once.
 4. Bump `VERSION` in `sw.js` every time app files change, so phones pick up the update.
-   It is `'v29'` as of 27 Dec 2026.
+   It is `'v31'` as of 27 Dec 2026.
 5. Run `npm test` (Node's built-in test runner) before handing files over.
 
 ## Files
@@ -47,6 +49,7 @@ Gym Log is a personal gym training app. It is a plain-JavaScript PWA with no bui
 | `js/3d/figure.js` | The rigged human (posing, inverse kinematics, colours in `LOOK`) and the equipment (dumbbell, bench, cable station, weight stack, seat, rope). |
 | `js/3d/moves.js` | `MOVES`: one entry per 3D exercise with camera, tempo (or `loop` seconds for walking, pedalling, taking turns and holding still), phase names, equipment and `pose(p)` for p = 0…1. |
 | `js/3d/moves-legs.js`, `moves-upper.js`, `moves-core.js`, `moves-cardio.js` | The movements added in round 26, merged into `MOVES`. |
+| `js/3d/moves-stretch.js` | The 20 stretches and mobility moves (round 30). Moves with a left and a right show the LEFT side; `stage.set(id, keepView, mirror)` mirrors figure and equipment for the right (`data-mirror` on the picture). |
 | `js/3d/kit.js` | Parts that several movements share: feet, walking (`gait`), turn taking (`alt`), leg press, pulldown station. |
 | `js/3d/stage.js` | Camera, lights, turning with a finger, and drawing. |
 | `js/3d/body.json` | Body mesh and rig from MakeHuman assets (CC0), plus shorts, shoes and soles as separate meshes. The body under the clothes is left out of the file. |
@@ -55,7 +58,7 @@ Gym Log is a personal gym training app. It is a plain-JavaScript PWA with no bui
 | `js/sound.js` | Web Audio beeps, bell and chime. Sets `navigator.audioSession.type = 'ambient'` so the sounds mix with music in other apps (Spotify) instead of pausing it; the silent switch mutes them. Never use speechSynthesis: speaking pauses other audio on iPhone. `countdown()` puts the 3 rest beeps and the end sound on the audio clock. `setEnabled()` = Settings → Sounds (`settings.sound`). |
 | `js/theme.js` | Themes (`sand` is the default, `ember` is dark) and fonts. |
 | `js/chart.js` | Small line chart for progress. |
-| `tests/engine.test.js` | Unit tests for the engine (45 tests). |
+| `tests/engine.test.js` | Unit tests for the engine (49 tests). |
 | `css/app.css` | All styles. Themes switch with `[data-theme="..."]`. |
 | `fonts/`, `icons/` | Local font files and app icons. |
 
@@ -79,6 +82,11 @@ Gym Log is a personal gym training app. It is a plain-JavaScript PWA with no bui
   - Phase 3 (30 or more): 7 exercises.
   - The phase is no longer shown on the card.
 - Duration changes the counts. 30 min means 2 fewer main exercises and 1 fewer finisher move. 60 min means 2 more and 1 more.
+
+**Stretches** (`settings.stretch`, default on; switch in Settings → During a workout)
+- `STRETCHES` in `program.js`: `kind` move (warm-up) or hold, seconds, `side`, `auto: false` = only when the user picks it (cat-cow and down dog lean on the wrists).
+- `STRETCH_PLAN`: warm-up moves 2 / 3 / 3 and end stretches 1 / 2 / 2 for 30 / 45 / 60 min, in every workout. Warm-up moves follow the day (`STRETCH_WARM`), end stretches the muscles trained most (`endStretches`). `E.hurts()` applies.
+- Blocks `mobility` (front) and `stretch` (end, or added at any moment with "+ Stretch", `E.addStretch`). `E.isStretch(it)`: they run by seconds, sets have `side: 'L' | 'R'`, and they never count for records, volume, set counts, weekly muscle sets or weight targets. After the left side the right side starts by itself (8 s to turn around).
 
 **Focus area** (Settings, default core)
 - The choices are core, biceps, triceps, shoulders, chest, back, legs and glutes.
@@ -135,7 +143,7 @@ Gym Log is a personal gym training app. It is a plain-JavaScript PWA with no bui
   - Backup & data
 - Tab order: Today, Core (focus), Library, History, Settings.
 - Workout screen (`sessionParts`, `FX`): one exercise and one set at a time, big weight/reps with − / +, one main button in `#fx-dock`, rest timer inside the page.
-  The bar on top has one segment for the warm-up and one per exercise, coloured by block (`--bwarm/--bmain/--bcore/--bfin`).
+  The bar on top has one segment for the warm-up and one per exercise, coloured by block (`--bwarm/--bmain/--bcore/--bfin/--bstr`).
   "Exercises" opens the whole list (`planSheet`), ⋯ opens rarely used options (`moreSheet`). Records show at once (`E.isRecord`).
 - Body tab (`renderBody`, numbers in `js/body.js`): weekly summary, muscles worked / resting, weight and measurements (`settings.body`, one entry a day, part of the backup). No red on bodies. Settings opens from the button on Today.
 - History (`renderHistory`): the calendar month drives the list; colour = kind of workout (`--ta/--tb/--tc/--tcore`, also used for the A/B/C chips). Records of old workouts come from `recordMap` in `js/body.js`.
@@ -152,7 +160,8 @@ Gym Log is a personal gym training app. It is a plain-JavaScript PWA with no bui
    Form used now: bench press 45° upper arms, upright forearms, elbows stop just below the bench line. Leg extension: roller just above the ankle, knee on the pivot, about 90° → almost straight. Lateral raise: about 20° in front of the body, soft elbows, stop at shoulder height. Goblet squat: thighs parallel, knees over toes, heels down.
    Machine helpers in `figure.js`: `rack` (weight stack), `station` (cable), `ropeEnds`, `grips`, `seat`, `backPad`. `stationAt` puts a cable station anywhere, `dHandles`, `bar` and `lever` are more handles. `onBall()` in `kit.js` puts a foot on its ball. `front`, `side` and `back` turn that view past a machine that stands in front of the figure. An optional fifth `cam` value moves the view forward (z).
 Oktay's rules for the figure: no red muscle highlight on it, always proper loose shorts, nothing suggestive from any angle.
-He approved the design on 24 Dec 2026 (goblet squat). Keep it for every new movement. All 78 exercises are in 3D since round 26 (25 Dec 2026).
+He approved the design on 24 Dec 2026 (goblet squat). Keep it for every new movement. All exercises are in 3D (78 since round 26, 102 since round 30).
+`arm.fingers` turns the hand apart from the forearm (flat hands on the mat), `leg.in` brings a bent knee across the body.
 
 ## Adding text
 
