@@ -1,7 +1,7 @@
 // Service worker: makes the app work offline in the gym.
 // It only caches app files and images. Your workout data lives in IndexedDB and is never touched here.
 // Bump VERSION whenever you change app files so phones pick up the update.
-const VERSION = 'v34';
+const VERSION = 'v35';
 const APP = 'gym-app-' + VERSION;
 const PREVIEW = 'gym-preview-v1'; // ready-made 3D pictures (img/moves and img/moves/still), stored by js/player3d.js. Same name there; change both when a picture changes
 const FILES = [

@@ -189,7 +189,7 @@ function renderToday() {
     <ul class="plan">
       <li data-action="info" data-v="${preview.warmup.exId}" role="button" tabindex="0">${still(preview.warmup.exId, 'mini')}<div class="ex-title"><div class="ex-name">${t('Warm-up')}</div><div class="ex-sub">${exName(preview.warmup.exId).split(' (')[0]} · 5–10 ${t('min')}${TEMPLATES[next].shoulderPrep ? ' + ' + t('shoulder prep') : ''}</div></div><span class="chev">›</span></li>
       ${preview.items.map(it => `<li class="${it.block}" data-action="info" data-v="${it.exId}" role="button" tabindex="0">${still(it.exId, 'mini')}<div class="ex-title"><div class="ex-name">${exName(it.exId)}</div>
-        <div class="ex-sub">${E.isStretch(it) ? `<span class="blk stretch">${blockName(it.block)}</span> ` : it.block === 'finisher' ? `<span class="blk">${t('Finisher')}</span> ` : it.block === 'core' ? `<span class="blk core">${t('Core')}</span> ` : ''}${amount(it)}</div></div><span class="chev">›</span></li>`).join('')}
+        <div class="ex-sub">${E.isStretch(it) ? `<span class="blk stretch">${blockName(it.block)}</span> ` : it.block === 'finisher' ? `<span class="blk">${t('Finisher')}</span> ` : it.block === 'core' ? `<span class="blk core">${t('Core')}</span> ` : ''}${amount(it)}${E.isStretch(it) ? ` · ${EX[it.exId].pm.slice(0, 2).map(m => t(MUSCLE_NAMES[m])).join(', ')}` : ''}</div></div><span class="chev">›</span></li>`).join('')}
     </ul>
   </section>`;
 }
@@ -994,7 +994,7 @@ function renderMore() {
     <h4 class="set-h">${t('Rest times')} ${infoBtn('rest')}</h4>
     ${restStep('main', t('Main lifts'))}${restStep('acc', t('Other exercises'))}${restStep('core', t('Core & holds'))}${restStep('between', t('Between exercises'))}
     <label class="row toggle"><span>${t('Suggest light warm-up sets before the first exercise')}</span><input type="checkbox" data-field="warm-sets" ${s.warmSets !== false ? 'checked' : ''}></label>
-    <label class="row toggle"><span>${t('Plan stretches in the warm-up and at the end')}</span><input type="checkbox" data-field="stretch" ${s.stretch !== false ? 'checked' : ''}></label>
+    <label class="row toggle"><span>${t('Plan stretches in the warm-up and at the end')}<br><small class="muted">${t('They take turns: different ones each workout, until every muscle had its turn.')}</small></span><input type="checkbox" data-field="stretch" ${s.stretch !== false ? 'checked' : ''}></label>
     <h4 class="set-h">${t('Sound')} ${infoBtn('screen')}</h4>
     <label class="row toggle"><span><b>${t('Sounds')}</b><br><small class="muted">${t('Beeps and timer sounds. Your music keeps playing.')}</small></span><input type="checkbox" data-field="sound" ${s.sound !== false ? 'checked' : ''}></label>
     ${s.sound !== false ? `<label class="row toggle"><span>${t('Rest countdown (3 beeps + end sound)')}</span><input type="checkbox" data-field="rest-sound" ${s.restSound !== false ? 'checked' : ''}></label>

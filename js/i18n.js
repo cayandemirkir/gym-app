@@ -125,6 +125,7 @@ const TR = {
   'Stretch': 'Esneme', 'Warm-up moves': 'Isınma hareketleri', '+ Stretch': '+ Esneme', 'Add a stretch': 'Esneme ekle', '{n} stretches': '{n} esneme', 'Left': 'Sol', 'Right': 'Sağ',
   'It starts right away. After it you carry on where you were.': 'Hemen başlar. Bitince kaldığın yerden devam edersin.', 'Fits what you are doing now': 'Şu an yaptığına uygun', 'Stretches (hold)': 'Esnemeler (tut)',
   'Now the other side': 'Şimdi diğer taraf', 'Muscles stretched': 'Esneyen kaslar', 'Plan stretches in the warm-up and at the end': 'Isınmada ve sonda esneme planla',
+  'They take turns: different ones each workout, until every muscle had its turn.': 'Sırayla gelirler: her antrenmanda farklıları, ta ki her kasın sırası gelene kadar.',
   'Slow and smooth, no force': 'Yavaş ve akıcı, zorlamadan', 'Gentle pull, never pain. Keep breathing': 'Hafif bir gerilme, asla ağrı değil. Nefes almaya devam et',
   'Circles forward': 'Öne doğru çevir', 'Circles backward': 'Arkaya doğru çevir', 'Swing forward': 'Öne salla', 'Swing back': 'Arkaya salla', 'Step, lower and turn': 'Adım at, in ve dön', 'Step back': 'Geri dön', 
   'Open your arm and chest': 'Kolunu ve göğsünü aç', 'Close slowly': 'Yavaşça kapat', 'Round your back up': 'Sırtını yukarı yuvarla', 'Let your belly sink': 'Karnını aşağı bırak',

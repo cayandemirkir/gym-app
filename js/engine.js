@@ -325,7 +325,7 @@ export function buildSession(tplKey, state) {
     if (isOut(exId, state)) continue;
     items.push(strengthItem(exId, { id: 'fin_' + exId, sets: FINISHER.rounds, reps: FINISHER.reps, rest: FINISHER.rest }, 'finisher', state));
   }
-  if (state.settings.stretch !== false) { items.unshift(...warmStretches(items, mins, occurrence, state)); items.push(...endStretches(items, mins, occurrence, state)); }
+  if (state.settings.stretch !== false) { items.unshift(...warmStretches(items, mins, state)); items.push(...endStretches(items, mins, state)); }
   const safe = available(WARMUP_MACHINES, state); const machines = safe.length ? safe : WARMUP_MACHINES;
   return {
     id: uid() + Date.now().toString(36), date: todayISO(), status: 'active', template: tplKey, number: d.length + 1, phase,
@@ -356,26 +356,48 @@ function muscleLoad(items) {
 const avg = (ids, load) => (ids.length ? ids.reduce((n, x) => n + (load[x] || 0), 0) / ids.length : 0);
 const fits = (exId, load) => avg(EX[exId].pm, load) + avg(EX[exId].sm, load) / 2;
 const autoOk = (id, state) => STRETCHES[id].auto !== false && !isOut(id, state);
-/** Body-weight moves after the warm-up machine: the first fits the day, the others change every time. */
-function warmStretches(items, mins, occurrence, state) {
-  const g = (name) => items.filter(i => i.block === 'main' && (EX[i.exId].group === 'Legs') === (name === 'legs')).length;
-  const legs = g('legs'), upper = g('upper'); const key = upper > legs * 2 ? 'upper' : legs > upper * 2 ? 'legs' : 'both';
-  const ok = STRETCH_WARM[key].filter(id => autoOk(id, state));
-  // injuries can leave the list short: fill up from the other lists
-  const pool = [...ok, ...[...new Set(Object.values(STRETCH_WARM).flat())].filter(id => !ok.includes(id) && autoOk(id, state)).slice(0, Math.max(0, 3 - ok.length))];
-  const [first, ...more] = pool; if (!first) return [];
-  const rest = more.map((_, i) => more[(i + occurrence) % more.length]);
-  return [first, ...rest].slice(0, STRETCH_PLAN[mins].warm).map(id => stretchItem(id, 'mobility', STRETCHES[id].kind === 'hold' ? STRETCH_WARM_HOLD : null));
-}
-/** Held stretches for the muscles you trained most today. The best four take turns, so it is not the same every week. */
-function endStretches(items, mins, occurrence, state) {
-  const n = STRETCH_PLAN[mins].end; const load = muscleLoad(items);
-  const left = Object.keys(STRETCHES).filter(id => STRETCHES[id].kind === 'hold' && autoOk(id, state) && !items.some(i => i.exId === id)); const pool = []; let best = 0;
-  while (left.length && pool.length < 4) {
-    left.sort((a, b) => fits(b, load) - fits(a, load)); const v = fits(left[0], load); best ||= v; if (pool.length >= n && v < best * 0.35) break;
-    const id = left.shift(); pool.push(id); for (const m of EX[id].pm) load[m] = (load[m] || 0) * 0.3; // the next one goes to another muscle
+/**
+ * Where you are in the round of these stretches. Every one comes once before any comes again, over all your workouts.
+ * turn[id]: 0 = not yet in this round, 1 = planned but skipped (comes again after the others), 2 or more = had its turn.
+ * The warm-up ('mobility') and the end ('stretch') each have their own round.
+ * last: the stretches of your latest workout that had any, so two workouts in a row never plan the same one.
+ */
+export function stretchRound(pool, block, state) {
+  let turn = {}, last = [];
+  for (const s of done(state)) {
+    const its = s.items.filter(isStretch); if (its.length) last = its.map(i => i.exId);
+    for (const it of its) {
+      if (it.block !== block || !pool.includes(it.exId)) continue;
+      turn[it.exId] = (turn[it.exId] || 0) + (it.sets.some(x => x.done) ? 2 : 1);
+      if (pool.every(id => turn[id] >= 2)) turn = {}; // the round is complete: a new one starts
+    }
   }
-  return Array.from({ length: Math.min(n, pool.length) }, (_, i) => stretchItem(pool[(occurrence * n + i) % pool.length]));
+  return { turn, last };
+}
+/** Sorts by the first number that differs, smallest first. */
+const byKeys = (keys) => (a, b) => { const x = keys(a), y = keys(b); const i = x.findIndex((v, k) => v !== y[k]); return i < 0 ? 0 : x[i] - y[i]; };
+/** Moves after the warm-up machine: the first fits the day, the others are the next ones in the round. */
+function warmStretches(items, mins, state) {
+  const g = (name) => items.filter(i => i.block === 'main' && (EX[i.exId].group === 'Legs') === (name === 'legs')).length;
+  const legs = g('legs'), upper = g('upper'); const day = STRETCH_WARM[upper > legs * 2 ? 'upper' : legs > upper * 2 ? 'legs' : 'both'];
+  const left = [...new Set([...day, ...Object.values(STRETCH_WARM).flat()])].filter(id => autoOk(id, state));
+  const { turn, last } = stretchRound([...left], 'mobility', state); const out = [];
+  while (left.length && out.length < STRETCH_PLAN[mins].warm) {
+    const fit = (id) => +!day.includes(id);
+    left.sort(byKeys(id => [out.length ? 0 : fit(id), +last.includes(id), Math.min(2, turn[id] || 0), fit(id)])); out.push(left.shift());
+  }
+  return out.map(id => stretchItem(id, 'mobility', STRETCHES[id].kind === 'hold' ? STRETCH_WARM_HOLD : null));
+}
+/** Held stretches at the end: the next ones in the round. Other muscles than last time first, then the ones you trained most today. */
+function endStretches(items, mins, state) {
+  const load = muscleLoad(items); const pool = Object.keys(STRETCHES).filter(id => STRETCHES[id].kind === 'hold' && autoOk(id, state));
+  const { turn, last } = stretchRound(pool, 'stretch', state); const out = [];
+  const left = pool.filter(id => !items.some(i => i.exId === id)); const before = last.filter(id => pool.includes(id));
+  const same = (id, list) => +list.some(x => EX[x].pm.some(m => EX[id].pm.includes(m)));
+  while (left.length && out.length < STRETCH_PLAN[mins].end) {
+    left.sort(byKeys(id => [+last.includes(id), Math.min(2, turn[id] || 0), same(id, out), same(id, before), -fits(id, load)])); out.push(left.shift());
+  }
+  return out.map(id => stretchItem(id));
 }
 /** Stretches you can choose from: best match for one exercise first (when given), without the ones that are hard on an injury. */
 export function stretchList(state, exId = null) {

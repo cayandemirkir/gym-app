@@ -6,7 +6,7 @@ import * as B from '../js/body.js';
 import { parseBodyText, healthReader, readHealthFile } from '../js/bodyimport.js';
 import { deflateRawSync } from 'node:zlib';
 import * as F from '../js/focus.js';
-import { TEMPLATES, FOCUS_AREAS } from '../js/data/program.js';
+import { TEMPLATES, FOCUS_AREAS, STRETCHES } from '../js/data/program.js';
 import { EX } from '../js/data/exercises.js';
 import { LOAD } from '../js/data/joints.js';
 
@@ -529,6 +529,29 @@ test('stretches: no planned move leans on the wrists; none that loads a sore joi
     assert.equal(s.items.filter(i => i.block === 'stretch').length, 2, `${tpl} ${a}: something suitable comes instead`);
     for (const i of str) assert.ok(!(area(i.exId)?.[a] >= 2), `${i.exId} with ${a}`);
   }
+});
+
+test('stretches go round: never the same as last time, and every one gets its turn', () => {
+  const auto = Object.keys(STRETCHES).filter(id => STRETCHES[id].auto !== false); const holds = auto.filter(id => STRETCHES[id].kind === 'hold');
+  for (const days of [2, 3, 4, 5, 6]) for (const mins of [30, 45, 60]) for (const skip of [false, true]) {
+    const st = freshState(); st.settings.days = days; st.settings.duration = mins; let last = []; const seen = new Set(), warm = new Set();
+    for (let i = 0; i < (mins === 30 ? 17 : 9); i++) {
+      const s = E.buildSession(E.nextTemplate(st), st); const ids = s.items.filter(E.isStretch).map(x => x.exId);
+      assert.ok(!ids.some(id => last.includes(id)), `${days} days ${mins} min: ${ids} after ${last}`); last = ids;
+      for (const it of s.items) { (it.block === 'stretch' ? seen : it.block === 'mobility' ? warm : new Set()).add(it.exId); for (const x of it.sets) x.done = !(skip && E.isStretch(it)); }
+      s.date = new Date(Date.UTC(2026, 0, 1 + i)).toISOString(); st.sessions.push(s); E.finishSession(s, st);
+    }
+    assert.deepEqual([...seen].sort(), [...holds].sort(), `${days} days ${mins} min: every held stretch came`);
+    assert.equal(warm.size, 8, `${days} days ${mins} min: every warm-up move came`);
+  }
+});
+
+test('a skipped stretch comes again before the ones you did', () => {
+  const st = freshState(); const pool = ['chest_wall', 'quad_stand', 'sphinx'];
+  const add = (day, id, ok) => { const it = E.stretchItem(id); it.sets.forEach(x => { x.done = ok; }); st.sessions.push({ id: 's' + day, status: 'done', template: 'A', date: new Date(Date.UTC(2026, 0, day)).toISOString(), items: [it] }); };
+  add(1, 'chest_wall', true); add(2, 'quad_stand', false); add(3, 'sphinx', true);
+  assert.deepEqual(E.stretchRound(pool, 'stretch', st), { turn: { chest_wall: 2, quad_stand: 1, sphinx: 2 }, last: ['sphinx'] });
+  add(4, 'quad_stand', true); assert.deepEqual(E.stretchRound(pool, 'stretch', st).turn, {}, 'all done: a new round');
 });
 
 test('stretches never touch records, volume, muscle sets or the next target', () => {

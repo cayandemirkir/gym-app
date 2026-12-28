@@ -25,7 +25,7 @@ Gym Log is a personal gym training app. It is a plain-JavaScript PWA with no bui
    - Never remove or rename an existing field that old sessions use.
    - A one-time change to a saved setting needs a flag so it runs only once. Example: `settings.lookV = 2` switched the theme to Sand once.
 4. Bump `VERSION` in `sw.js` every time app files change, so phones pick up the update.
-   It is `'v34'` as of 28 Dec 2026.
+   It is `'v35'` as of 28 Dec 2026.
 5. Run `npm test` (Node's built-in test runner) before handing files over.
 
 ## Files
@@ -87,7 +87,8 @@ Gym Log is a personal gym training app. It is a plain-JavaScript PWA with no bui
 
 **Stretches** (`settings.stretch`, default on; switch in Settings → During a workout)
 - `STRETCHES` in `program.js`: `kind` move (warm-up) or hold, seconds, `side`, `auto: false` = only when the user picks it (cat-cow and down dog lean on the wrists).
-- `STRETCH_PLAN`: warm-up moves 2 / 3 / 3 and end stretches 1 / 2 / 2 for 30 / 45 / 60 min, in every workout. Warm-up moves follow the day (`STRETCH_WARM`), end stretches the muscles trained most (`endStretches`). `E.hurts()` applies.
+- `STRETCH_PLAN`: warm-up moves 2 / 3 / 3 and end stretches 1 / 2 / 2 for 30 / 45 / 60 min, in every workout. `E.hurts()` applies.
+- They rotate over all workouts (`E.stretchRound`, read from the saved sessions, nothing extra is stored): every suitable stretch comes once before one comes again, the warm-up and the end each have their own round, and two workouts in a row never plan the same one when there is enough choice (injuries can leave few). A planned but skipped stretch comes again after the others. Only the first warm-up move is tied to the day (`STRETCH_WARM`); at the end other muscles than last time go first, then the muscles trained most today.
 - Blocks `mobility` (front) and `stretch` (end, or added at any moment with "+ Stretch", `E.addStretch`). `E.isStretch(it)`: they run by seconds, sets have `side: 'L' | 'R'`, and they never count for records, volume, set counts, weekly muscle sets or weight targets. After the left side the right side starts by itself (8 s to turn around).
 
 **Focus area** (Settings, default core)
