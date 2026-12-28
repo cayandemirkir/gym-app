@@ -25,7 +25,7 @@ Gym Log is a personal gym training app. It is a plain-JavaScript PWA with no bui
    - Never remove or rename an existing field that old sessions use.
    - A one-time change to a saved setting needs a flag so it runs only once. Example: `settings.lookV = 2` switched the theme to Sand once.
 4. Bump `VERSION` in `sw.js` every time app files change, so phones pick up the update.
-   It is `'v38'` as of 28 Dec 2026.
+   It is `'v39'` as of 28 Dec 2026.
 5. Run `npm test` (Node's built-in test runner) before handing files over.
 
 ## Files
@@ -40,6 +40,7 @@ Gym Log is a personal gym training app. It is a plain-JavaScript PWA with no bui
 | `js/ocr/` | tesseract.js and its English data (~7 MB, Apache 2.0). Loaded and stored in the `gym-ocr-v1` cache the first time a screenshot is read, so it is not in `FILES`. New files there need a new cache name in `sw.js`. |
 | `js/focus.js` | Numbers for the focus tab: today's mix, moves per area, weekly sets, strength gains. |
 | `js/target.js` | Today's weight and reps (`strengthTarget`): progress, time off, coming back, being stuck. Sources in its header. |
+| `js/bodyplan.js` | How weight and measurements change the plan (`bodyPlan`): goal, trend, noise limits, extra sets, longer warm-up. Sources in its header. |
 | `js/coach.js` | Numbers for the Coach tab: review, mood, weekly rhythm, change against last time, weekly challenge. |
 | `js/progress.js` | Numbers for the graphs in History: one line per exercise (`series`), overall strength, last weeks. |
 | `js/app.js` | All screens, rendering, actions and event handlers (~87 KB). Uses `data-action` for clicks and `data-field` for inputs. |
@@ -143,6 +144,10 @@ Gym Log is a personal gym training app. It is a plain-JavaScript PWA with no bui
 
 **Coach tab** (`renderCoach`)
 - One line on how it goes + workouts per week, the next workout's targets with the change against last time (a tap says why, `whySheet`), a challenge for the week (`gym-challenge` in `localStorage`, not workout data), what stands still, what got better. No records or pressure while coming back from a break.
+- "Your body and the plan" (`bodyCard`, v39): the user picks a goal (`settings.goal` = fat / muscle / both / fit, optional, with `settings.goalAt`). No goal or `fit` = the plan is exactly as before.
+  - The trend compares the newest week with 2–10 weeks before. Changes under `NOISE` don't count, one measurement never changes anything, values older than 6 weeks stop counting.
+  - Only two changes are possible: warm-up 15 instead of 8 min, or one more set (`item.plus`, optional) for main exercises whose muscles get under 10 sets a week, only with regular training and never after a break. Weights and reps never depend on it.
+  - The result is worked out again each time (nothing saved but the goal). Low weight for the height (BMI under 18.5) never gets a push to lose weight. Keep the texts calm, no red.
 - The Library has no tab any more: Settings → Exercise library, and "More from the library" in the Swap sheet.
 
 - Bodyweight lifts (`BODYWEIGHT` in `exercises.js`, now the pull-up): the weight is only extra weight on a belt, the target is last time + 1 rep. The pull-up is a swap or added choice (`alts`), never planned by itself.

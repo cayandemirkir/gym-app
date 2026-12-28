@@ -3,6 +3,7 @@ import { EX, EXERCISES, GROUPS, BODYWEIGHT } from './data/exercises.js';
 import { TEMPLATES, ROTATION, CORE_SKILLS, CORE_ORDER, CORE_EXTRAS, SHOULDER_PREP, WARMUP_MACHINES, STRETCHES, FOCUS_AREAS, DURATIONS } from './data/program.js';
 import * as E from './engine.js';
 import { AREAS } from './data/joints.js';
+import * as BP from './bodyplan.js';
 import * as B from './body.js';
 import * as F from './focus.js';
 import * as C from './coach.js';
@@ -177,7 +178,7 @@ function renderToday() {
       <div class="hero-meta">${t('{n} exercises', { n: big.length })} · ${t('{n} sets', { n: sets })}${nStretch ? ` · ${t('{n} stretches', { n: nStretch })}` : ''} · ~${E.durationOf(state)} ${t('min')}</div></div>
       <div class="hero-map">${tplMap(preview)}</div></div>
     <div class="hero-moves">${big.slice(0, 4).map(it => `<button data-action="info" data-v="${it.exId}" aria-label="${esc(exName(it.exId))}">${still(it.exId, 'mini')}</button>`).join('')}${big.length > 4 ? `<button class="more-n" data-action="see-plan" aria-label="${t("Today's plan")}">+${big.length - 4}</button>` : ''}</div>
-    ${awayNote()}
+    ${awayNote() || planNote(preview)}
     <button class="btn big" data-action="start" data-v="${next}">▶ ${t('Start workout')}</button>
     <div class="dur"><span class="muted small">${t('Duration')}</span><div class="seg sm">${DURATIONS.map(m => `<button class="${E.durationOf(state) === m ? 'on' : ''}" data-action="duration" data-v="${m}">${m === 60 ? '1 ' + t('h') : m + ' ' + t('min')}</button>`).join('')}</div></div>
   </section>
@@ -192,7 +193,7 @@ function renderToday() {
   <section class="card today-plan" id="today-plan">
     <h3>${t("Today's plan")}</h3>
     <ul class="plan">
-      <li data-action="info" data-v="${preview.warmup.exId}" role="button" tabindex="0">${still(preview.warmup.exId, 'mini')}<div class="ex-title"><div class="ex-name">${t('Warm-up')}</div><div class="ex-sub">${exName(preview.warmup.exId).split(' (')[0]} · 5–10 ${t('min')}${TEMPLATES[next].shoulderPrep ? ' + ' + t('shoulder prep') : ''}</div></div><span class="chev">›</span></li>
+      <li data-action="info" data-v="${preview.warmup.exId}" role="button" tabindex="0">${still(preview.warmup.exId, 'mini')}<div class="ex-title"><div class="ex-name">${t('Warm-up')}</div><div class="ex-sub">${exName(preview.warmup.exId).split(' (')[0]} · ${preview.warmup.minutes > BP.WARM_MIN ? preview.warmup.minutes : '5–10'} ${t('min')}${TEMPLATES[next].shoulderPrep ? ' + ' + t('shoulder prep') : ''}</div></div><span class="chev">›</span></li>
       ${preview.items.map(it => `<li class="${it.block}" data-action="info" data-v="${it.exId}" role="button" tabindex="0">${still(it.exId, 'mini')}<div class="ex-title"><div class="ex-name">${exName(it.exId)}</div>
         <div class="ex-sub">${E.isStretch(it) ? `<span class="blk stretch">${blockName(it.block)}</span> ` : it.block === 'finisher' ? `<span class="blk">${t('Finisher')}</span> ` : it.block === 'core' ? `<span class="blk core">${t('Core')}</span> ` : ''}${amount(it)}${E.isStretch(it) ? ` · ${EX[it.exId].pm.slice(0, 2).map(m => t(MUSCLE_NAMES[m])).join(', ')}` : ''}</div></div><span class="chev">›</span></li>`).join('')}
     </ul>
@@ -792,7 +793,12 @@ function bodyLog() {
     ${mk ? `<div class="b-make"><h4 class="set-h">${t('Made up of')} <small>${date(mk.d)}</small></h4>
       <div class="b-bar">${[['muscle', mk.muscle], ['other', mk.other], ['fat', mk.fat]].map(([c, v]) => (v ? `<i class="m-${c}" style="width:${v / mk.weight * 100}%"></i>` : '')).join('')}</div>
       <div class="b-key">${mk.muscle ? `<span><i class="m-muscle"></i>${t('Muscle')} ${num(mk.muscle)} kg</span>` : ''}<span><i class="m-other"></i>${mk.muscle ? t('Water, bones, organs') : t('Everything but fat')} ${num(mk.other)} kg</span><span><i class="m-fat"></i>${t('Fat')} ${num(mk.fat)} kg</span></div></div>` : ''}${add}
-    <details class="b-all" data-grp="body-log" ${view.histOpen['body-log'] ? 'open' : ''}><summary>${t('All entries')} (${log.length})</summary>${log.slice(view.bodyAll ? 0 : -30).reverse().map(x => `<div class="b-line link" data-action="body-add" data-v="${x.d}"><span>${fmtDate(x.d + 'T12:00:00', { day: 'numeric', month: 'short', year: 'numeric' })}</span><b>${entryText(x)} ›</b></div>`).join('')}${log.length > 30 && !view.bodyAll ? `<button class="btn ghost sm" data-action="body-all">${t('Show all')}</button>` : ''}</details></section>`;
+    <details class="b-all" data-grp="body-log" ${view.histOpen['body-log'] ? 'open' : ''}><summary>${t('All entries')} (${log.length})</summary>${log.slice(view.bodyAll ? 0 : -30).reverse().map(x => `<div class="b-line link" data-action="body-add" data-v="${x.d}"><span>${fmtDate(x.d + 'T12:00:00', { day: 'numeric', month: 'short', year: 'numeric' })}</span><b>${entryText(x)} ›</b></div>`).join('')}${log.length > 30 && !view.bodyAll ? `<button class="btn ghost sm" data-action="body-all">${t('Show all')}</button>` : ''}</details></section>${bodyLink()}`;
+}
+/** Under the measurements: what they do to the plan; opens the Coach. */
+function bodyLink() {
+  const p = BP.bodyPlan(state);
+  return `<button class="card row link lib-link" data-action="tab" data-v="coach">${icon('coach')}<span class="ex-title"><b>${p.goal ? bodyWords(p)[0] : t('Let these values shape your plan')}</b><small>${p.goal ? t('What it means for your plan') : t('Choose a goal in the Coach tab')}</small></span><span class="chev">›</span></button>`;
 }
 /** Long lists: at most n points, evenly spread, always with the first and the newest. */
 const thin = (pts, n) => (pts.length <= n ? pts : Array.from({ length: n }, (_, i) => pts[Math.round(i * (pts.length - 1) / (n - 1))]));
@@ -983,6 +989,58 @@ function awayNote() {
   const off = C.review(state).off; if (off == null || off < HOLD_DAYS) return '';
   return `<div class="hero-note">${off < BREAK_DAYS ? t('{n} days off: same weights as last time, nothing harder.', { n: off }) : t('Welcome back after {n} days. Weights start lighter and climb back step by step.', { n: off })}</div>`;
 }
+// ───────── your measurements and the plan (numbers: js/bodyplan.js) ─────────
+const changesIn = (sess) => { const n = sess.items.filter(i => i.plus).length; return [sess.warmup.minutes > BP.WARM_MIN ? t('{n} min warm-up', { n: sess.warmup.minutes }) : '', n ? t(n === 1 ? '+1 set on {n} exercise' : '+1 set on {n} exercises', { n }) : ''].filter(Boolean); };
+/** On Today: what your measurements changed in this workout. */
+function planNote(sess) { const c = changesIn(sess); return c.length ? `<div class="hero-note">${t('From your measurements: {x}.', { x: `<b>${c.join(' · ')}</b>` })}</div>` : ''; }
+const dayText = (d) => fmtDate(d + 'T12:00:00', { day: 'numeric', month: 'long' });
+/** Headline and explanation for what the values say (p = BP.bodyPlan). */
+function bodyWords(p) {
+  const g = p.goal; const w = p.trends.weight;
+  return {
+    none: [t('No measurements yet'), t('Add your weight, waist or a body scan. After a second one, 2 weeks later, the plan can follow them.')],
+    need: [t('One more measurement'), t('Measure again on {d} or later. With two measurements at least 2 weeks apart the app can see a direction.', { d: p.next ? dayText(p.next) : '' })],
+    stale: [t('Time to measure again'), t('Your last values are more than 6 weeks old, so they no longer change the plan.')],
+    low: [t('No weight loss needed'), t('Your weight is already low for your height. The plan stays on strength, without extra cardio.')],
+    wait: [t('Too early to tell'), t('Nothing has clearly moved yet. The plan stays the same until a few more weeks have passed.')],
+    blind: [t('Weight alone is not enough'), t('Your weight is steady, but that can hide less fat and more muscle. Add your waist or a body scan to see it.')],
+    good: [t('You are on track'), g === 'muscle' ? t('Your body is growing at a good pace. The plan stays as it is.') : t('The numbers go the right way. The plan stays as it is.')],
+    flat: [t('Nothing has moved lately'), g === 'muscle' ? t('Weight and muscle stand still. Muscles with little work get one more set. Eating a little more helps too.') : p.cardio ? t('So the plan gets a little more easy cardio.') : t('So muscles with little work get one more set.')],
+    up: [t('Fat is going up a little'), t('So the plan gets a little more easy cardio. Smaller portions do the rest.')],
+    fast: [t('You are losing weight fast'), t('{x}% a week. From 0.5 to 1% keeps your muscles best. Eat a little more; the plan adds no extra work now.', { x: num(r1(Math.abs(w?.pct || 0))) })],
+    muscle: [t('Your muscle mass went down'), t('Muscles with little work get one more set, and there is no extra cardio. Eat enough protein. If it was a scan, check it again at the same time of day.')],
+    less: [t('You are losing weight'), t('Muscles need energy to grow. Eat a little more first; more sets would not help now.')],
+    gainfat: [t('Part of the gain is fat'), t('So the plan gets a little easy cardio. Eating slightly less is enough.')],
+    gainfast: [t('You are gaining fast'), t('{x}% a week. From 0.25 to 0.5% is enough to build muscle; more is mostly fat. The plan stays as it is.', { x: num(r1(w?.pct || 0)) })],
+    part: [t('One area got smaller'), t('{x}: these muscles come first for one more set.', { x: p.parts.map(k => t(B.METRICS.find(m => m[0] === k)[1])).join(', ') })],
+    fit: [t('Your plan stays the same'), t('Your measurements are shown, but they change nothing.')],
+  }[p.id];
+}
+const r1 = (n) => Math.round(n * 10) / 10;
+const goalChips = () => BP.GOALS.map(([k, n]) => `<button class="pill ${BP.goalOf(state) === k ? 'on' : ''}" data-action="goal-set" data-v="${k}">${t(n)}</button>`).join('');
+/** Coach: goal, what the measurements say, and what that changes. */
+function bodyCard() {
+  const p = BP.bodyPlan(state); const head = `<h2 class="block-h">${t('Your body and the plan')} ${infoBtn('bodyplan')}</h2>`;
+  if (!p.goal) return `${head}<section class="card bp"><b class="bp-t">${t('What do you want to reach?')}</b><p>${t('Then your weight and measurements also shape the plan: cardio time and sets.')}</p><div class="chips">${goalChips()}</div></section>`;
+  const [title, text] = bodyWords(p); const reg = BP.regular(state);
+  const next = E.buildSession(E.nextTemplate(state), state); const ch = changesIn(next);
+  const rows = B.METRICS.filter(([k]) => p.trends[k]).map(([k, n, u]) => { const x = p.trends[k];
+    return `<div class="b-line"><span>${t(n)}<small>${t('{n} days', { n: x.days })}</small></span><b>${num(x.from)} → ${num(x.to)} ${u}<small>${x.dir ? `${x.diff > 0 ? '+' : '−'}${num(Math.abs(x.diff))} ${u}` : t('no clear change')}</small></b></div>`; }).join('');
+  const add = ['none', 'need', 'stale', 'blind'].includes(p.id);
+  return `${head}<section class="card bp">
+    <button class="bp-goal" data-action="goal-pick"><span>${t('Goal')}: <b>${t(BP.GOALS.find(([k]) => k === p.goal)[1])}</b></span><em>${t('Change')} ›</em></button>
+    <b class="bp-t">${title}</b><p>${text}</p>
+    ${p.sets && !reg.ok ? `<p>${t('You did {a} of {b} planned workouts in the last 4 weeks. Coming regularly helps more than extra sets, so those wait.', { a: reg.have, b: reg.of })}</p>` : ''}
+    ${ch.length ? `<div class="bp-ch"><small>${t('Changed in your next workout')}</small>${ch.map(x => `<i class="ct up">${x}</i>`).join('')}</div>` : ''}
+    ${rows}
+    ${p.ratio ? `<div class="b-line"><span>${t('Waist to height')}</span><b>${Math.round(p.ratio * 100)}%<small>${t('healthy: under 50%')}</small></b></div>` : ''}
+    ${add ? `<button class="btn" data-action="body-add">${t('+ Add today')}</button>` : ''}</section>`;
+}
+const goalSheet = () => `<h2>${t('What do you want to reach?')}</h2><p class="muted small">${t('Then your weight and measurements also shape the plan: cardio time and sets.')}</p>
+  <div class="actions stack">${BP.GOALS.map(([k, n]) => `<button class="btn ${BP.goalOf(state) === k ? '' : 'ghost'}" data-action="goal-set" data-v="${k}">${t(n)}</button>`).join('')}</div>`;
+/** After you save values: one line on what they mean. */
+const bodyToast = () => { const p = BP.bodyPlan(state); if (p.goal && p.goal !== 'fit') toast(`${bodyWords(p)[0]} · ${t('see Coach')}`); };
+
 const CH_KEY = 'gym-challenge'; // the challenge of this week: only a suggestion, so it isn't kept with the workout data
 function weekChallenge(other = false) {
   let c = view.challenge; if (!c) { try { c = JSON.parse(localStorage.getItem(CH_KEY)); } catch (_) { /* private mode */ } }
@@ -1031,6 +1089,7 @@ function renderCoach() {
   <h2 class="block-h">${t('Next workout')} · ${tplName(k)}</h2>
   <section class="card co-plan">${items.map(it => `<button data-action="why" data-v="${it.exId}">${still(it.exId, 'mini')}<span><b>${shortName(it.exId)}</b><small>${C.change(it, state).kind === 'new' ? t('Find your weight') : `${plural(it.sets.length, '{n} set', '{n} sets')} · ${kgR(it.target.w, it.target.r)}`}</small></span>${changeTag(it)}</button>`).join('')}
     <button class="btn" data-action="tab" data-v="today">${t('Go to the workout')} ›</button></section>
+  ${bodyCard()}
   <h2 class="block-h">${t('Challenge of the week')}</h2>
   ${challengeCard()}
   ${r.stuck.length ? `<h2 class="block-h">${t('Standing still')}</h2><section class="card co-rows">${r.stuck.map(x => `<button class="gain" data-action="${x.swap ? 'ex' : 'why'}" data-v="${x.swap || x.id}"><span>${shortName(x.id)}<small>${x.swap ? t('Stuck again. Try this instead: {x}', { x: shortName(x.swap) }) : t('3 times {x}. Next: one easier day.', { x: kgR(x.at.w, x.at.r) })}</small></span><em>›</em></button>`).join('')}</section>` : ''}
@@ -1045,7 +1104,7 @@ function whySheet(id) {
   const target = it?.target || E.strengthTarget(id, [8, 12], 'main', state); const sets = it ? it.sets.length : 3;
   return `<div class="why"><h2>${exName(id)}</h2>${still(id, 'tile')}
     <div class="why-t"><small>${t('Next target')}</small><b>${h.length ? kgR(target.w, target.r) : t('Find your weight')}</b>${h.length ? `<small>${plural(sets, '{n} set', '{n} sets')}</small>` : ''}</div>
-    <p>${esc(tDyn(target.note))}</p>
+    <p>${esc(tDyn(target.note))}${it?.plus ? `<br>${t('One set more, because of your measurements.')}` : ''}</p>
     ${h.length ? `<h3>${t('Last times')}</h3>${h.slice(0, 4).map(x => `<div class="last-row"><span>${fmtDate(x.date, { day: 'numeric', month: 'short' })}</span><span>${x.sets.map(s => (+s.w ? `${+s.w}×` : '') + s.r).join(' · ')}</span></div>`).join('')}` : ''}
     <button class="btn ghost" data-action="ex" data-v="${id}">${t('Full page, history & setup notes ›')}</button></div>`;
 }
@@ -1104,6 +1163,8 @@ function renderMore() {
       <p class="muted small">${ROTATION.map(k => `<b>${k}</b> ${tplName(k)}`).join(' · ')}</p></details>` : ''}
     <h4 class="set-h">${t('Next workout')}</h4>
     <label class="field">${sel('override', [['auto', t('Auto (in order)')], ...[...new Set(pat)].map(k => [k, tplName(k)])], s.nextOverride && pat.includes(s.nextOverride) ? s.nextOverride : 'auto')}</label>
+    <h4 class="set-h">${t('Goal')} ${infoBtn('bodyplan')}</h4>
+    <div class="chips">${goalChips()}</div>
     <h4 class="set-h">${t('Focus area')} ${infoBtn('focus')}</h4>
     <label class="field">${sel('focus', Object.keys(FOCUS_AREAS).map(k => [k, focusName(k)]), focusKey())}</label>
     <p class="muted small">${t('The extra part of your workouts. The Core tab and the extra exercises in B and C (and on 1 h workouts) follow this choice.')}</p>
@@ -1169,6 +1230,11 @@ function tipBody(k) {
       <li>${t('<b>3 weeks or more off:</b> 10 to 20% lighter after about a month, 30% after 2 months, up to 50% after half a year. Fewer reps and one set less. Then up to 10% comes back with each good workout.')}</li>
       <li>${t('<b>Stuck for 3 workouts:</b> one easier day, then you try again. Stuck again: the coach suggests another exercise.')}</li></ul>
       <p class="muted small">${t('Based on: ACSM 2009, Plotkin 2022 (weight or reps), McMaster 2013 and Halonen 2024 (time off), CSCCa/NSCA 2019 (safe return), Bell 2023 (easier days). The exact steps are a careful choice between them. If something hurts, stop.')}</p>`],
+    bodyplan: [t('Your body and the plan'), `<p>${t('You choose a goal. The app compares your newest values (the average of a week) with those from 2 to 10 weeks before and changes at most two things: a longer easy warm-up ({n} min), or one more set for muscles that get under 10 sets a week.', { n: BP.CARDIO_MIN })}</p>
+      <ul class="tips"><li>${t('<b>Small changes do not count.</b> Weight moves up and down during a week, and a body scan is never exact. For example, weight has to move 1%, the waist 2 cm, body fat about 2 points.')}</li>
+      <li>${t('<b>Losing fat:</b> 0.5 to 1% of your weight a week keeps the muscles best. For the waist, 150 minutes of cardio a week in total work clearly better; walking outside counts too.')}</li>
+      <li>${t('<b>Building muscle:</b> 0.25 to 0.5% a week is enough.')}</li><li>${t('The weights and reps of each exercise still follow your workouts only.')}</li></ul>
+      <p class="muted small">${t('Based on: Helms 2014 and Iraki 2019 (pace), Jayedi 2024 (cardio), Pelland 2024 (sets), NICE NG246 (waist). The exact steps are a careful choice. This is not medical advice.')}</p>`],
     today: [t('Today'), `<p>${t('Warm-up · {m} exercises{c} · finisher · about {d} min.', { d: E.durationOf(state), m: pv.items.filter(i => i.block !== 'finisher' && !E.isStretch(i)).length, c: coreN ? ' ' + t('(incl. {n} core)', { n: coreN }) : '' })}</p>
       <p>${t('Phase 1 (sessions 1–15): 5 exercises · Phase 2 (16–30): 6 · Phase 3 (31+): 7.')}</p><p>${t('How many days a week and the order of your workouts are set in Settings → Training plan.')}</p>`],
     days: [t('Days a week'), `<p>${t('Pick how often you can train. The app builds a balanced week from it, like well-known programs do:')}</p>
@@ -1232,6 +1298,7 @@ function renderSheet() {
   } else if (sh.type === 'plan' && E.active(state)) { body = planSheet(E.active(state));
   } else if (sh.type === 'more' && E.active(state)) { body = moreSheet(E.active(state));
   } else if (sh.type === 'why') { body = whySheet(sh.id);
+  } else if (sh.type === 'goal') { body = goalSheet();
   } else if (sh.type === 'focus') { body = focusSheet();
   } else if (sh.type === 'mix-done') { body = mixDoneSheet(sh);
   } else if (sh.type === 'months') { body = monthSheet();
@@ -1479,6 +1546,8 @@ const actions = {
   why: (v) => { view.sheet = { type: 'why', id: v }; },
   'coach-other': () => { weekChallenge(true); },
   'coach-all': () => { view.coachAll = !view.coachAll; },
+  'goal-pick': () => { view.sheet = { type: 'goal' }; },
+  'goal-set': async (v) => { if (v !== state.settings.goal) { state.settings.goal = v; state.settings.goalAt = E.localDay(); } if (view.sheet) view.sheet = null; await saveMeta(); },
   'focus-pick': () => { view.sheet = { type: 'focus' }; },
   'focus-set': async (v) => { state.settings.focus = v; view.moveTab = null; view.mix = null; view.sheet = null; await saveMeta(); window.scrollTo(0, 0); },
   'focus-open': (v) => openMove(focusKey() === 'core' ? F.coreKey(v, state) : v),
@@ -1604,7 +1673,7 @@ const actions = {
     if (view.sheet.edit && view.sheet.d !== d) state.settings.body = B.setBodyEntry(state.settings.body, view.sheet.d, {}); // moved to another day
     state.settings.body = B.setBodyEntry(state.settings.body, d, vals);
     useNewestWeight([d]);
-    view.sheet = null; await saveMeta();
+    view.sheet = null; await saveMeta(); bodyToast();
   },
   'body-import': () => { view.sheet = { type: 'body-import' }; },
   'body-all': () => { view.bodyAll = true; },

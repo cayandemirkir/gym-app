@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as E from '../js/engine.js';
 import * as B from '../js/body.js';
+import * as BP from '../js/bodyplan.js';
 import { parseBodyText, parseScans, addsUp, healthReader, readHealthFile } from '../js/bodyimport.js';
 import { deflateRawSync } from 'node:zlib';
 import * as F from '../js/focus.js';
@@ -845,4 +846,60 @@ test('Evolt screens: read from pictures, and from text with names and values apa
   const apart = '3 Feb 2026\n08:30\nSUMMARY\nTotal Body Weight\nLean Body Mass\nTotal Body Water\nSkeletal Muscle Mass\nTotal Fat Mass\nBio Age\n80 kg (Optimal)\n64.2 kg (Optimal)\n46.1 kg (Optimal)\n36.4 kg (Optimal)\n15.8 kg (High)\n40\nBODY COMPOSITION\nProtein\nVisceral Fat Level\nBasal Metabolic Rate (BMR)\nTotal Body Fat Percentage\n12.5 kg (Optimal)\n8 (Balanced)\n1700 kCal\n19.8 % (High)\nHome\nProfile';
   assert.deepEqual(parseBodyText(apart, today), [all]);
   assert.deepEqual(parseBodyText('Total Body Weight\nLean Body Mass\n80 kg', today), []); // lists that do not match are not guessed
+});
+
+// ── measurements and the plan (made-up numbers) ──
+const dayAgo = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return E.localDay(d); };
+const bodyState = (goal, rows, { since = 60, w = 80, h = 180 } = {}) => { const st = freshState(); st.settings.goal = goal; st.settings.goalAt = dayAgo(since); st.settings.profile = { ...st.settings.profile, heightCm: h, weightKg: w };
+  st.settings.body = rows.map(([n, v]) => ({ d: dayAgo(n), ...v })).sort((a, b) => a.d.localeCompare(b.d)); return st; };
+const plan = (...a) => BP.bodyPlan(bodyState(...a));
+/** Regular training: 3 workouts a week for 4 weeks. */
+function trainRegularly(st) { for (let i = 0; i < 12; i++) { const s = doSession(st, 'ABC'[i % 3], { r: 9 }); const d = new Date(); d.setDate(d.getDate() - 27 + Math.floor(i * 7 / 3)); s.date = d.toISOString(); s.startedAt = +d; s.endedAt = +d + 3600000; } return st; }
+
+test('body plan: no goal, or "stay fit", leaves every workout exactly as it was', () => {
+  const rows = [[40, { weight: 80, waist: 90 }], [1, { weight: 83, waist: 95 }]]; const shape = (s) => [s.warmup, s.items.map(i => [i.exId, i.sets, i.plus])];
+  const base = shape(E.buildSession('A', trainRegularly(freshState())));
+  for (const g of [undefined, 'fit', 'nonsense']) assert.deepEqual(shape(E.buildSession('A', trainRegularly(bodyState(g, rows)))), base);
+});
+test('body plan: one measurement, small wobbles and old values change nothing', () => {
+  const quiet = (p, id) => { assert.equal(p.id, id); assert.ok(!p.cardio && !p.sets); };
+  quiet(plan('fat', []), 'none');
+  const one = plan('fat', [[3, { weight: 80 }]]); quiet(one, 'need'); assert.equal(one.next, dayAgo(-11));
+  quiet(plan('fat', [[10, { weight: 80 }], [3, { weight: 78 }]]), 'need'); // only a week apart
+  quiet(plan('fat', [[17, { weight: 80, fat: 20 }], [1, { weight: 80.5, fat: 21 }]]), 'wait');
+  quiet(plan('fat', [[120, { weight: 80 }], [90, { weight: 84 }]], { since: 130 }), 'stale');
+});
+test('body plan, losing fat: flat or rising adds cardio, going well keeps it, too fast takes it away', () => {
+  const flat = [[56, { weight: 80, waist: 92 }], [28, { weight: 80.2, waist: 92 }]];
+  const p = plan('fat', [...flat, [1, { weight: 80, waist: 91.5 }]]); assert.deepEqual([p.id, p.cardio, p.sets], ['flat', true, false]);
+  const good = plan('fat', [...flat, [14, { weight: 80, waist: 92 }], [0, { weight: 78, waist: 89 }]]); assert.deepEqual([good.id, good.cardio], ['good', true]);
+  assert.equal(plan('fat', [[28, { weight: 80 }], [0, { weight: 78.4 }]], { since: 0 }).cardio, false); // on track from the start: nothing added
+  const fast = plan('fat', [...flat, [14, { weight: 80, waist: 92 }], [0, { weight: 76, waist: 88 }]]); assert.deepEqual([fast.id, fast.cardio, fast.sets], ['fast', false, false]);
+  assert.equal(plan('fat', [[28, { weight: 80, waist: 90 }], [0, { weight: 82, waist: 93 }]]).id, 'up');
+  assert.equal(plan('fat', [[28, { weight: 55 }], [0, { weight: 55 }]], { h: 180 }).id, 'low'); // underweight: never pushed to lose
+});
+test('body plan, building muscle: flat adds sets, losing weight does not, fat gain adds cardio', () => {
+  const m = (v) => plan('muscle', [[42, { weight: 70, muscle: 32, waist: 80, arm: 33 }], [0, { weight: 70, muscle: 32, waist: 80, arm: 33, ...v }]]);
+  assert.deepEqual([m({}).id, m({}).sets, m({}).cardio], ['flat', true, false]);
+  assert.equal(m({ weight: 71.5 }).id, 'good'); assert.equal(m({ weight: 68 }).id, 'less'); assert.equal(m({ weight: 68 }).sets, false);
+  assert.equal(m({ weight: 74 }).id, 'gainfast'); assert.deepEqual([m({ weight: 73, waist: 84 }).id, m({ weight: 73, waist: 84 }).cardio], ['gainfat', true]);
+  assert.equal(m({ muscle: 30.5 }).id, 'muscle'); assert.deepEqual([m({ arm: 31.5 }).id, m({ arm: 31.5 }).parts], ['part', ['arm']]);
+});
+test('body plan, both: weight alone cannot tell, the waist decides between cardio and sets', () => {
+  const b = (from, to) => plan('both', [[42, from], [0, to]]);
+  assert.equal(b({ weight: 80 }, { weight: 80 }).id, 'blind');
+  assert.equal(b({ weight: 80, fat: 24 }, { weight: 80, fat: 21 }).id, 'good');
+  assert.ok(b({ waist: 95 }, { waist: 95 }).cardio); assert.ok(b({ waist: 80 }, { waist: 80 }).sets);
+});
+test('body plan: the workout gets the longer warm-up or the extra sets, and saved data stays the same', () => {
+  const st = trainRegularly(bodyState('fat', [[28, { weight: 80, waist: 92 }], [1, { weight: 80, waist: 92 }]])); const before = JSON.stringify(st);
+  const s = E.buildSession('A', st); assert.deepEqual([s.warmup.minutes, s.warmup.plan, s.warmup.mode], [15, 15, 'timed']); assert.ok(!s.items.some(i => i.plus)); assert.equal(JSON.stringify(st), before);
+  const mus = trainRegularly(bodyState('muscle', [[42, { weight: 70 }], [1, { weight: 70 }]])); const twin = trainRegularly(freshState());
+  for (const [mins, n] of [[30, 1], [45, 2], [60, 3]]) { mus.settings.duration = twin.settings.duration = mins; const a = E.buildSession('A', mus), b = E.buildSession('A', twin);
+    assert.ok(a.items.filter(i => i.plus).length <= n && a.items.some(i => i.plus)); a.items.forEach((it, k) => assert.equal(it.sets.length, b.items[k].sets.length + (it.plus || 0))); assert.equal(a.warmup.minutes, 8); }
+  const rare = bodyState('muscle', [[42, { weight: 70 }], [1, { weight: 70 }]]); doSession(rare, 'A', { r: 9 }); assert.ok(!E.buildSession('A', rare).items.some(i => i.plus)); // hardly trained: no extra sets
+});
+test('body plan: a corrected value corrects the plan', () => {
+  const st = bodyState('fat', [[28, { weight: 80 }], [1, { weight: 80 }]]); assert.equal(BP.bodyPlan(st).id, 'flat');
+  st.settings.body = B.setBodyEntry(st.settings.body, dayAgo(1), { weight: 78 }); assert.equal(BP.bodyPlan(st).id, 'good'); assert.equal(BP.bodyPlan(st).cardio, false);
 });

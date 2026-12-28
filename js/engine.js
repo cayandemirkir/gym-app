@@ -3,6 +3,7 @@ import { EX, EXERCISES, BODYWEIGHT } from './data/exercises.js';
 import { AREAS, loadOf } from './data/joints.js';
 import { TEMPLATES, ROTATION, DAY_PLANS, STRENGTH, FINISHER, WARMUP_MACHINES, CORE_SKILLS, CORE_ORDER, CORE_EXTRAS, CORE_TEMPLATE, FOCUS_AREAS, FOCUS_SET, FOCUS_TEMPLATE, STRETCHES, STRETCH_PLAN, STRETCH_WARM, STRETCH_WARM_HOLD } from './data/program.js';
 import { strengthTarget, corePart } from './target.js';
+import { bodyPlan, addSets, WARM_MIN, CARDIO_MIN } from './bodyplan.js';
 export { strengthTarget };
 
 export const todayISO = () => new Date().toISOString();
@@ -292,6 +293,7 @@ export function buildSession(tplKey, state) {
     while (add-- > 0) rows.push({ item: extra(), role: 'core' });
   }
   const items = rows.map(r => r.item);
+  addSets(items, mins, state); // your measurements may ask for one more set here and there
   let circuit = tpl.finishers[occurrence % tpl.finishers.length];
   if (mins === 30) circuit = circuit.slice(0, 1);
   else if (mins === 60) { const other = tpl.finishers[(occurrence + 1) % tpl.finishers.length].find(x => !circuit.includes(x)); if (other) circuit = [...circuit, other]; }
@@ -300,10 +302,11 @@ export function buildSession(tplKey, state) {
     items.push(strengthItem(exId, { id: 'fin_' + exId, sets: FINISHER.rounds, reps: FINISHER.reps, rest: FINISHER.rest }, 'finisher', state));
   }
   if (state.settings.stretch !== false) { items.unshift(...warmStretches(items, mins, state)); items.push(...endStretches(items, mins, state)); }
+  const cardio = bodyPlan(state).cardio; // … or for a longer warm-up
   const safe = available(WARMUP_MACHINES, state); const machines = safe.length ? safe : WARMUP_MACHINES;
   return {
     id: uid() + Date.now().toString(36), date: todayISO(), status: 'active', template: tplKey, number: d.length + 1, phase,
-    warmup: { exId: machines[0], minutes: 8, done: false },
+    warmup: { exId: machines[0], minutes: cardio ? CARDIO_MIN : WARM_MIN, done: false, ...(cardio ? { mode: 'timed', plan: CARDIO_MIN } : {}) },
     items, startedAt: Date.now(), notes: '', plannedMin: mins,
   };
 }

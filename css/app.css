@@ -736,6 +736,10 @@ b.ss { color: var(--accent); }
 .b-imp summary { padding: 12px 0; cursor: pointer; font-size: 14px; font-weight: 600; } .b-imp textarea { font-size: 16px; margin-bottom: 8px; }
 
 /* ───────── coach ───────── */
+.bp-goal { appearance: none; background: none; border: 0; border-bottom: 1px solid var(--line); width: 100%; min-height: 44px; margin-bottom: 14px; padding: 0 0 8px; color: var(--text); font: inherit; font-size: 14px; display: flex; align-items: center; justify-content: space-between; cursor: pointer; } .bp-goal em { font-style: normal; color: var(--muted); }
+.bp-t { display: block; font-size: 18px; line-height: 1.25; } .bp > p { margin: 6px 0 14px; font-size: 15px; line-height: 1.4; } .bp .chips { margin: 0; } .bp .pill { min-height: 40px; font-size: 14px; }
+.bp-ch { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 14px; } .bp-ch small { width: 100%; color: var(--muted); font-size: 13px; }
+.bp .b-line small { display: block; margin-top: 2px; color: var(--muted); font-size: 13px; font-weight: 500; } .bp > .btn { width: 100%; margin-top: 12px; }
 .hero-note { background: var(--card2); border-radius: 12px; padding: 10px 12px; font-size: 14px; line-height: 1.4; margin-bottom: 12px; }
 .co-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; } .co-top > div:first-child { min-width: 0; }
 .co-top .hero-title { font-size: 24px; line-height: 1.15; margin-top: 0; text-wrap: balance; } .co-top .hero-meta { margin: 0; line-height: 1.4; }
