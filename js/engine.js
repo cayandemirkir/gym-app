@@ -1,5 +1,5 @@
 // Program engine: picks today's workout, rotates exercises, calculates targets, runs the core ladder.
-import { EX, EXERCISES } from './data/exercises.js';
+import { EX, EXERCISES, BODYWEIGHT } from './data/exercises.js';
 import { AREAS, loadOf } from './data/joints.js';
 import { TEMPLATES, ROTATION, DAY_PLANS, STRENGTH, FINISHER, WARMUP_MACHINES, CORE_SKILLS, CORE_ORDER, CORE_EXTRAS, CORE_TEMPLATE, FOCUS_AREAS, FOCUS_SET, FOCUS_TEMPLATE, STRETCHES, STRETCH_PLAN, STRETCH_WARM, STRETCH_WARM_HOLD } from './data/program.js';
 
@@ -209,6 +209,8 @@ export function strengthTarget(exId, reps, block, state) {
   const ex = EX[exId];
   const hs = history(exId, state, { blocks: block === 'finisher' ? ['finisher'] : ['main', 'extra'] });
   const h = hs[0];
+  const own = BODYWEIGHT.has(exId);
+  if (!h && own) return { w: '', r: Math.min(lo, 5), note: 'First time: do as many clean reps as you can, stop when the form slips' };
   if (!h) return { w: '', r: hi, note: block === 'finisher' ? 'Light weight, smooth reps' : `First time: pick a weight you could lift ~${hi + 3}×, stop at ${hi}` };
   const top = (x) => Math.max(...x.sets.map(s => +s.w || 0));
   const hitTop = (x) => { const w = top(x); const at = x.sets.filter(s => (+s.w || 0) === w); return at.length >= 2 && at.every(s => +s.r >= hi); };
@@ -221,6 +223,7 @@ export function strengthTarget(exId, reps, block, state) {
     if (prev && top(prev) === topW && hitTop(prev)) return { w: round(topW + step), r: lo, note: `↑ ${hi} reps two sessions in a row. Small step up: +${step} kg` };
     return { w: topW || '', r: hi, note: `Top of the range! Do it once more at this weight, then it goes up` };
   }
+  if (own && !topW) return { w: '', r: Math.min(hi, minReps + 1), note: 'Your own body weight, beat last time by 1 rep' }; // also below the range: pull-ups start with a few reps
   if (minReps < lo - 2 && topW > step) return { w: round(topW - step), r: lo, note: 'Slightly lighter, own the reps' };
   return { w: topW || '', r: Math.min(hi, Math.max(lo, minReps + 1)), note: minReps >= lo ? 'Same weight, beat last time by 1 rep' : 'Same weight, aim for the bottom of the range' };
 }

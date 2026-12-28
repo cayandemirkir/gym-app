@@ -25,7 +25,7 @@ Gym Log is a personal gym training app. It is a plain-JavaScript PWA with no bui
    - Never remove or rename an existing field that old sessions use.
    - A one-time change to a saved setting needs a flag so it runs only once. Example: `settings.lookV = 2` switched the theme to Sand once.
 4. Bump `VERSION` in `sw.js` every time app files change, so phones pick up the update.
-   It is `'v33'` as of 28 Dec 2026.
+   It is `'v34'` as of 28 Dec 2026.
 5. Run `npm test` (Node's built-in test runner) before handing files over.
 
 ## Files
@@ -33,7 +33,7 @@ Gym Log is a personal gym training app. It is a plain-JavaScript PWA with no bui
 | File | What it does |
 |---|---|
 | `index.html` | Shell page. Paints the saved theme early from `localStorage` (`gym-look`), with Sand as the default. |
-| `sw.js` | Service worker. App files are network-first (`cache: 'no-cache'`). Images use a separate cache, `gym-img-v1`, capped at 300 entries. `FILES` lists what gets cached. |
+| `sw.js` | Service worker. App files are network-first (`cache: 'no-cache'`). The ready-made pictures use a separate cache, `gym-preview-v1`. `FILES` lists what gets cached. |
 | `manifest.webmanifest` | PWA manifest (Sand colours). |
 | `js/body.js` | Numbers for the Body tab: weekly sets per muscle, rest estimate, measurements. |
 | `js/bodyimport.js` | Reads measurements from copied text (body scan, iPhone shortcut) and from the Apple Health export (`export.zip`, streamed). Loaded only when needed, saves nothing itself. |
@@ -45,9 +45,9 @@ Gym Log is a personal gym training app. It is a plain-JavaScript PWA with no bui
 | `js/data/program.js` | Workout templates A/B/C and the extra templates for other weeks (F1/F2 full body, U1/U2 upper, L2 legs, PU push, PL pull; `kind` = colour A/B/C), `DAY_PLANS` (days a week → order), `STRENGTH` (all strength templates), `CORE`, `FOCUS`, finisher, core skills and ladders, warm-up machines, shoulder prep, focus areas, durations. |
 | `js/data/exercises.js` | Exercise library: name, equipment, group, muscles, wrist and shoulder load, weight step, image id, tips. |
 | `js/data/anatomy.js`, `js/musclemap.js` | Muscle map drawing. |
-| `js/gifplayer.js` | Animated exercise images from the free-exercise-db. |
-| `js/player3d.js` | Shows the 3D figure in the large animation box. One WebGL canvas for the whole app, moved into the new page after each `render()`. `HAS_3D` lists the exercises that have a 3D movement. If 3D can't run, the GIF stays. The "Old animation" choice is in `localStorage` (`gym-3d`), not in the workout data. |
-| `img/moves/<id>.webp` | Small moving pictures of the 3D movements for lists (144 px, see-through background, made from the same `MOVES`). `preview3d()` in `js/player3d.js` gives the path; a missing picture falls back to the old GIF. Stored on the phone in the `gym-preview-v1` cache (`savePreviews()`), so a changed picture needs a new cache name in both `js/player3d.js` and `sw.js`. |
+| `js/player3d.js` | Shows the 3D figure in the large animation box. One WebGL canvas for the whole app, moved into the new page after each `render()`. `HAS_3D` lists the exercises that have a 3D movement. If 3D can't run, a still picture stays. There are no old GIFs or photos any more (removed in v34). |
+| `img/moves/<id>.webp` | Small moving pictures of the 3D movements for lists (144 px, see-through background, made from the same `MOVES`). `preview3d()` in `js/player3d.js` gives the path; a missing picture shows the muscle map. Stored on the phone in the `gym-preview-v1` cache (`savePreviews()`), so a changed picture needs a new cache name in both `js/player3d.js` and `sw.js`. |
+| `img/moves/still/<id>.webp` | The same picture standing still and sharper (288 px, `still3d()`): Today, today's plan, and behind the large 3D view while it loads. In `app.js`: `still(exId, cls)`. |
 | `js/3d/figure.js` | The rigged human (posing, inverse kinematics, colours in `LOOK`) and the equipment (dumbbell, bench, cable station, weight stack, seat, rope). |
 | `js/3d/moves.js` | `MOVES`: one entry per 3D exercise with camera, tempo (or `loop` seconds for walking, pedalling, taking turns and holding still), phase names, equipment and `pose(p)` for p = 0…1. |
 | `js/3d/moves-legs.js`, `moves-upper.js`, `moves-core.js`, `moves-cardio.js` | The movements added in round 26, merged into `MOVES`. |
@@ -60,7 +60,7 @@ Gym Log is a personal gym training app. It is a plain-JavaScript PWA with no bui
 | `js/sound.js` | Web Audio beeps, bell and chime. Sets `navigator.audioSession.type = 'ambient'` so the sounds mix with music in other apps (Spotify) instead of pausing it; the silent switch mutes them. Never use speechSynthesis: speaking pauses other audio on iPhone. `countdown()` puts the 3 rest beeps and the end sound on the audio clock. `setEnabled()` = Settings → Sounds (`settings.sound`). |
 | `js/theme.js` | Themes (`sand` is the default, `ember` is dark) and fonts. |
 | `js/chart.js` | Small line chart for progress. |
-| `tests/engine.test.js` | Unit tests for the engine (58 tests). |
+| `tests/engine.test.js` | Unit tests for the engine (`npm test`). |
 | `css/app.css` | All styles. Themes switch with `[data-theme="..."]`. |
 | `fonts/`, `icons/` | Local font files and app icons. |
 
@@ -68,9 +68,9 @@ Gym Log is a personal gym training app. It is a plain-JavaScript PWA with no bui
 
 **Today tab**
 - Greeting by time of day: "Good morning / afternoon / evening, <name>". The name is set in Settings → Me. It is optional and defaults to "Çayan".
-- Hero card: "Training N", the workout name, number of exercises/sets/minutes, a small body map of the muscles, 4 small move pictures, Start, duration (30 / 45 / 60 min).
+- Hero card: "Training N", the workout name, number of exercises/sets/minutes, a small body map of the muscles, 4 small still pictures (a tap opens the exercise pop-up), Start, duration (30 / 45 / 60 min).
 - "Or pick another workout": one card per workout in the week plan (name + small body map, `data-action="pick"`).
-- Stats: this week done / goal, 🔥 week streak (`E.weekGoal`: weeks in a row with your number of workouts, Monday–Sunday), sessions. Then today's plan.
+- Stats: this week done / goal, 🔥 week streak (`E.weekGoal`: weeks in a row with your number of workouts, Monday–Sunday), sessions. Then today's plan: every row opens the exercise pop-up (`data-action="info"`: large moving 3D figure, muscles worked, how to).
 - A banner asks about a temporary injury after `INJURY_CHECK = 10` strength workouts.
 
 **Rotation and program**
@@ -129,6 +129,8 @@ Gym Log is a personal gym training app. It is a plain-JavaScript PWA with no bui
 - Progression is gentle, following the ACSM 2-for-2 idea. Weight goes up only after the top of the rep range is reached at the same weight in 2 sessions in a row.
 - `loadStep()` gives 2.5 kg steps on 5 kg-step machines below 100 kg.
 
+- Bodyweight lifts (`BODYWEIGHT` in `exercises.js`, now the pull-up): the weight is only extra weight on a belt, the target is last time + 1 rep. The pull-up is a swap or added choice (`alts`), never planned by itself.
+
 **Core ladder**
 - Core skills (brace, flexion, antirot, lateral, lower) each have levels and a streak.
 - A solo core or focus workout can be logged from the third tab.
@@ -161,13 +163,13 @@ Gym Log is a personal gym training app. It is a plain-JavaScript PWA with no bui
 ## Adding a 3D movement
 
 1. Add an entry with the same id as in `js/data/exercises.js` to the file for that body part (`js/3d/moves-*.js`). A new file must also go in the list in `sw.js`.
-2. Add the id to `HAS_3D` in `js/player3d.js`, and the phase names to `js/i18n.js`. Add its list preview `img/moves/<id>.webp` too.
+2. Add the id to `HAS_3D` in `js/player3d.js`, and the phase names to `js/i18n.js`. Add its pictures `img/moves/<id>.webp` and `img/moves/still/<id>.webp` too.
 3. Check the hands: palms must face the right way (`axis` runs from the index finger to the little finger).
 4. Look up the correct form first (ACE, NASM, NFPT…) and measure the joints at p = 0, .25, .5, .75, 1: elbows, wrists straight, knees over toes, contact with bench, seat and floor.
    Form used now: bench press 45° upper arms, upright forearms, elbows stop just below the bench line. Leg extension: roller just above the ankle, knee on the pivot, about 90° → almost straight. Lateral raise: about 20° in front of the body, soft elbows, stop at shoulder height. Goblet squat: thighs parallel, knees over toes, heels down.
    Machine helpers in `figure.js`: `rack` (weight stack), `station` (cable), `ropeEnds`, `grips`, `seat`, `backPad`. `stationAt` puts a cable station anywhere, `dHandles`, `bar` and `lever` are more handles. `onBall()` in `kit.js` puts a foot on its ball. `front`, `side` and `back` turn that view past a machine that stands in front of the figure. An optional fifth `cam` value moves the view forward (z).
 Oktay's rules for the figure: no red muscle highlight on it, always proper loose shorts, nothing suggestive from any angle.
-He approved the design on 24 Dec 2026 (goblet squat). Keep it for every new movement. All exercises are in 3D (78 since round 26, 102 since round 30).
+He approved the design on 24 Dec 2026 (goblet squat). Keep it for every new movement. All exercises are in 3D (78 since round 26, 102 since round 30, 103 with the pull-up).
 `arm.fingers` turns the hand apart from the forearm (flat hands on the mat), `leg.in` brings a bent knee across the body.
 
 ## Adding text

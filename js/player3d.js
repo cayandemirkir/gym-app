@@ -1,12 +1,12 @@
 // 3D exercise figure inside the large animation box.
 // There is one WebGL canvas for the whole app. render() in app.js rebuilds the page on every tap, so the same box is moved
 // into the new page each time; the movement, the camera and the speed simply carry on.
-// three.js and the body are loaded only when a 3D exercise is first opened. If anything fails, the GIF stays.
+// three.js and the body are loaded only when a 3D exercise is first opened. If anything fails, the still picture stays.
 import { t } from './i18n.js';
 
 /** Exercises that have a 3D movement in js/3d/moves.js. Add the id here when you add a movement. */
 export const HAS_3D = new Set([
-  'goblet_squat', 'lat_pulldown_vbar', 'db_bench_neutral', 'db_lateral', 'leg_extension', 'leg_press', 'seated_leg_curl',
+  'goblet_squat', 'pull_up', 'lat_pulldown_vbar', 'db_bench_neutral', 'db_lateral', 'leg_extension', 'leg_press', 'seated_leg_curl',
   'db_rdl', 'split_squat_db', 'standing_calf', 'chest_press_machine', 'incline_db_press_neutral', 'pec_deck', 'seated_cable_row',
   'incline_db_row', 'straight_arm_pulldown', 'face_pull', 'shoulder_press_machine', 'db_shoulder_press_neutral', 'db_hammer_curl', 'rope_pushdown',
   'cable_chest_press', 'incline_chest_press_machine', 'cable_fly', 'low_cable_fly', 'lat_pulldown_underhand', 'one_arm_pulldown',
@@ -21,19 +21,18 @@ export const HAS_3D = new Set([
   'quad_stand', 'calf_wall', 'hip_flexor_kneel', 'knee_to_chest', 'hamstring_lying', 'figure_four', 'lying_twist', 'childs_pose', 'sphinx', 'down_dog',
   'treadmill', 'bike', 'recumbent_bike', 'rower', 'cross_trainer', 'stair_climber',
 ]);
-const KEY = 'gym-3d'; // '0' = the user prefers the old animation. Only a look preference, so it isn't kept with the workout data.
-const store = { get: () => { try { return localStorage.getItem(KEY); } catch (_) { return null; } }, set: (v) => { try { localStorage.setItem(KEY, v); } catch (_) { /* private mode */ } } };
-let broken = false;
-export const use3d = (id) => !broken && HAS_3D.has(id) && store.get() !== '0';
-/** Small list preview: a ready-made picture of the 3D movement (no WebGL needed). null = show the old animation. */
-export const preview3d = (id) => (HAS_3D.has(id) && store.get() !== '0' ? `./img/moves/${id}.webp` : null);
+let broken = false; // WebGL doesn't work on this device
+export const use3d = (id) => !broken && HAS_3D.has(id);
+/** Ready-made pictures of the 3D movement (no WebGL needed): a small moving one for lists, and a sharper one that stands still. */
+export const preview3d = (id) => `./img/moves/${id}.webp`;
+export const still3d = (id) => `./img/moves/still/${id}.webp`;
 export const PREVIEW_CACHE = 'gym-preview-v1'; // same name in sw.js
-/** Stores all list previews for use without internet, one after the other (about 2.5 MB, once). A missing picture is skipped. */
+/** Stores all pictures for use without internet, one after the other (about 4.5 MB, once). A missing picture is skipped. */
 export async function savePreviews() {
   if (typeof caches === 'undefined') return;
   try {
-    const c = await caches.open(PREVIEW_CACHE), have = new Set((await c.keys()).map((r) => r.url.split('/').pop()));
-    for (const id of HAS_3D) { if (!have.has(`${id}.webp`)) await c.add(`./img/moves/${id}.webp`).catch(() => {}); }
+    const c = await caches.open(PREVIEW_CACHE), have = new Set((await c.keys()).map((r) => r.url));
+    for (const of of [still3d, preview3d]) for (const id of HAS_3D) { const u = of(id); if (!have.has(new URL(u, location.href).href)) await c.add(u).catch(() => {}); }
   } catch (_) { /* no room or private mode: the pictures come from the internet */ }
 }
 
@@ -91,5 +90,4 @@ async function show(el) {
 export function hydrate3d(root) {
   const all = root.querySelectorAll('.anim[data-move]'); if (all.length) show(all[all.length - 1]); else wanted = null;
 }
-export function toggle3d() { store.set(store.get() === '0' ? '1' : '0'); }
 if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { if (!document.hidden && wanted?.isConnected && !box) show(wanted); });

@@ -1,4 +1,4 @@
-// The 3D movements, by exercise id (js/data/exercises.js). An exercise without an entry here keeps its GIF.
+// The 3D movements, by exercise id (js/data/exercises.js). Every exercise needs an entry here (a test checks it).
 // Phase names go through t() in js/i18n.js. p goes 0 → 1 (start → end of the lift). All lengths are metres, all angles degrees.
 import { THREE, V, lerp, dumbbell, bench, rack, station, ropeEnds, grips, backPad, seat, cable, tube, box, pad, steel, frameMat, dark, cyl } from './figure.js';
 import { rad, pair, onBall, SEAT, FEET, wire, legPress, pulldown, part } from './kit.js';

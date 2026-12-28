@@ -32,6 +32,7 @@ export const LOAD = {
   cable_fly: { shoulder: 1, elbow: 1 },
   low_cable_fly: { shoulder: 1, elbow: 1 },
   // back
+  pull_up: { shoulder: 2, elbow: 1, wrist: 1, hand: 2, upper_back: 1 },
   lat_pulldown_vbar: { shoulder: 1, elbow: 1, hand: 1 },
   lat_pulldown_underhand: { shoulder: 1, elbow: 2, wrist: 2, hand: 1 },
   one_arm_pulldown: { shoulder: 1, elbow: 1, hand: 1 },

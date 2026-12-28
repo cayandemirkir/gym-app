@@ -38,9 +38,9 @@ export function bodyMap(cls, label) {
 }
 
 export function muscleLegend(primary = [], secondary = []) {
-  const chip = (m, c) => `<span class="chip ${c}">${MUSCLE_NAMES[m] || m}</span>`;
+  const chip = (m, c) => `<span class="chip ${c}">${t(MUSCLE_NAMES[m] || m)}</span>`;
   return `<div class="legend">
-    ${primary.length ? `<div class="lg-row"><span class="lg-key p"></span><span class="lg-t">Main</span>${primary.map(m => chip(m, 'p')).join('')}</div>` : ''}
-    ${secondary.length ? `<div class="lg-row"><span class="lg-key s"></span><span class="lg-t">Helping</span>${secondary.map(m => chip(m, 's')).join('')}</div>` : ''}
+    ${primary.length ? `<div class="lg-row"><span class="lg-key p"></span><span class="lg-t">${t('mm:Main')}</span>${primary.map(m => chip(m, 'p')).join('')}</div>` : ''}
+    ${secondary.length ? `<div class="lg-row"><span class="lg-key s"></span><span class="lg-t">${t('mm:Helping')}</span>${secondary.map(m => chip(m, 's')).join('')}</div>` : ''}
   </div>`;
 }

@@ -17,7 +17,7 @@ export const TEMPLATES = {
       { id: 'A_chest_main', name: 'Chest press', role: 'main', phase: 1, sets: 3, reps: [8, 12], rest: 120,
         options: ['chest_press_machine', 'db_bench_neutral', 'cable_chest_press', 'incline_chest_press_machine'], alts: ['pec_deck'] },
       { id: 'A_vpull_main', name: 'Vertical pull', role: 'main', phase: 1, sets: 3, reps: [8, 12], rest: 120,
-        options: ['lat_pulldown_vbar', 'one_arm_pulldown', 'lat_pulldown_underhand'], alts: ['reverse_pec_deck'] },
+        options: ['lat_pulldown_vbar', 'one_arm_pulldown', 'lat_pulldown_underhand'], alts: ['pull_up', 'reverse_pec_deck'] },
       { id: 'A_chest_iso', name: 'Chest fly', role: 'acc', phase: 1, sets: 3, reps: [10, 15], rest: 75,
         options: ['pec_deck', 'cable_fly', 'low_cable_fly'] },
       { id: 'A_row', name: 'Row', role: 'acc', phase: 1, sets: 3, reps: [10, 12], rest: 90,
@@ -86,7 +86,7 @@ export const TEMPLATES = {
     slots: [
       { id: 'F1_squat', name: 'Squat pattern', role: 'main', phase: 1, sets: 3, reps: [8, 12], rest: 120, options: ['leg_press', 'hack_squat', 'goblet_squat'] },
       { id: 'F1_chest', name: 'Chest press', role: 'main', phase: 1, sets: 3, reps: [8, 12], rest: 120, options: ['chest_press_machine', 'db_bench_neutral', 'cable_chest_press', 'incline_chest_press_machine'], alts: ['pec_deck'] },
-      { id: 'F1_vpull', name: 'Vertical pull', role: 'main', phase: 1, sets: 3, reps: [8, 12], rest: 120, options: ['lat_pulldown_vbar', 'one_arm_pulldown', 'lat_pulldown_underhand'] },
+      { id: 'F1_vpull', name: 'Vertical pull', role: 'main', phase: 1, sets: 3, reps: [8, 12], rest: 120, options: ['lat_pulldown_vbar', 'one_arm_pulldown', 'lat_pulldown_underhand'], alts: ['pull_up'] },
       { id: 'F1_ham', name: 'Hamstrings', role: 'acc', phase: 1, sets: 3, reps: [10, 12], rest: 90, options: ['seated_leg_curl', 'lying_leg_curl', 'db_rdl'] },
       { id: 'F1_core', name: 'Core', role: 'core', phase: 1 },
       { id: 'F1_lateral', name: 'Side delts', role: 'acc', phase: 2, sets: 3, reps: [12, 15], rest: 60, options: ['cable_lateral', 'db_lateral', 'lateral_machine'] },
@@ -111,7 +111,7 @@ export const TEMPLATES = {
     name: 'Upper body 1', kind: 'A', shoulderPrep: true,
     slots: [
       { id: 'U1_chest', name: 'Chest press', role: 'main', phase: 1, sets: 3, reps: [8, 12], rest: 120, options: ['chest_press_machine', 'db_bench_neutral', 'cable_chest_press', 'incline_chest_press_machine'], alts: ['pec_deck'] },
-      { id: 'U1_vpull', name: 'Vertical pull', role: 'main', phase: 1, sets: 3, reps: [8, 12], rest: 120, options: ['lat_pulldown_vbar', 'one_arm_pulldown', 'lat_pulldown_underhand'] },
+      { id: 'U1_vpull', name: 'Vertical pull', role: 'main', phase: 1, sets: 3, reps: [8, 12], rest: 120, options: ['lat_pulldown_vbar', 'one_arm_pulldown', 'lat_pulldown_underhand'], alts: ['pull_up'] },
       { id: 'U1_row', name: 'Row', role: 'acc', phase: 1, sets: 3, reps: [10, 12], rest: 90, options: ['seated_cable_row', 'row_machine', 'incline_db_row'], alts: ['one_arm_cable_row'] },
       { id: 'U1_lateral', name: 'Side delts', role: 'acc', phase: 1, sets: 3, reps: [12, 15], rest: 60, options: ['cable_lateral', 'db_lateral', 'lateral_machine'] },
       { id: 'U1_triceps', name: 'Triceps', role: 'acc', phase: 1, sets: 3, reps: [10, 12], rest: 75, options: ['rope_pushdown', 'vbar_pushdown', 'triceps_machine', 'db_kickback'] },
@@ -126,7 +126,7 @@ export const TEMPLATES = {
       { id: 'U2_press', name: 'Shoulder press', role: 'main', phase: 1, sets: 3, reps: [8, 12], rest: 120, options: ['shoulder_press_machine', 'landmine_press', 'db_shoulder_press_neutral'] },
       { id: 'U2_row', name: 'Row', role: 'main', phase: 1, sets: 3, reps: [8, 12], rest: 120, options: ['row_machine', 'seated_cable_row', 'incline_db_row'], alts: ['reverse_pec_deck', 'one_arm_cable_row'] },
       { id: 'U2_incline', name: 'Upper chest', role: 'acc', phase: 1, sets: 3, reps: [10, 12], rest: 90, options: ['incline_chest_press_machine', 'incline_db_press_neutral', 'low_cable_fly'], alts: ['pec_deck'] },
-      { id: 'U2_vpull', name: 'Vertical pull', role: 'acc', phase: 1, sets: 3, reps: [10, 12], rest: 90, options: ['one_arm_pulldown', 'lat_pulldown_underhand', 'straight_arm_pulldown'] },
+      { id: 'U2_vpull', name: 'Vertical pull', role: 'acc', phase: 1, sets: 3, reps: [10, 12], rest: 90, options: ['one_arm_pulldown', 'lat_pulldown_underhand', 'straight_arm_pulldown'], alts: ['pull_up'] },
       { id: 'U2_biceps', name: 'Biceps', role: 'acc', phase: 1, sets: 3, reps: [10, 12], rest: 75, options: ['ez_curl', 'db_hammer_curl', 'machine_curl', 'rope_hammer_curl'] },
       { id: 'U2_rear', name: 'Rear delts / rotator cuff', role: 'acc', phase: 2, sets: 3, reps: [12, 15], rest: 60, options: ['face_pull', 'reverse_pec_deck', 'cable_ext_rotation'], alts: ['incline_rear_fly'] },
       { id: 'U2_triceps', name: 'Triceps', role: 'acc', phase: 3, sets: 2, reps: [12, 15], rest: 60, options: ['single_arm_pushdown', 'triceps_machine', 'vbar_pushdown'] },
@@ -162,7 +162,7 @@ export const TEMPLATES = {
   PL: {
     name: 'Pull + Core', kind: 'C', shoulderPrep: true,
     slots: [
-      { id: 'PL_vpull', name: 'Vertical pull', role: 'main', phase: 1, sets: 3, reps: [8, 12], rest: 120, options: ['lat_pulldown_vbar', 'one_arm_pulldown', 'lat_pulldown_underhand'] },
+      { id: 'PL_vpull', name: 'Vertical pull', role: 'main', phase: 1, sets: 3, reps: [8, 12], rest: 120, options: ['lat_pulldown_vbar', 'one_arm_pulldown', 'lat_pulldown_underhand'], alts: ['pull_up'] },
       { id: 'PL_row', name: 'Row', role: 'main', phase: 1, sets: 3, reps: [8, 12], rest: 120, options: ['seated_cable_row', 'row_machine', 'incline_db_row'], alts: ['reverse_pec_deck', 'one_arm_cable_row'] },
       { id: 'PL_rear', name: 'Rear delts / rotator cuff', role: 'acc', phase: 1, sets: 3, reps: [12, 15], rest: 60, options: ['face_pull', 'reverse_pec_deck', 'cable_ext_rotation'], alts: ['incline_rear_fly'] },
       { id: 'PL_biceps', name: 'Biceps', role: 'acc', phase: 1, sets: 3, reps: [10, 12], rest: 75, options: ['rope_hammer_curl', 'ez_curl', 'db_hammer_curl', 'machine_curl'] },

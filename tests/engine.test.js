@@ -367,10 +367,10 @@ test('every exercise in the library has a 3D movement that can be posed from sta
   for (const f of sw.match(/\['stage.js'[^\]]*\]/)[0].match(/[\w.-]+\.(json|js)/g)) assert.ok(existsSync(new URL('../js/3d/' + f, import.meta.url)), f);
 });
 
-test('every 3D movement has a small list preview, and both files use the same cache name', async () => {
+test('every 3D movement has a small moving picture and a still one, and both files use the same cache name', async () => {
   const { readFileSync, existsSync } = await import('node:fs');
-  const { HAS_3D, PREVIEW_CACHE, preview3d } = await import('../js/player3d.js');
-  for (const id of HAS_3D) assert.ok(existsSync(new URL('../' + preview3d(id), import.meta.url)), id);
+  const { HAS_3D, PREVIEW_CACHE, preview3d, still3d } = await import('../js/player3d.js');
+  for (const id of HAS_3D) for (const u of [preview3d(id), still3d(id)]) assert.ok(existsSync(new URL('../' + u, import.meta.url)), u);
   assert.ok(readFileSync(new URL('../sw.js', import.meta.url), 'utf8').includes(`'${PREVIEW_CACHE}'`));
 });
 
@@ -550,6 +550,18 @@ test('add a stretch in the middle, swap it, and a workout saved before stretches
   const back = JSON.parse(JSON.stringify(old)); E.addStretch(back, 'childs_pose', back.items[0].uid);
   assert.deepEqual(lifts(back), old.items); E.finishSession(back, st);
   assert.ok(st.sessions.length === 0 || st.sessions.every(x => x.items));
+});
+
+test('pull-up: only a swap or added choice, and its target follows your own body weight', () => {
+  const st = freshState();
+  for (const k of ['A', 'F1', 'U1', 'U2', 'PL']) assert.ok(E.buildSession(k, st).items.every(i => i.exId !== 'pull_up'), k);
+  const a = E.buildSession('A', st); const down = a.items.find(i => i.exId.includes('pulldown'));
+  assert.ok(E.alternatives(down, st).includes('pull_up'));
+  const it = E.swapItem(down, 'pull_up', st); assert.equal(it.target.w, ''); assert.equal(it.target.r, 5);
+  const log = (w, r) => st.sessions.push({ id: 'p' + st.sessions.length, date: new Date(Date.now() - (9 - st.sessions.length) * 86400000).toISOString(), template: 'A', status: 'done', items: [{ ...it, sets: [1, 2, 3].map(() => ({ w, r, done: true })) }] });
+  log('', 3); assert.equal(E.strengthTarget('pull_up', [8, 12], 'main', st).r, 4); // 3 reps → aim for 4, not for the bottom of the range
+  log('', 12); assert.equal(E.strengthTarget('pull_up', [8, 12], 'main', st).w, '');
+  log('', 12); assert.equal(E.strengthTarget('pull_up', [8, 12], 'main', st).w, 2.5); // twice at the top → a little extra weight
 });
 
 // Made-up numbers only: the repo is public.

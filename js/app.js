@@ -1,13 +1,12 @@
 import { db } from './db.js';
-import { EX, EXERCISES, GROUPS, imgUrls, gifUrl, gifBackupUrl } from './data/exercises.js';
+import { EX, EXERCISES, GROUPS, BODYWEIGHT } from './data/exercises.js';
 import { TEMPLATES, ROTATION, CORE_SKILLS, CORE_ORDER, CORE_EXTRAS, SHOULDER_PREP, WARMUP_MACHINES, STRETCHES, FOCUS_AREAS, DURATIONS } from './data/program.js';
 import * as E from './engine.js';
 import { AREAS } from './data/joints.js';
 import * as B from './body.js';
 import * as F from './focus.js';
 import { muscleMap, muscleLegend, bodyMap, MUSCLE_NAMES } from './musclemap.js';
-import { hydrate } from './gifplayer.js';
-import { HAS_3D, use3d, preview3d, savePreviews, hydrate3d, toggle3d } from './player3d.js';
+import { HAS_3D, use3d, preview3d, still3d, savePreviews, hydrate3d } from './player3d.js';
 import { THEMES, FONTS, applyLook } from './theme.js';
 import { lineChart } from './chart.js';
 import { t, tDyn, setLang, LANGS, locale } from './i18n.js';
@@ -100,32 +99,19 @@ async function syncWake() {
 document.addEventListener('visibilitychange', syncWake);
 
 // ───────── shared bits ─────────
-// Large animations are decoded and played smoothly on a canvas (gifplayer.js); the <img> is the fallback.
-// If the GIF can't load, try the backup host, then the 2-photo animation.
-function anim(exId, cls = '', old = false, mirror = false) {
-  const gif = gifUrl(EX[exId]);
-  // Exercises with a 3D movement: player3d.js puts the figure on top; the GIF (or photo) shows until it is ready, or if 3D can't run.
-  if (cls.includes('large') && use3d(exId)) {
-    const still = gif || imgUrls(EX[exId])[0]; // some exercises have photos only
-    return `<div class="anim gif v3d ${cls}" data-move="${exId}"${mirror ? ' data-mirror="1"' : ''}>${still ? `<img src="${still}" alt=""${gif ? ' crossorigin="anonymous"' : ''} onerror="this.remove()">` : ''}</div>`;
-  }
-  const small = !old && !cls.includes('large') && preview3d(exId);
-  if (small) return `<div class="anim gif p3d ${cls}"><img src="${small}" alt="" loading="lazy" decoding="async" onerror="window.__previewErr(this,'${exId}','${cls}')"></div>`;
-  if (!gif) return photoAnim(exId, cls);
-  const smooth = cls.includes('large') ? ` data-gif="${gif}"` : '';
-  return `<div class="anim gif ${cls}"${smooth}><img src="${gif}" alt="" loading="lazy" crossorigin="anonymous" onerror="window.__animErr(this,'${exId}','${cls}')"></div>`;
+// Every exercise picture is the 3D figure: the large box holds the live figure (player3d.js), small ones a ready-made picture.
+/** cls 'large': the live 3D figure, with a still picture until it is ready (or if 3D can't run). 'thumb' | 'mini': small moving picture. */
+function anim(exId, cls = '', mirror = false) {
+  const large = cls.includes('large');
+  if (!HAS_3D.has(exId)) return noPicture(exId, cls);
+  if (!large) return picture(exId, cls, preview3d(exId));
+  return `<div class="anim v3d ${cls} ${mirror ? 'flip' : ''}" data-move="${exId}"${mirror ? ' data-mirror="1"' : ''}><img src="${still3d(exId)}" alt="" onerror="this.remove()"></div>`;
 }
-window.__previewErr = (img, exId, cls) => { img.parentNode.outerHTML = anim(exId, cls, true); }; // picture missing: old animation
-window.__animErr = (img, exId, cls) => {
-  const backup = gifBackupUrl(EX[exId]);
-  if (backup && !img.dataset.backup) { img.dataset.backup = '1'; img.removeAttribute('crossorigin'); img.src = backup; return; }
-  img.parentNode.outerHTML = photoAnim(exId, cls);
-};
-function photoAnim(exId, cls = '') {
-  const urls = imgUrls(EX[exId]);
-  if (!urls.length) return `<div class="anim noimg ${cls}">${muscleMap(EX[exId]?.pm, EX[exId]?.sm)}</div>`;
-  return `<div class="anim ${cls}"><img src="${urls[0]}" alt="" loading="lazy" onerror="this.parentNode.classList.add('noimg')"><img src="${urls[1]}" alt="" loading="lazy" onerror="this.remove()"></div>`;
-}
+/** Small picture that stands still. A tap on it should open the large moving one: data-action="info". */
+const still = (exId, cls = 'thumb') => (HAS_3D.has(exId) ? picture(exId, cls, still3d(exId)) : noPicture(exId, cls));
+const picture = (exId, cls, src) => `<div class="anim p3d ${cls}"><img src="${src}" alt="" loading="lazy" decoding="async" onerror="window.__noPicture(this,'${exId}','${cls}')"></div>`;
+const noPicture = (exId, cls) => `<div class="anim noimg ${cls}">${muscleMap(EX[exId]?.pm, EX[exId]?.sm)}</div>`;
+window.__noPicture = (img, exId, cls) => { img.parentNode.outerHTML = noPicture(exId, cls); }; // offline and not stored yet: the muscles instead
 function safety(ex) {
   const out = [];
   if (ex.wrist === 0) out.push(`<span class="tag ok">${t('Wrist-free')}</span>`);
@@ -186,7 +172,7 @@ function renderToday() {
       <div class="hero-title">${tplName(next)}</div>
       <div class="hero-meta">${t('{n} exercises', { n: big.length })} · ${t('{n} sets', { n: sets })}${nStretch ? ` · ${t('{n} stretches', { n: nStretch })}` : ''} · ~${E.durationOf(state)} ${t('min')}</div></div>
       <div class="hero-map">${tplMap(preview)}</div></div>
-    <div class="hero-moves">${big.slice(0, 4).map(it => anim(it.exId, 'mini')).join('')}${big.length > 4 ? `<span class="more-n">+${big.length - 4}</span>` : ''}</div>
+    <div class="hero-moves">${big.slice(0, 4).map(it => `<button data-action="info" data-v="${it.exId}" aria-label="${esc(exName(it.exId))}">${still(it.exId, 'mini')}</button>`).join('')}${big.length > 4 ? `<button class="more-n" data-action="see-plan" aria-label="${t("Today's plan")}">+${big.length - 4}</button>` : ''}</div>
     <button class="btn big" data-action="start" data-v="${next}">▶ ${t('Start workout')}</button>
     <div class="dur"><span class="muted small">${t('Duration')}</span><div class="seg sm">${DURATIONS.map(m => `<button class="${E.durationOf(state) === m ? 'on' : ''}" data-action="duration" data-v="${m}">${m === 60 ? '1 ' + t('h') : m + ' ' + t('min')}</button>`).join('')}</div></div>
   </section>
@@ -198,12 +184,12 @@ function renderToday() {
     <div><b>🔥 ${wk.streak}</b><span>${t('week streak')}</span></div>
     <div><b>${d.length}</b><span>${t('sessions')}</span></div>
   </section>
-  <section class="card today-plan">
+  <section class="card today-plan" id="today-plan">
     <h3>${t("Today's plan")}</h3>
     <ul class="plan">
-      <li>${anim(preview.warmup.exId, 'mini')}<div class="ex-title"><div class="ex-name">${t('Warm-up')}</div><div class="ex-sub">${exName(preview.warmup.exId).split(' (')[0]} · 5–10 ${t('min')}${TEMPLATES[next].shoulderPrep ? ' + ' + t('shoulder prep') : ''}</div></div></li>
-      ${preview.items.map(it => `<li class="${it.block}">${anim(it.exId, 'mini')}<div class="ex-title"><div class="ex-name">${exName(it.exId)}</div>
-        <div class="ex-sub">${E.isStretch(it) ? `<span class="blk stretch">${blockName(it.block)}</span> ` : it.block === 'finisher' ? `<span class="blk">${t('Finisher')}</span> ` : it.block === 'core' ? `<span class="blk core">${t('Core')}</span> ` : ''}${amount(it)}</div></div></li>`).join('')}
+      <li data-action="info" data-v="${preview.warmup.exId}" role="button" tabindex="0">${still(preview.warmup.exId, 'mini')}<div class="ex-title"><div class="ex-name">${t('Warm-up')}</div><div class="ex-sub">${exName(preview.warmup.exId).split(' (')[0]} · 5–10 ${t('min')}${TEMPLATES[next].shoulderPrep ? ' + ' + t('shoulder prep') : ''}</div></div><span class="chev">›</span></li>
+      ${preview.items.map(it => `<li class="${it.block}" data-action="info" data-v="${it.exId}" role="button" tabindex="0">${still(it.exId, 'mini')}<div class="ex-title"><div class="ex-name">${exName(it.exId)}</div>
+        <div class="ex-sub">${E.isStretch(it) ? `<span class="blk stretch">${blockName(it.block)}</span> ` : it.block === 'finisher' ? `<span class="blk">${t('Finisher')}</span> ` : it.block === 'core' ? `<span class="blk core">${t('Core')}</span> ` : ''}${amount(it)}</div></div><span class="chev">›</span></li>`).join('')}
     </ul>
   </section>`;
 }
@@ -286,7 +272,7 @@ function sessionParts(s) {
   } else if (set) {
     const step = (f, label, val) => `<div class="fx-step"><label>${label}</label><input type="number" inputmode="${f === 'w' ? 'decimal' : 'numeric'}" ${f === 'w' ? 'step="0.25"' : ''} class="num" data-field="${f}" data-uid="${it.uid}" data-i="${i}" value="${val}" placeholder="–" aria-label="${label}">
       <div><button class="btn ghost" data-action="step" data-f="${f}" data-uid="${it.uid}" data-i="${i}" data-v="-1" aria-label="${label} −">−</button><button class="btn ghost" data-action="step" data-f="${f}" data-uid="${it.uid}" data-i="${i}" data-v="1" aria-label="${label} +">+</button></div></div>`;
-    work = `<div class="fx-steps">${hasWeight(it) ? step('w', 'kg', set.w) : ''}${step('r', it.unit === 'sec' ? t('sec') : t('reps'), set.r)}</div>`;
+    work = `<div class="fx-steps">${hasWeight(it) ? step('w', BODYWEIGHT.has(it.exId) ? t('extra kg') : 'kg', set.w) : ''}${step('r', it.unit === 'sec' ? t('sec') : t('reps'), set.r)}</div>`;
     const tick = (cls, label) => `<button class="btn ${cls}" data-action="set-done" data-uid="${it.uid}" data-i="${i}">${label}</button>`;
     if (set.done) dock = tick('ghost', t('Undo set')) + `<button class="btn big" data-action="pick-end">${t('OK')}</button>`;
     else if (it.unit === 'sec' && i === it.sets.findIndex(x => !x.done)) dock = tick('ghost', t('No timer ✓')) + `<button class="btn big" data-action="hold-start" data-uid="${it.uid}">▶ ${t('Start')}</button>`;
@@ -361,7 +347,6 @@ function moreSheet(s) {
       ${b('info', t('How-to'))}${b('swap', t('Swap'))}
       ${it.block === 'core' && !it.easy && it.coreLevel > 1 ? b('easy', t('Easy day')) : ''}
       ${E.mateOf(s, it) ? b('ss-off', t('Undo superset')) : !isDone(it) && !E.isStretch(it) && s.items.length > 1 ? b('superset', t('Make a superset')) : ''}
-      ${HAS_3D.has(it.exId) ? b('toggle-3d', use3d(it.exId) ? t('Old animation') : t('3D view')) : ''}
       ${b('ex', t('Full page, history & setup notes ›'))}</div>` : ''}
     <h3 class="block-h">${t('Workout')}</h3><div class="menu">${b('finish', t('Finish workout'))}${b('discard', t('Discard workout'), 'danger')}</div>`;
 }
@@ -469,18 +454,16 @@ function holdOverlay() {
     <div class="actions stack"><button class="btn" data-action="hold-stop">${t('Stop & log')}</button><button class="btn ghost" data-action="hold-cancel">${t('Cancel')}</button></div></div>`;
 }
 
-/** Small button to change between the 3D figure and the old animation. */
-const switch3d = (exId) => (HAS_3D.has(exId) ? `<button class="v3-switch" data-action="toggle-3d">${use3d(exId) ? t('Old animation') : t('3D view')}</button>` : '');
 // On the 3D figure a sideways swipe turns the figure, so there the muscle page opens with a tap.
 const dotText = (on, is3d) => (is3d ? (on ? t('‹ 3D view') : t('Muscles ›')) : on ? t('Muscles') : t('Swipe for muscles ›'));
-/** Animation and muscle map side by side: swipe left to see the muscles. */
+/** 3D figure and muscle map side by side: swipe left to see the muscles. */
 function swipeMedia(exId, key, mirror = false) {
   const ex = EX[exId]; const on = view.slide[key] || 0;
   return `<div class="swipe" data-swipe="${key}">
-    <div class="slide">${anim(exId, 'large', false, mirror)}</div>
+    <div class="slide">${anim(exId, 'large', mirror)}</div>
     <div class="slide muscles">${muscleMap(ex.pm, ex.sm)}${muscleLegend(ex.pm, ex.sm)}</div>
   </div>
-  <div class="swipe-dots" data-dots="${key}" ${use3d(exId) ? 'data-is3d="1"' : ''}><span class="${on ? '' : 'on'}"></span><span class="${on ? 'on' : ''}"></span><em data-action="slide" data-v="${key}">${dotText(on, use3d(exId))}</em>${switch3d(exId)}</div>`;
+  <div class="swipe-dots" data-dots="${key}" ${use3d(exId) ? 'data-is3d="1"' : ''}><span class="${on ? '' : 'on'}"></span><span class="${on ? 'on' : ''}"></span><em data-action="slide" data-v="${key}">${dotText(on, use3d(exId))}</em></div>`;
 }
 
 // Things to compare the total weight you moved with (kg).
@@ -830,7 +813,6 @@ function renderExercise(id) {
   <h1 class="pad">${ex.name}</h1>
   <div class="pad muted">${ex.equip} · ${t(ex.group)}</div>
   ${anim(id, 'large')}
-  ${HAS_3D.has(id) ? `<div class="swipe-dots">${switch3d(id)}</div>` : ''}
   <section class="card"><h3>${ex.group === 'Stretch' ? t('Muscles stretched') : t('Muscles worked')}</h3>${muscleMap(ex.pm, ex.sm)}${muscleLegend(ex.pm, ex.sm)}</section>
   <section class="card"><h3>${t('How to')}</h3><div class="tags">${safety(ex)}</div><ul class="tips">${ex.tips.map(x => `<li>${esc(x)}</li>`).join('')}</ul></section>
   <section class="card"><h3>${t('My notes')} ${infoBtn('notes')}</h3>
@@ -842,9 +824,7 @@ function renderExercise(id) {
 
 // ───────── CORE / FOCUS AREA ─────────
 // One tab for every focus area: today's mix (3 moves), your progress, and all moves as pictures. Explanations are on the page of a move.
-/** A still picture of a move: the first frame of its small moving picture. */
-const pic = (id) => { const src = preview3d(id); return `<span class="pic">${src ? `<div class="anim gif p3d tile"><img src="${src}" alt="" loading="lazy" decoding="async" onload="window.__freeze(this)" onerror="window.__previewErr(this,'${id}','tile')"></div>` : anim(id, 'tile')}</span>`; };
-window.__freeze = (img) => { const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight; c.getContext('2d').drawImage(img, 0, 0); img.replaceWith(c); };
+const pic = (id) => `<span class="pic">${still(id, 'tile')}</span>`;
 const MIX_ROLE = { up: 'Get better', back: "It's been a while", again: 'Once more', new: 'New for you' };
 const MIX_KEY = 'gym-mix'; // today's mix, so it stays the same all day. Only a suggestion, so it isn't kept with the workout data.
 function todayMix(shuffle = false) {
@@ -1034,7 +1014,7 @@ function renderMore() {
     <label class="btn ghost">${t('Import backup')}<input type="file" accept="application/json,.json" data-field="import" hidden></label>${infoBtn('backup')}</div>
     <p class="muted small" id="persist"></p>
     <h4 class="set-h">${t('Danger zone')}</h4><button class="btn danger" data-action="reset">${t('Erase all data')}</button>`)}
-  <p class="muted small center credits">${t('Animations: ExerciseDB media © Gym visual (gymvisual.com) · Photos: free-exercise-db (public domain) · Anatomy map: react-body-highlighter (MIT, © 2020 GV79) · Fonts: OFL.')}</p>`;
+  <p class="muted small center credits">${t('3D figure: MakeHuman (CC0) · three.js (MIT) · Anatomy map: react-body-highlighter (MIT, © 2020 GV79) · Fonts: OFL.')}</p>`;
 }
 /** Kind of workout → colour class (A teal/orange, B legs, C violet). */
 const kindOf = (k) => (TEMPLATES[k]?.kind || k);
@@ -1110,8 +1090,10 @@ function renderSheet() {
     body = `<h2>${title}</h2><div class="tip-body">${html}</div><button class="btn ghost" data-action="close-sheet">${t('OK')}</button>`;
   } else if (sh.type === 'info') {
     const ex = EX[sh.id];
-    body = `<h2>${ex.name}</h2>${anim(sh.id, 'large')}${muscleMap(ex.pm, ex.sm)}${muscleLegend(ex.pm, ex.sm)}<div class="tags">${safety(ex)}</div><ul class="tips">${ex.tips.map(x => `<li>${esc(x)}</li>`).join('')}</ul>
-      <button class="btn ghost" data-action="ex" data-v="${sh.id}">${t('Full page, history & setup notes ›')}</button>`;
+    body = `<div class="info-sheet"><h2>${ex.name}</h2><div class="muted small">${ex.equip} · ${t(ex.group)}</div>${anim(sh.id, 'large')}
+      <h3>${ex.group === 'Stretch' ? t('Muscles stretched') : t('Muscles worked')}</h3><div class="info-m">${muscleMap(ex.pm, ex.sm)}${muscleLegend(ex.pm, ex.sm)}</div>
+      <h3>${t('How to')}</h3><div class="tags">${safety(ex)}</div><ul class="tips">${ex.tips.map(x => `<li>${esc(x)}</li>`).join('')}</ul>
+      <button class="btn ghost" data-action="ex" data-v="${sh.id}">${t('Full page, history & setup notes ›')}</button></div>`;
   } else if (sh.type === 'swap') {
     const a = E.active(state); const it = a.items.find(i => i.uid === sh.uid);
     const alts = E.alternatives(it, state);
@@ -1213,7 +1195,6 @@ function render() {
   if (view.tab === 'more' && !view.detail) showPersist();
   $app.querySelectorAll('[data-swipe]').forEach(el => { if (view.slide[el.dataset.swipe] && !el.scrollLeft) el.scrollLeft = el.scrollWidth; });
   { const dp = $app.querySelector('.done-pages'); if (dp && view.sumPage && !dp.scrollLeft) dp.scrollLeft = dp.clientWidth * view.sumPage; }
-  hydrate($app);
   hydrate3d($app);
   tickRest();
   syncWake();
@@ -1383,7 +1364,6 @@ const actions = {
   // Back returns to the same place in the list.
   back: () => { view.detail = view.prevDetail || null; view.prevDetail = null; const y = view.scrolls.pop() || 0; requestAnimationFrame(() => window.scrollTo(0, y)); },
   slide: (key) => { const el = document.querySelector(`[data-swipe="${key}"]`); if (el) el.scrollTo({ left: view.slide[key] ? 0 : el.scrollWidth, behavior: 'smooth' }); },
-  'toggle-3d': () => toggle3d(),
   tip: (v) => { view.sheet = { type: 'tip', k: v }; },
   start: async (v) => {
     const sess = E.buildSession(v, state);
@@ -1554,6 +1534,7 @@ const actions = {
     const last = it.sets.length - 1;
     confirmSheet(t('Remove set {n}?', { n: last + 1 }), t('You already finished this set: {x}.', { x: setText(it, it.sets[last]) }), t('Remove'), () => drop(last), true);
   },
+  'see-plan': () => document.getElementById('today-plan')?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
   info: (v) => { view.sheet = { type: 'info', id: v }; },
   swap: (_, el) => { view.sheet = { type: 'swap', uid: el.dataset.uid }; },
   'do-swap': (v) => {

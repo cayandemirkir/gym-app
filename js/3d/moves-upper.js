@@ -8,6 +8,7 @@ const one = (g) => { const d = dumbbell(); g.add(d); return (f) => { d.position.
 const arc = (o, az, el, r) => [o[0] + r * cos(el) * cos(az), o[1] + r * sin(el), o[2] + r * cos(el) * sin(az)];
 const STAND = { at: [.14, .085, 0], yaw: 8 }, SPLIT = { leg: { at: [.13, .085, .26], yaw: 5 }, legR: { ...onBall(.13, -.18, 26), yaw: 8 } };
 const HANG = { u: [.16, -1, 0], f: [.06, -1, .16], axis: [0, 0, -1], pole: [0, 0, -1], curl: .45 };
+const BAR = [2.24, .1]; // pull-up bar: height and depth
 /** Two cable stations, left and right. */
 const twin = (g, x, z, turn, y) => { const s = [stationAt(g, x, z, turn, y), stationAt(g, -x, z, -turn, y)], h = dHandles(g); return (rest) => (f) => s.forEach((k, i) => k.pull(h(f, i, k.at), rest)); };
 const INC = [1.652, -.417], IR = .774; // incline press: axle and length of the lever
@@ -22,6 +23,16 @@ function elbowMachine(g, z, cross) {
 }
 
 export const UPPER = {
+  pull_up: {
+    cam: [32, 5, 5.3, 1.3], back: 180, side: 90, tempo: [1.5, .5, 2.4, .5], phases: ['Pull your chin over the bar', 'Lower it slowly'],
+    build(g) {
+      const m = frameMat(), [y, z] = BAR, b = cyl(.016, 1.3, steel()); b.rotation.z = Math.PI / 2; b.position.set(0, y, z); g.add(b, tube([-.62, y, -.62], [.62, y, -.62], .055, m), tube([-.62, .03, -.62], [.62, .03, -.62], .06, m));
+      for (const x of [-.62, .62]) g.add(tube([x, .03, -.62], [x, y + .03, -.62], .065, m), tube([x, y, -.62], [x, y, z + .03], .055, m), tube([x, y - .42, -.62], [x, y - .02, -.2], .04, m), tube([x, .03, -1], [x, .03, .3], .065, m));
+      return () => {};
+    },
+    // palms away, hands a little wider than the shoulders; shoulders down first, elbows to the sides, body straight, ankles crossed
+    pose: (p) => ({ hip: [0, L(1.108, 1.685, p), L(.02, -.045, p) - .14 * p * (1 - p)], tilt: L(0, -8, p), flex: L(0, -6, p), head: L(0, -8, p), arm: { up: L(16, -3, p), at: [.27, ...BAR], axis: [1, 0, 0], pole: [1, L(-.3, -1, p), L(.2, .1, p)] }, leg: { hip: 0, knee: 54, in: -19, ankle: 30 }, legR: { hip: 2, knee: 76, in: -19, ankle: 30 } }),
+  },
   // ── chest ──
   cable_chest_press: {
     cam: [40, 8, 4.3, 1.02, 0], side: 64, tempo: [1.3, .4, 2.2, .3], phases: ['Press forward', 'Return slowly'],
