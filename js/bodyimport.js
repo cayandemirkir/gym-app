@@ -29,7 +29,7 @@ function takeDate(line) {
 
 // First match wins, so the special names come before the general ones. null = a line to leave out.
 const LABELS = [
-  [/goal|target|ideal|change|hedef|değişim|subcutaneous|deri altı|segment|\b(left|right|trunk|arms?|legs?)\b|sağ |sol |gövde/, null],
+  [/goal|target|ideal|change|hedef|değişim|subcutaneous|deri altı|segment|\b(left|right|trunk|torso|arms?|legs?|ratio)\b|sağ |sol |gövde/, null],
   [/visceral.*(area|mass)|(iç|viseral).*(alan|kütle)/, null],
   [/visceral|iç yağ|viseral/, 'visceral'],
   [/fat[- ]free|lean (body|muscle)|lean mass|yağsız/, 'lean'],
@@ -38,7 +38,7 @@ const LABELS = [
   [/body water|vücut suyu|toplam su/, 'water'],
   [/bio(logical)? ?age|body age|metabolic age|biyolojik yaş|vücut yaşı|metabolik yaş/, 'bioAge'],
   [/waist (circumference|size)|^\W*waist|bel çevresi/, 'waist'],
-  [/^\W*(body |total )?weight(?!\p{L})|^\W*(vücut )?ağırlı[kğ]|^\W*kilo(?!\p{L})/u, 'weight'],
+  [/^\W*(total )?(body )?weight(?!\p{L})|^\W*(vücut )?ağırlı[kğ]|^\W*kilo(?!\p{L})/u, 'weight'],
 ];
 const NUMBER = /(?<![\d.,])(\d{1,3}(?:[.,]\d+)?)\s*(kg|kilogram|lbs?|pounds?|%|cm|in\b|l\b|litres?|liters?|litre)?/;
 const RANGE = { weight: [25, 350], fat: [2, 75], fatKg: [1, 250], muscle: [5, 150], lean: [15, 200], water: [10, 120], visceral: [0.1, 60], bioAge: [5, 120], waist: [35, 250] };
@@ -55,31 +55,108 @@ function reading(key, label, m) {
   if (/^(lb|pound)/.test(u)) n *= 0.45359237;
   if (u === 'in') n *= 2.54;
   const [lo, hi] = RANGE[k];
+  if (n > hi && /^\d{3}$/.test(m[1]) && n / 10 >= lo && n / 10 <= hi) n /= 10; // a picture can lose the dot: 251 % is 25.1 %
   return n >= lo && n <= hi ? [k, round1(n)] : null;
 }
 
+/** Parts of the weight cannot be heavier than the weight itself: then the dot was lost (173 kg is 17.3 kg). */
+function fixDots(v) {
+  if (v.weight) for (const k of ['fatKg', 'lean', 'muscle', 'water']) if (v[k] >= v.weight) { if (v[k] / 10 < v.weight) v[k] = round1(v[k] / 10); else delete v[k]; }
+  return v;
+}
+/** Do the numbers fit together? Weight = fat + the rest, and the fat share fits the fat mass. */
+export function addsUp({ weight, fat, fatKg, lean }) {
+  if (weight && fatKg && lean && Math.abs(weight - fatKg - lean) > 1.5) return false;
+  return !(weight && fat && fatKg && Math.abs(fat - fatKg / weight * 100) > 1.5);
+}
+
+// Text copied from a photo often lists all names first and all values after them.
+const VALUE_LINE = /^[^\p{L}\d]*\d[\d.,]*\s*(kg|lbs?|%|cm2?|cm²|l|kcal|kj|years?|yıl|yaş)?\s*(\(\p{L}[^)]*\)?)?[^\p{L}\d]*$/u;
+const STATUS_LINE = /^\W*(optimal|high|low|under|over|balanced|normal|very high|very low|yüksek|düşük)\W*$/;
+
 /**
- * Reads values from copied text, such as "Body Fat % 20.5" or "Kilo: 70,5 kg". The number may stand on the line below its name.
- * A date on the same line belongs to that value, a date on its own line to all the others. No date = today.
+ * Reads values from copied text, such as "Body Fat % 20.5" or "Kilo: 70,5 kg". The number may stand on the line below its name,
+ * or in a list of values below a list of names (only when both lists are equally long).
+ * A date on the same line belongs to that value, a date on its own line to all the others. No date = the day given as fallback.
  */
-export function parseBodyText(text, today) {
-  const days = {}; const loose = {}; let shared = null; let wait = null;
+export function parseBodyText(text, today, fallback = today) {
+  const days = {}; const loose = {}; let shared = null; let names = []; let values = [];
+  const save = (key, line, m, d) => { const got = key && reading(key, line, m); if (got) (d ? (days[d] ||= {}) : loose)[got[0]] ??= got[1]; };
+  const flush = () => {
+    if (names.length === values.length) names.forEach((x, i) => save(x.key, x.line, values[i].m, values[i].d));
+    names = []; values = [];
+  };
   for (const raw of String(text || '').split(/\r?\n/)) {
     if (!raw.trim()) continue;
     // Turkish İ becomes i + a dot mark in lower case; the mark is dropped.
     const found = takeDate(raw.toLowerCase().replace(/\u0307/g, '').replace(/[\u00a0\u202f]/g, ' '));
     const d = found.d && found.d <= today ? found.d : null; const line = found.rest;
-    const label = LABELS.find(([re]) => re.test(line));
-    const m = line.match(NUMBER); let got = null;
-    if (label) { wait = null; if (label[1]) { if (m) got = reading(label[1], line, m); else wait = { key: label[1], line }; } }
-    else if (m && wait && !/\p{L}{3}/u.test(line.replace(m[0], ''))) { got = reading(wait.key, wait.line, m); wait = null; }
-    else { if (d && !m) shared ||= d; wait = null; }
-    if (!got) continue;
-    const to = d ? (days[d] ||= {}) : loose;
-    to[got[0]] ??= got[1];
+    if (STATUS_LINE.test(line)) continue;
+    const label = LABELS.find(([re]) => re.test(line)); const m = line.match(NUMBER);
+    if (VALUE_LINE.test(line)) { if (names.length) values.push({ m: m || ['', 'x'], d }); else if (d) shared ||= d; continue; } // 1486 kcal has no fitting number but keeps its place
+    if (values.length) flush();
+    if (label && m) { names = []; save(label[1], line, m, d); continue; }
+    if (d) { shared ||= d; names = []; continue; }
+    if (m || !/\p{L}{3}/u.test(line)) { if (m) names = []; continue; }
+    if (!label && raw.trim() === raw.trim().toLocaleUpperCase('en')) { names = []; continue; } // a heading, such as SUMMARY
+    names.push({ key: label?.[1], line });
   }
-  if (Object.keys(loose).length) { const d = shared || today; days[d] = { ...loose, ...days[d] }; }
+  flush();
+  if (Object.keys(loose).length) { const d = shared || fallback; days[d] = { ...loose, ...days[d] }; }
+  for (const d in days) fixDots(days[d]);
   return toRows(days);
+}
+
+// ───────── pictures ─────────
+/** The date of a scan, from its text, or null. */
+export function scanDate(text, today) {
+  for (const l of text.split('\n')) { const { d } = takeDate(l.toLowerCase()); if (d && d <= today) return d; }
+  return null;
+}
+/** Several screenshots of the same scan: only one of them shows the date, the others get the same one. */
+export function parseScans(texts, today) {
+  const dates = texts.map(x => scanDate(x, today)); const days = {};
+  texts.forEach((x, i) => {
+    const d = dates[i] || dates.slice(0, i).reverse().find(Boolean) || dates.find(Boolean) || today;
+    for (const { d: day, ...v } of parseBodyText(x, today, d)) days[day] = { ...v, ...days[day] };
+  });
+  for (const d in days) fixDots(days[d]);
+  return { rows: toRows(days), dated: dates.some(Boolean) };
+}
+
+/** Dark letters on white read best. At most 1200 px wide, as sharp as an iPhone screenshot. */
+async function toInk(file) {
+  const url = URL.createObjectURL(file); const im = new Image(); im.src = url;
+  try { await im.decode(); } finally { URL.revokeObjectURL(url); }
+  const k = Math.min(1, 1200 / im.naturalWidth); const c = document.createElement('canvas');
+  c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k);
+  const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0, c.width, c.height);
+  const img = x.getImageData(0, 0, c.width, c.height); const p = img.data; let sum = 0;
+  for (let i = 0; i < p.length; i += 4) sum += p[i] + p[i + 1] + p[i + 2];
+  const dark = sum / (p.length / 4 * 3) < 128;
+  for (let i = 0; i < p.length; i += 4) p[i] = p[i + 1] = p[i + 2] = dark ? 255 - Math.max(p[i], p[i + 1], p[i + 2]) : Math.min(p[i], p[i + 1], p[i + 2]);
+  x.putImageData(img, 0, 0); return c;
+}
+/** Evolt shows the neighbouring scans' dates beside the chosen one: of several dates on a line, the one nearest the middle counts. */
+function lineText(line, width) {
+  const w = line.words; const dates = [];
+  for (let i = 0; i + 2 < w.length; i++) { const text = w.slice(i, i + 3).map(x => x.text).join(' '); if (takeDate(text.toLowerCase()).d) dates.push({ text, off: Math.abs((w[i].bbox.x0 + w[i + 2].bbox.x1 - width) / 2) }); }
+  return dates.length > 1 ? dates.sort((a, b) => a.off - b.off)[0].text : line.text.trim();
+}
+/** Reads screenshots on the phone itself (js/ocr, about 7 MB, loaded the first time). onProgress gets 0…1. */
+export async function readScans(files, today, onProgress = () => {}) {
+  const { default: T } = await import('./ocr/tesseract.js'); const at = (f) => new URL('./ocr/' + f, import.meta.url).href;
+  let n = 0;
+  const worker = await T.createWorker('eng', 1, { workerPath: at('worker.js'), corePath: at('core.js'), langPath: at('').replace(/\/$/, ''), workerBlobURL: false, cacheMethod: 'none',
+    logger: (m) => { if (m.status === 'recognizing text') onProgress((n + m.progress) / files.length); } });
+  try {
+    await worker.setParameters({ tessedit_pageseg_mode: '6' }); const texts = [];
+    for (const f of files) {
+      const c = await toInk(f); const { data } = await worker.recognize(c, {}, { blocks: true, text: false });
+      texts.push((data.blocks || []).flatMap(b => b.paragraphs).flatMap(p => p.lines).map(l => lineText(l, c.width)).join('\n')); n++;
+    }
+    return parseScans(texts, today);
+  } finally { worker.terminate(); }
 }
 
 // ───────── Apple Health export ─────────

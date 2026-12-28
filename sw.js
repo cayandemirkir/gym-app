@@ -1,9 +1,10 @@
 // Service worker: makes the app work offline in the gym.
 // It only caches app files and images. Your workout data lives in IndexedDB and is never touched here.
 // Bump VERSION whenever you change app files so phones pick up the update.
-const VERSION = 'v37';
+const VERSION = 'v38';
 const APP = 'gym-app-' + VERSION;
 const PREVIEW = 'gym-preview-v1'; // ready-made 3D pictures (img/moves and img/moves/still), stored by js/player3d.js. Same name there; change both when a picture changes
+const OCR = 'gym-ocr-v1'; // reads screenshots of body scans (js/ocr, ~7 MB), stored the first time it is used. New files there need a new name
 const FILES = [
   './', './index.html', './manifest.webmanifest', './css/app.css',
   './js/app.js', './js/db.js', './js/engine.js', './js/body.js', './js/focus.js', './js/progress.js', './js/coach.js', './js/target.js', './js/bodyimport.js', './js/musclemap.js', './js/chart.js', './js/player3d.js', './js/theme.js', './js/i18n.js', './js/sound.js',
@@ -20,15 +21,16 @@ self.addEventListener('install', (e) => {
 });
 
 self.addEventListener('activate', (e) => {
-  e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== APP && k !== PREVIEW).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== APP && k !== PREVIEW && k !== OCR).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
 
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET') return;
-  // Small list pictures: cache-first, so long lists open at once.
-  if (url.origin === location.origin && url.pathname.includes('/img/moves/')) {
-    e.respondWith(caches.open(PREVIEW).then(async c => {
+  // Small list pictures and the big text reader: cache-first, so they open at once.
+  const own = url.origin === location.origin && (url.pathname.includes('/img/moves/') ? PREVIEW : url.pathname.includes('/js/ocr/') ? OCR : null);
+  if (own) {
+    e.respondWith(caches.open(own).then(async c => {
       const hit = await c.match(e.request); if (hit) return hit;
       try { const res = await fetch(e.request); if (res.ok) c.put(e.request, res.clone()).catch(() => {}); return res; }
       catch (_) { return new Response('', { status: 404 }); }

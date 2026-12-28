@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as E from '../js/engine.js';
 import * as B from '../js/body.js';
-import { parseBodyText, healthReader, readHealthFile } from '../js/bodyimport.js';
+import { parseBodyText, parseScans, addsUp, healthReader, readHealthFile } from '../js/bodyimport.js';
 import { deflateRawSync } from 'node:zlib';
 import * as F from '../js/focus.js';
 import * as C from '../js/coach.js';
@@ -607,7 +607,7 @@ test('body text: scan results, units, dates and Turkish', () => {
     [{ d: '2026-02-03', weight: 80, fat: 20.5, fatKg: 16.4, muscle: 36.1, lean: 63.6, water: 46, visceral: 6, bioAge: 40 }]);
   assert.deepEqual(one('Kilo: 80,5 kg\nYağ oranı %20,4\nKas kütlesi 36 kg\nİç yağ 5'), [{ d: today, weight: 80.5, fat: 20.4, muscle: 36, visceral: 5 }]);
   assert.deepEqual(one('Weight 80.2 kg 9 Feb 2026 at 08:15\nBody fat 0.205 % 08.02.2026 07:10\nLean mass 140 lb 2026-02-09'), [{ d: '2026-02-08', fat: 20.5 }, { d: '2026-02-09', weight: 80.2, lean: 63.5 }]);
-  assert.deepEqual(one('hello 12\nBody water 55 %\nWeight 900 kg'), []);
+  assert.deepEqual(one('hello 12\nBody water 55 %\nWeight 9 kg'), []);
   assert.deepEqual(one(''), []);
 });
 
@@ -831,4 +831,18 @@ test('weeks: this week is last, and charts draw one, equal and zero values witho
   const d = (n) => new Date(Date.UTC(2026, 1, n)).toISOString();
   for (const pts of [[{ date: d(1), value: 5 }], [{ date: d(1), value: 5 }, { date: d(2), value: 5 }], [{ date: d(1), value: 0 }, { date: d(1), value: 3 }], [{ date: d(1), value: -4 }, { date: d(9), value: 6 }]]) assert.doesNotMatch(lineChart(pts), /NaN|Infinity|undefined/);
   assert.doesNotMatch(barChart([{ value: 0, tip: '0', name: 'a' }, { value: 0, tip: '0', name: 'b' }]), /NaN|Infinity|undefined/);
+});
+
+test('Evolt screens: read from pictures, and from text with names and values apart (made-up numbers)', () => {
+  const today = '2026-02-10';
+  const one = '20:1 ull © @\nSelect one of the following\n3 Feb 2026\n08:30\nView Result BWI® RESULT\nSheet 7.5\nSome Gym 430, Town\nSUMMARY\nTotal Body Weight 80 kg (Optimal) @\nLean Body Mass 64.2 kg (Optimal) (A)\nTotal Body Water 46.1 kg (Optimal)\nSkeletal Muscle Mass 36.4 kg (Optimal)\nTotal Fat Mass 158 kg (High)\nBio Age 40\nHome Profile Ask More';
+  const two = 'BODY COMPOSITION\nProtein 12.5 kg (Optimal)\nMineral 5 kg (Optimal)\nVisceral Fat Level 8 (Balanced)\nVisceral Fat Area 75 cm2 (Optimal) (v]\nTotal Body Fat Percentage 198% (High) @\nIntracellular Fluid (ICF) 28.6 kg\nBasal Metabolic Rate (BMR) 1700 kCal @\nSubcutaneous Fat Mass 13.1 kg\nVisceral Fat Mass 27 kg\nSEGMENTAL ANALYSIS\nLeft Arm Lean Mass 3.52 kg (Under)\nTorso Lean Mass 28.45 kg (Optimal)\nTorso Fat Mass 8.31 kg (High)\nWaist to Hip Ratio 0.90 (Optimal)';
+  const all = { d: '2026-02-03', weight: 80, lean: 64.2, water: 46.1, muscle: 36.4, fatKg: 15.8, bioAge: 40, visceral: 8, fat: 19.8 };
+  assert.deepEqual(parseScans([one, two], today), { rows: [all], dated: true });
+  assert.deepEqual(parseScans([two, one], today).rows, [all]);
+  assert.equal(parseScans([two], today).dated, false);
+  assert.ok(addsUp(all)); assert.ok(!addsUp({ ...all, weight: 90 }));
+  const apart = '3 Feb 2026\n08:30\nSUMMARY\nTotal Body Weight\nLean Body Mass\nTotal Body Water\nSkeletal Muscle Mass\nTotal Fat Mass\nBio Age\n80 kg (Optimal)\n64.2 kg (Optimal)\n46.1 kg (Optimal)\n36.4 kg (Optimal)\n15.8 kg (High)\n40\nBODY COMPOSITION\nProtein\nVisceral Fat Level\nBasal Metabolic Rate (BMR)\nTotal Body Fat Percentage\n12.5 kg (Optimal)\n8 (Balanced)\n1700 kCal\n19.8 % (High)\nHome\nProfile';
+  assert.deepEqual(parseBodyText(apart, today), [all]);
+  assert.deepEqual(parseBodyText('Total Body Weight\nLean Body Mass\n80 kg', today), []); // lists that do not match are not guessed
 });

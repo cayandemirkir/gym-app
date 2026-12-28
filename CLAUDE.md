@@ -25,7 +25,7 @@ Gym Log is a personal gym training app. It is a plain-JavaScript PWA with no bui
    - Never remove or rename an existing field that old sessions use.
    - A one-time change to a saved setting needs a flag so it runs only once. Example: `settings.lookV = 2` switched the theme to Sand once.
 4. Bump `VERSION` in `sw.js` every time app files change, so phones pick up the update.
-   It is `'v37'` as of 28 Dec 2026.
+   It is `'v38'` as of 28 Dec 2026.
 5. Run `npm test` (Node's built-in test runner) before handing files over.
 
 ## Files
@@ -36,7 +36,8 @@ Gym Log is a personal gym training app. It is a plain-JavaScript PWA with no bui
 | `sw.js` | Service worker. App files are network-first (`cache: 'no-cache'`). The ready-made pictures use a separate cache, `gym-preview-v1`. `FILES` lists what gets cached. |
 | `manifest.webmanifest` | PWA manifest (Sand colours). |
 | `js/body.js` | Numbers for the Body tab: weekly sets per muscle, rest estimate, measurements. |
-| `js/bodyimport.js` | Reads measurements from copied text (body scan, iPhone shortcut) and from the Apple Health export (`export.zip`, streamed). Loaded only when needed, saves nothing itself. |
+| `js/bodyimport.js` | Reads measurements from copied text (body scan, iPhone shortcut) and from the Apple Health export (`export.zip`, streamed). Also reads scan screenshots on the phone (`readScans`): dark letters on white, then `parseScans`. Loaded only when needed, saves nothing itself. |
+| `js/ocr/` | tesseract.js and its English data (~7 MB, Apache 2.0). Loaded and stored in the `gym-ocr-v1` cache the first time a screenshot is read, so it is not in `FILES`. New files there need a new cache name in `sw.js`. |
 | `js/focus.js` | Numbers for the focus tab: today's mix, moves per area, weekly sets, strength gains. |
 | `js/target.js` | Today's weight and reps (`strengthTarget`): progress, time off, coming back, being stuck. Sources in its header. |
 | `js/coach.js` | Numbers for the Coach tab: review, mood, weekly rhythm, change against last time, weekly challenge. |
@@ -169,7 +170,7 @@ Gym Log is a personal gym training app. It is a plain-JavaScript PWA with no bui
   The bar on top has one segment for the warm-up and one per exercise, coloured by block (`--bwarm/--bmain/--bcore/--bfin/--bstr`).
   "Exercises" opens the whole list (`planSheet`), ⋯ opens rarely used options (`moreSheet`). Records show at once (`E.isRecord`).
 - Body tab (`renderBody`, numbers in `js/body.js`): weekly summary, muscles worked / resting, weight, body composition and tape measurements (`settings.body`, one entry a day, all fields optional, part of the backup).
-  "Bring in values" (`importSheet`): one day opens in the form to check, more days ask first; `B.mergeBody` never replaces a saved value. A web app has no direct access to Apple Health, Evolt has no export, and Strava needs a server for its secret and has no body composition. Never put real measurements in code or tests. No red on bodies. Settings opens from the button on Today.
+  "Bring in values" (`importSheet`): one day opens in the form to check, more days ask first; `B.mergeBody` never replaces a saved value. A web app has no direct access to Apple Health, Evolt has no export (its screenshots are read instead). Strava was removed at Oktay's request. Never put real measurements in code or tests. No red on bodies. Settings opens from the button on Today.
 - History → Progress (`renderProgress`, v36): overall strength (average change of every exercise with a weight, since its first time), last 12 weeks as bars, one card with a line per exercise, "Done once" at the end. A tap opens the exercise page, where `progressCard` comes first (strength / weight / total kg, 3 months / 1 year / all). A light finisher is not mixed with heavy sets. A drop is never shown in red.
 - History → Workouts (`renderHistory`): the calendar month drives the list; colour = kind of workout (`--ta/--tb/--tc/--tcore`, also used for the A/B/C chips). Records of old workouts come from `recordMap` in `js/body.js`.
 - Light warm-up sets live in `item.warm`, supersets in `item.ss` (same value on both exercises). Both are optional; never put light sets into `item.sets`.

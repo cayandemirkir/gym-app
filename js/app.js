@@ -807,9 +807,9 @@ function useNewestWeight(days) {
   if (w && days.includes(w.date)) state.settings.profile.weightKg = w.value;
 }
 /** Values read from text or a file. One day opens in the form to check; more days ask first. */
-function offerBody(rows) {
+function offerBody(rows, note = '') {
   if (!rows.length) { alert(t('No measurements found. Your saved values were not changed.')); return; }
-  if (rows.length === 1) { const { d, ...draft } = rows[0]; view.sheet = { type: 'body', d, draft }; render(); return; }
+  if (rows.length === 1) { const { d, ...draft } = rows[0]; view.sheet = { type: 'body', d, draft, note }; render(); return; }
   const m = B.mergeBody(state.settings.body, rows);
   if (!m.added) { view.sheet = null; render(); toast(t('Everything in it is already saved.')); return; }
   const day = (d) => fmtDate(d + 'T12:00:00', { day: 'numeric', month: 'short', year: 'numeric' });
@@ -825,9 +825,9 @@ function importSheet() {
   const step = (list) => `<ol class="steps">${list.map(x => `<li>${x}</li>`).join('')}</ol>`;
   return `<h2>${t('Bring in values')}</h2><p class="muted small">${t('Everything is read on this phone. Nothing is sent anywhere.')}</p>
     <section class="b-imp"><h3>${t('Evolt or another body scan')}</h3>
-      ${step([t('Take a screenshot of your result.'), t('Open it in Photos, hold your finger on the text, then Select All → Copy.'), t('Come back and tap Paste. You check the numbers before they are saved.')])}
-      <button class="btn" data-action="body-paste">${t('Paste')}</button>
-      <details><summary>${t('Paste does not work?')}</summary><textarea id="body-text" placeholder="${t('Paste or type here, for example: Body fat 20 %')}"></textarea><button class="btn ghost" data-action="body-read">${t('Read this text')}</button></details></section>
+      ${step([t('Take screenshots of your result. In Evolt: the Summary and Body Composition parts.'), t('Choose them all here. The app reads the numbers and fills in the form.')])}
+      <label class="btn">${t('Choose screenshots')}<input type="file" accept="image/*" multiple data-field="scan-files" hidden></label><p class="muted small" id="scan-progress" role="status"></p>
+      <details><summary>${t('Paste text instead')}</summary><button class="btn ghost" data-action="body-paste">${t('Paste')}</button><textarea id="body-text" placeholder="${t('Paste or type here, for example: Body fat 20 %')}"></textarea><button class="btn ghost" data-action="body-read">${t('Read this text')}</button></details></section>
     <section class="b-imp"><h3>Apple Health</h3><p class="muted small">${t('Weight, body fat, lean mass and waist.')}</p>
       <details><summary>${t('All past values, from a file')}</summary>
         ${step([t('Health app → your picture at the top right → Export All Health Data. This can take a few minutes.'), t('Choose Save to Files.'), t('Pick that export.zip here.')])}
@@ -837,13 +837,12 @@ function importSheet() {
           t('Add <b>Text</b> with three lines, one for each result: <b>Weight</b>, <b>Body fat</b>, <b>Lean mass</b>. After each word put the result’s Value, Unit and Start Date.'), t('Add <b>Copy to Clipboard</b> with that text.')])}
         <p class="small">${t('From then on: run it, come back here, tap Paste.')}</p>
         <div class="actions"><a class="btn ghost" href="shortcuts://run-shortcut?name=${encodeURIComponent(SHORTCUT)}">${t('Run the shortcut')}</a><button class="btn" data-action="body-paste">${t('Paste')}</button></div></details></section>
-    <section class="b-imp"><h3>Strava</h3><p class="muted small">${t('Strava does not measure body fat or muscle, so there is nothing to bring in here.')}</p></section>
     <button class="btn ghost" data-action="close-sheet">${t('Cancel')}</button>`;
 }
-function bodySheet(d, draft) {
+function bodySheet(d, draft, note) {
   const log = B.cleanBody(state.settings.body); const saved = log.find(x => x.d === d); const e = draft ? { ...saved, ...draft } : saved; const prev = log.filter(x => x.d < d).reverse();
   const hint = (k) => prev.find(x => x[k])?.[k] ?? (k === 'weight' ? state.settings.profile.weightKg : '');
-  return `<h2>${t('Weight & measurements')}</h2><p class="muted small">${draft ? t('Check the numbers before you save.') : t('Fill in only what you measured. The grey numbers are from last time.')}</p>
+  return `<h2>${t('Weight & measurements')}</h2><p class="muted small">${draft ? (note || t('Check the numbers before you save.')) : t('Fill in only what you measured. The grey numbers are from last time.')}</p>
     <label class="field">${t('Date')}<input type="date" class="txt" data-field="body-date" value="${d}" max="${E.localDay()}"></label>
     ${[['', B.METRICS.slice(0, 1)], [t('Body composition'), B.COMPOSITION], [t('Tape measure'), B.TAPE]].map(([title, list]) => `${title ? `<h4 class="set-h">${title}</h4>` : ''}<div class="prof">${list.map(([k, n, u]) => `<label>${t(n)}${u ? ` (${u})` : ''}<input type="number" inputmode="decimal" step="0.1" class="num" data-body="${k}" value="${e?.[k] ?? ''}" placeholder="${hint(k)}"></label>`).join('')}</div>`).join('')}
     <div class="actions stack"><button class="btn" data-action="body-save">${t('Save')}</button>${saved && !draft ? `<button class="btn danger-ghost" data-action="body-del">${t('Delete')}</button>` : ''}<button class="btn ghost" data-action="close-sheet">${t('Cancel')}</button></div>`;
@@ -1236,7 +1235,7 @@ function renderSheet() {
   } else if (sh.type === 'focus') { body = focusSheet();
   } else if (sh.type === 'mix-done') { body = mixDoneSheet(sh);
   } else if (sh.type === 'months') { body = monthSheet();
-  } else if (sh.type === 'body') { body = bodySheet(sh.d, sh.draft);
+  } else if (sh.type === 'body') { body = bodySheet(sh.d, sh.draft, sh.note);
   } else if (sh.type === 'body-import') { body = importSheet();
   } else if (sh.type === 'superset' && E.active(state)) { body = supersetSheet(E.active(state), sh.uid);
   } else if (sh.type === 'locked') {
@@ -1890,6 +1889,18 @@ document.addEventListener('change', async (e) => {
   }
   if (f === 'stretch') { state.settings.stretch = el.checked; await saveMeta(); render(); return; }
   if (f === 'awake') { state.settings.keepAwake = el.checked; await saveMeta(); render(); return; }
+  if (f === 'scan-files') {
+    const files = [...el.files]; if (!files.length) return; const sheet = view.sheet;
+    const say = (x) => { const p = document.getElementById('scan-progress'); if (p) p.textContent = x; };
+    say(t('Getting ready… The first time this loads about 7 MB.'));
+    try {
+      const M = await bodyImport(); const { rows, dated } = await M.readScans(files, E.localDay(), (n) => say(t('Reading… {n} %', { n: Math.round(n * 100) })));
+      const note = [dated ? '' : t('No date found in the picture. Check the date.'), rows.every(M.addsUp) ? '' : t('Some numbers do not fit together. Compare them with your screenshot.')].filter(Boolean).join(' ');
+      if (view.sheet === sheet) offerBody(rows, note); // closed while reading = cancelled
+    } catch (_) { alert(t('The pictures could not be read. The first time needs internet.')); }
+    finally { say(''); el.value = ''; }
+    return;
+  }
   if (f === 'health-file') {
     const file = el.files[0]; if (!file) return; const sheet = view.sheet;
     const say = (x) => { const p = document.getElementById('health-progress'); if (p) p.textContent = x; };
