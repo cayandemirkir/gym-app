@@ -25,7 +25,7 @@ Gym Log is a personal gym training app. It is a plain-JavaScript PWA with no bui
    - Never remove or rename an existing field that old sessions use.
    - A one-time change to a saved setting needs a flag so it runs only once. Example: `settings.lookV = 2` switched the theme to Sand once.
 4. Bump `VERSION` in `sw.js` every time app files change, so phones pick up the update.
-   It is `'v36'` as of 28 Dec 2026.
+   It is `'v37'` as of 28 Dec 2026.
 5. Run `npm test` (Node's built-in test runner) before handing files over.
 
 ## Files
@@ -38,6 +38,8 @@ Gym Log is a personal gym training app. It is a plain-JavaScript PWA with no bui
 | `js/body.js` | Numbers for the Body tab: weekly sets per muscle, rest estimate, measurements. |
 | `js/bodyimport.js` | Reads measurements from copied text (body scan, iPhone shortcut) and from the Apple Health export (`export.zip`, streamed). Loaded only when needed, saves nothing itself. |
 | `js/focus.js` | Numbers for the focus tab: today's mix, moves per area, weekly sets, strength gains. |
+| `js/target.js` | Today's weight and reps (`strengthTarget`): progress, time off, coming back, being stuck. Sources in its header. |
+| `js/coach.js` | Numbers for the Coach tab: review, mood, weekly rhythm, change against last time, weekly challenge. |
 | `js/progress.js` | Numbers for the graphs in History: one line per exercise (`series`), overall strength, last weeks. |
 | `js/app.js` | All screens, rendering, actions and event handlers (~87 KB). Uses `data-action` for clicks and `data-field` for inputs. |
 | `js/engine.js` | Training logic with no DOM: building sessions, rotation, progression, the core ladder, calories, backup validation. Covered by the tests. |
@@ -130,6 +132,17 @@ Gym Log is a personal gym training app. It is a plain-JavaScript PWA with no bui
 **Progression**
 - Progression is gentle, following the ACSM 2-for-2 idea. Weight goes up only after the top of the rep range is reached at the same weight in 2 sessions in a row.
 - `loadStep()` gives 2.5 kg steps on 5 kg-step machines below 100 kg.
+- `strengthTarget(exId, reps, block, state, now)` in `js/target.js` picks a `plan` (saved as the optional `item.target.plan`, returned by `history()`):
+  - `rep` / `confirm` / `up`: as above; 2+ reps over the range once is also enough for `up`. `lower`: 3+ reps under the range.
+  - `hold`: 14–20 days without training: same as last time.
+  - `back`: from 21 days off: 90 % (3 weeks), 80 % (4–7 weeks), 70 % (8–15), 60 % (16–25), 50 % (26+) of the last weight, low end of the reps, one set less (`target.cut`). `ramp`: then up to 10 % of the old weight back per good workout (5 % after 16+ weeks).
+  - `light` / `again`: same weight and no extra rep for 3 workouts: one easier day, then the old weight with one rep more.
+  - `lastBreak()` looks at the exercise's own muscles, so a muscle that only comes up once a month is not "a break". Core moves are shorter after 3 weeks off (`corePart`) and don't touch the ladder.
+  - A new note text needs a pattern in `DYN` in `js/i18n.js` (a test checks it).
+
+**Coach tab** (`renderCoach`)
+- One line on how it goes + workouts per week, the next workout's targets with the change against last time (a tap says why, `whySheet`), a challenge for the week (`gym-challenge` in `localStorage`, not workout data), what stands still, what got better. No records or pressure while coming back from a break.
+- The Library has no tab any more: Settings → Exercise library, and "More from the library" in the Swap sheet.
 
 - Bodyweight lifts (`BODYWEIGHT` in `exercises.js`, now the pull-up): the weight is only extra weight on a belt, the target is last time + 1 rep. The pull-up is a swap or added choice (`alts`), never planned by itself.
 
@@ -151,7 +164,7 @@ Gym Log is a personal gym training app. It is a plain-JavaScript PWA with no bui
   - During a workout (rest times, warm-up sets, sounds, screen)
   - Look & language
   - Backup & data
-- Tab order: Today, Core (focus), Library, History, Settings.
+- Tab order: Today, Core (focus), Coach, History, Body. Settings opens from Today, the Library from Settings.
 - Workout screen (`sessionParts`, `FX`): one exercise and one set at a time, big weight/reps with − / +, one main button in `#fx-dock`, rest timer inside the page.
   The bar on top has one segment for the warm-up and one per exercise, coloured by block (`--bwarm/--bmain/--bcore/--bfin/--bstr`).
   "Exercises" opens the whole list (`planSheet`), ⋯ opens rarely used options (`moreSheet`). Records show at once (`E.isRecord`).

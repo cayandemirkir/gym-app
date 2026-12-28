@@ -1,12 +1,12 @@
 // Service worker: makes the app work offline in the gym.
 // It only caches app files and images. Your workout data lives in IndexedDB and is never touched here.
 // Bump VERSION whenever you change app files so phones pick up the update.
-const VERSION = 'v36';
+const VERSION = 'v37';
 const APP = 'gym-app-' + VERSION;
 const PREVIEW = 'gym-preview-v1'; // ready-made 3D pictures (img/moves and img/moves/still), stored by js/player3d.js. Same name there; change both when a picture changes
 const FILES = [
   './', './index.html', './manifest.webmanifest', './css/app.css',
-  './js/app.js', './js/db.js', './js/engine.js', './js/body.js', './js/focus.js', './js/progress.js', './js/bodyimport.js', './js/musclemap.js', './js/chart.js', './js/player3d.js', './js/theme.js', './js/i18n.js', './js/sound.js',
+  './js/app.js', './js/db.js', './js/engine.js', './js/body.js', './js/focus.js', './js/progress.js', './js/coach.js', './js/target.js', './js/bodyimport.js', './js/musclemap.js', './js/chart.js', './js/player3d.js', './js/theme.js', './js/i18n.js', './js/sound.js',
   ...['inter', 'plus-jakarta-sans', 'dm-sans'].flatMap(f => [`./fonts/${f}-latin.woff2`, `./fonts/${f}-latin-ext.woff2`]),
   './js/data/exercises.js', './js/data/program.js', './js/data/anatomy.js', './js/data/joints.js',
   // 3D exercise figure

@@ -2,6 +2,8 @@
 import { EX, EXERCISES, BODYWEIGHT } from './data/exercises.js';
 import { AREAS, loadOf } from './data/joints.js';
 import { TEMPLATES, ROTATION, DAY_PLANS, STRENGTH, FINISHER, WARMUP_MACHINES, CORE_SKILLS, CORE_ORDER, CORE_EXTRAS, CORE_TEMPLATE, FOCUS_AREAS, FOCUS_SET, FOCUS_TEMPLATE, STRETCHES, STRETCH_PLAN, STRETCH_WARM, STRETCH_WARM_HOLD } from './data/program.js';
+import { strengthTarget, corePart } from './target.js';
+export { strengthTarget };
 
 export const todayISO = () => new Date().toISOString();
 const uid = () => Math.random().toString(36).slice(2, 10);
@@ -111,6 +113,8 @@ export function mergeCore(saved = {}) {
 export const done = (state) => state.sessions.filter(s => s.status === 'done').sort((a, b) => a.date.localeCompare(b.date));
 /** Finished A/B/C workouts only (core-only workouts don't move the rotation, phase or session number). */
 export const strengthDone = (state) => done(state).filter(s => STRENGTH.includes(s.template));
+/** Blocks that count for the weights of an exercise (the light finisher has its own). */
+export const STRENGTH_BLOCKS = ['main', 'extra'];
 /** Sessions logged from the Core / focus tab on their own (not an A/B/C workout). */
 export const isCoreOnly = (sess) => sess.template === CORE_TEMPLATE || sess.template === FOCUS_TEMPLATE;
 export const active = (state) => state.sessions.find(s => s.status === 'active');
@@ -165,7 +169,7 @@ export function pickExercise(slot, state, occurrence) {
 // ───────── history & targets ─────────
 export const e1rm = (w, r) => (w > 0 && r > 0 ? w * (1 + Math.min(r, 15) / 30) : 0);
 
-/** Sessions where this exercise was logged, newest first: [{date, sessionId, block, sets:[{w,r}]}] */
+/** Sessions where this exercise was logged, newest first: [{date, sessionId, block, sets:[{w,r}], plan}] (plan: see strengthTarget, optional) */
 export function history(exId, state, { blocks = null, excludeId = null } = {}) {
   const out = [];
   for (const s of done(state).slice().reverse()) {
@@ -174,7 +178,7 @@ export function history(exId, state, { blocks = null, excludeId = null } = {}) {
       if (it.exId !== exId) continue;
       if (blocks && !blocks.includes(it.block)) continue;
       const sets = it.sets.filter(x => x.done && (x.r > 0));
-      if (sets.length) out.push({ date: s.date, sessionId: s.id, block: it.block, sets });
+      if (sets.length) out.push({ date: s.date, sessionId: s.id, block: it.block, sets, plan: it.target?.plan });
     }
   }
   return out;
@@ -194,45 +198,12 @@ export function isRecord(sess, item, i, state) {
   return best > 0 && now > best && !item.sets.some((x, k) => k < i && x.done && e1rm(+x.w, +x.r) >= now);
 }
 
-/**
- * Double progression, made gentle (ACSM 2009 progression position stand: add 2–10 % load only after you
- * do the current load for 1–2 reps over the target in TWO sessions in a row; we take the low end).
- * 1. Same weight, aim for +1 rep each session until every set reaches the top of the rep range.
- * 2. Top of the range once → stay, repeat it to confirm.  Twice in a row (same weight) → weight up.
- * 3. Weight up by a small step (≈ 2–6 %): 2.5 kg on machines below 100 kg, otherwise the exercise's own step;
- *    then start again from the bottom of the range.
- * 4. Clearly too heavy (2+ reps under the range) → one small step lighter.
- * Returns {w, r, note}.
- */
-export function strengthTarget(exId, reps, block, state) {
-  const [lo, hi] = reps;
-  const ex = EX[exId];
-  const hs = history(exId, state, { blocks: block === 'finisher' ? ['finisher'] : ['main', 'extra'] });
-  const h = hs[0];
-  const own = BODYWEIGHT.has(exId);
-  if (!h && own) return { w: '', r: Math.min(lo, 5), note: 'First time: do as many clean reps as you can, stop when the form slips' };
-  if (!h) return { w: '', r: hi, note: block === 'finisher' ? 'Light weight, smooth reps' : `First time: pick a weight you could lift ~${hi + 3}×, stop at ${hi}` };
-  const top = (x) => Math.max(...x.sets.map(s => +s.w || 0));
-  const hitTop = (x) => { const w = top(x); const at = x.sets.filter(s => (+s.w || 0) === w); return at.length >= 2 && at.every(s => +s.r >= hi); };
-  const topW = top(h);
-  const atTop = h.sets.filter(s => (+s.w || 0) === topW);
-  const minReps = Math.min(...atTop.map(s => +s.r));
-  const step = loadStep(ex, topW);
-  if (hitTop(h)) {
-    const prev = hs[1];
-    if (prev && top(prev) === topW && hitTop(prev)) return { w: round(topW + step), r: lo, note: `↑ ${hi} reps two sessions in a row. Small step up: +${step} kg` };
-    return { w: topW || '', r: hi, note: `Top of the range! Do it once more at this weight, then it goes up` };
-  }
-  if (own && !topW) return { w: '', r: Math.min(hi, minReps + 1), note: 'Your own body weight, beat last time by 1 rep' }; // also below the range: pull-ups start with a few reps
-  if (minReps < lo - 2 && topW > step) return { w: round(topW - step), r: lo, note: 'Slightly lighter, own the reps' };
-  return { w: topW || '', r: Math.min(hi, Math.max(lo, minReps + 1)), note: minReps >= lo ? 'Same weight, beat last time by 1 rep' : 'Same weight, aim for the bottom of the range' };
-}
+// Today's weight and reps (progress, breaks, getting stuck): see js/target.js.
 /** Smallest sensible load jump: machines (5 kg steps in the library) go up 2.5 kg until 100 kg. */
 export function loadStep(ex, w) {
   const inc = ex?.inc || 2.5;
   return inc >= 5 && w < 100 ? 2.5 : inc;
 }
-const round = (x) => Math.round(x * 4) / 4;
 
 const lastWeight = (exId, state) => {
   const h = history(exId, state)[0];
@@ -284,7 +255,7 @@ export function buildSession(tplKey, state) {
     if (focus === 'core' || !fl.length) {
       // the next ladder skill whose exercise is fine for your injured areas; none → a safe extra core move
       for (let k = 0; k < CORE_ORDER.length; k++) {
-        const it = coreItem(CORE_ORDER[(state.core.pointer + coreIdx++) % CORE_ORDER.length], state);
+        const it = afterBreak(coreItem(CORE_ORDER[(state.core.pointer + coreIdx++) % CORE_ORDER.length], state));
         if (!hurts(it.exId, state).length) return it;
       }
       const x = CORE_EXTRAS.find(e => !isOut(e.ex, state));
@@ -293,6 +264,9 @@ export function buildSession(tplKey, state) {
     const exId = fl[(occurrence * 2 + focusIdx++) % fl.length];
     return focusItem(exId, focus, state);
   };
+  // back after 3 weeks or more: the same core level, but shorter. It doesn't count as a missed step on the ladder.
+  const part = corePart(state);
+  const afterBreak = (it) => { if (part === 1) return it; const r = Math.max(5, Math.round(it.target.r * part)); return { ...it, easy: true, target: { ...it.target, r, note: it.target.note + ' (easy day)' }, sets: it.sets.map(x => ({ ...x, r, w: +x.w ? Math.round(x.w * part * 4) / 4 : x.w })) }; };
   const rows = []; // { item, role }
   for (const slot of tpl.slots) {
     if (slot.phase > phase) continue;
@@ -461,7 +435,7 @@ export function strengthItem(exId, slot, block, state) {
   const t = strengthTarget(exId, slot.reps, block, state);
   return {
     uid: uid(), block, slotId: slot.id, exId, unit: 'reps', rest: slot.rest || 90, reps: slot.reps,
-    target: t, sets: Array.from({ length: slot.sets }, () => ({ w: t.w, r: t.r, done: false })),
+    target: t, sets: Array.from({ length: Math.max(Math.min(2, slot.sets), slot.sets - (t.cut || 0)) }, () => ({ w: t.w, r: t.r, done: false })),
   };
 }
 
@@ -503,7 +477,7 @@ export function swapItem(item, newExId, state) {
     return { ...item, exId: newExId, unit, target: { ...item.target, r: target }, sets: item.sets.map(s => ({ ...s, r: target, done: false })) };
   }
   const reps = item.reps || [8, 12];
-  const fresh = strengthItem(newExId, { id: item.slotId, sets: item.sets.length, reps, rest: item.rest }, item.block, state);
+  const fresh = strengthItem(newExId, { id: item.slotId, sets: item.sets.length + (item.target?.cut || 0), reps, rest: item.rest }, item.block, state);
   return { ...fresh, uid: item.uid, ...(item.focus ? { focus: item.focus } : {}), ...(item.added ? { added: true } : {}), ...(item.ss ? { ss: item.ss } : {}) };
 }
 

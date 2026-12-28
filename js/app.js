@@ -5,6 +5,8 @@ import * as E from './engine.js';
 import { AREAS } from './data/joints.js';
 import * as B from './body.js';
 import * as F from './focus.js';
+import * as C from './coach.js';
+import { HOLD_DAYS, BREAK_DAYS } from './target.js';
 import * as P from './progress.js';
 import { muscleMap, muscleLegend, bodyMap, MUSCLE_NAMES } from './musclemap.js';
 import { HAS_3D, use3d, preview3d, still3d, savePreviews, hydrate3d } from './player3d.js';
@@ -134,13 +136,14 @@ const ICONS = {
   today: '<path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11"/>',
   history: '<path d="M4 19V5M4 19h16M8 15l3.5-4 3 2.5L20 7"/>',
   core: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1" fill="currentColor"/>',
+  coach: '<circle cx="9" cy="14.5" r="6"/><circle cx="9" cy="14.5" r="1.7"/><path d="M9 8.5h12v4.2h-6.3M9 3v2M4.6 4.4l1 1.7"/>',
   library: '<path d="M5 4.5h4v15H5zM10.5 4.5h4v15h-4zM16 5.5l3.4-.9 3.1 14.4-3.4.8z"/>',
   more: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/>',
   gear: '<circle cx="12" cy="12" r="3.2"/><path d="M12 2.8l1.6 2.4 2.8-.7.6 2.8 2.7 1-1 2.7 1.9 2.1-2.2 1.8.5 2.9-2.9.3-1.2 2.6-2.6-1.3L9.6 21l-1.2-2.6-2.9-.3.5-2.9-2.2-1.8 1.9-2.1-1-2.7 2.7-1 .6-2.8 2.8.7z"/>',
 };
 const icon = (k) => `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[k]}</svg>`;
 const tabbar = () => { const locked = !!E.active(state);
-  return `<nav class="tabbar ${locked ? 'locked' : ''}">${[['today', t('Today')], ['core', focusName()], ['library', t('Library')], ['history', t('History')], ['body', t('nav:Body')]]
+  return `<nav class="tabbar ${locked ? 'locked' : ''}">${[['today', t('Today')], ['core', focusName()], ['coach', t('nav:Coach')], ['history', t('History')], ['body', t('nav:Body')]]
   .map(([k, l]) => `<button class="${view.tab === k ? 'on' : ''}" data-action="tab" data-v="${k}">${icon(k)}${l}</button>`).join('')}</nav>`; };
 
 // ───────── TODAY ─────────
@@ -174,6 +177,7 @@ function renderToday() {
       <div class="hero-meta">${t('{n} exercises', { n: big.length })} · ${t('{n} sets', { n: sets })}${nStretch ? ` · ${t('{n} stretches', { n: nStretch })}` : ''} · ~${E.durationOf(state)} ${t('min')}</div></div>
       <div class="hero-map">${tplMap(preview)}</div></div>
     <div class="hero-moves">${big.slice(0, 4).map(it => `<button data-action="info" data-v="${it.exId}" aria-label="${esc(exName(it.exId))}">${still(it.exId, 'mini')}</button>`).join('')}${big.length > 4 ? `<button class="more-n" data-action="see-plan" aria-label="${t("Today's plan")}">+${big.length - 4}</button>` : ''}</div>
+    ${awayNote()}
     <button class="btn big" data-action="start" data-v="${next}">▶ ${t('Start workout')}</button>
     <div class="dur"><span class="muted small">${t('Duration')}</span><div class="seg sm">${DURATIONS.map(m => `<button class="${E.durationOf(state) === m ? 'on' : ''}" data-action="duration" data-v="${m}">${m === 60 ? '1 ' + t('h') : m + ' ' + t('min')}</button>`).join('')}</div></div>
   </section>
@@ -972,10 +976,85 @@ function renderCoreLog() {
   <section class="card prev">${lastLine(it.exId)}</section>`;
 }
 
-// ───────── LIBRARY ─────────
+// ───────── COACH ─────────
+// How you are doing, today's targets and why, a small weekly challenge, and what improved or got stuck. Numbers: js/coach.js, js/target.js.
+const kgR = (w, r) => (+w ? `${num(+w)} kg × ${r}` : t('{n} reps', { n: r }));
+/** On Today after 2 weeks or more off: one line that says what the weights do. */
+function awayNote() {
+  const off = C.review(state).off; if (off == null || off < HOLD_DAYS) return '';
+  return `<div class="hero-note">${off < BREAK_DAYS ? t('{n} days off: same weights as last time, nothing harder.', { n: off }) : t('Welcome back after {n} days. Weights start lighter and climb back step by step.', { n: off })}</div>`;
+}
+const CH_KEY = 'gym-challenge'; // the challenge of this week: only a suggestion, so it isn't kept with the workout data
+function weekChallenge(other = false) {
+  let c = view.challenge; if (!c) { try { c = JSON.parse(localStorage.getItem(CH_KEY)); } catch (_) { /* private mode */ } }
+  if (other || !C.challengeValid(c, state)) {
+    c = C.makeChallenge(state, other && c ? (c.n || 0) + 1 : 0);
+    try { localStorage.setItem(CH_KEY, JSON.stringify(c)); } catch (_) { /* private mode */ }
+  }
+  return (view.challenge = c);
+}
+function challengeCard() {
+  const c = weekChallenge(); const s = C.challengeState(c, state); const x = c.id ? `<b>${shortName(c.id)}</b>` : '';
+  const text = c.type === 'reps' ? t('{x}: {n} in one set. That is one rep more than ever.', { x, n: `<b>${kgR(c.w, c.r)}</b>` })
+    : c.type === 'try' ? t('Try something new: {x}', { x })
+      : c.type === 'muscle' ? t('{n} sets for: {x}. It got the least work lately.', { n: `<b>${c.goal}</b>`, x: `<b>${t(B.BODY_GROUPS.find(g => g.key === c.key).name)}</b>` })
+        : t('{n} workouts this week. The rhythm comes first.', { n: `<b>${c.goal}</b>` });
+  return `<section class="card chal ${s.done ? 'ok' : ''}"><div class="chal-top">${c.id ? `<button data-action="info" data-v="${c.id}" aria-label="${esc(exName(c.id))}">${still(c.id, 'mini')}</button>` : '<span class="chal-i">🎯</span>'}<p>${text}</p></div>
+    ${s.goal > 1 ? `<div class="chal-bar" role="img" aria-label="${num(s.have)} / ${s.goal}"><i style="width:${Math.min(100, s.have / s.goal * 100)}%"></i></div>` : ''}
+    <div class="chal-foot"><span>${s.done ? `✓ ${t('Challenge done!')}` : s.goal > 1 ? `${num(s.have)} / ${s.goal}` : t('Until Sunday')}</span>${s.done ? '' : `<button class="btn ghost sm" data-action="coach-other">⟳ ${t('Another one')}</button>`}</div></section>`;
+}
+/** Small label: what changes against last time. */
+function changeTag(it) {
+  const c = C.change(it, state); const n = (x) => num(Math.abs(x));
+  return c.kind === 'new' ? `<i class="ct new">${t('tag:new')}</i>`
+    : c.kind === 'up' ? `<i class="ct up">↑ ${n(c.kg)} kg</i>`
+      : c.kind === 'rep' ? `<i class="ct up">+${plural(c.reps, '{n} rep', '{n} reps')}</i>`
+        : c.kind === 'down' ? `<i class="ct down">${c.kg < 0 ? `↓ ${n(c.kg)} kg` : t('easier')}</i>` : `<i class="ct">${t('same')}</i>`;
+}
+const coachItems = () => { const k = E.nextTemplate(state); return { k, items: E.buildSession(k, state).items.filter(i => E.STRENGTH_BLOCKS.includes(i.block)) }; };
+function renderCoach() {
+  const r = C.review(state); const m = C.mood(r); const { k, items } = coachItems();
+  const [title, sub] = {
+    start: [t('Getting to know you'), t('{n} more workouts and your first review is here.', { n: r.need })],
+    away: [t('Good to see you'), r.off < BREAK_DAYS ? t('{n} days off: same weights as last time, nothing harder.', { n: r.off }) : t('Welcome back after {n} days. Weights start lighter and climb back step by step.', { n: r.off })],
+    back: [t('Finding your rhythm again'), r.back?.home ? t('{a} of {b} exercises are back at their old weight.', { a: r.back.home, b: r.back.of }) : t('Your old weights come back step by step.')],
+    up: [t('You are getting stronger'), t('{n} exercises improved in the last 4 weeks.', { n: r.better.length })],
+    stuck: [t('Time for a small change'), t('{n} exercises are standing still. The plan below takes care of it.', { n: r.stuck.length })],
+    steady: [t('Holding steady'), t('One more rep somewhere is all it takes.')],
+  }[m];
+  const w = C.rhythm(state); const goal = E.daysOf(state); const max = Math.max(goal, ...w);
+  const all = view.coachAll; const better = all ? r.better : r.better.slice(0, 3);
+  return `<header class="top fo-top"><h1>${t('nav:Coach')}</h1>${infoBtn('coach')}</header>
+  <section class="hero co-hero"><div class="co-top"><div><div class="hero-title">${title}</div><div class="hero-meta">${sub}</div></div>
+      ${r.overall > 0 && m !== 'away' && m !== 'back' ? `<div class="co-num"><b>+${r.overall}%</b><span>${t('strength, 4 weeks')}</span></div>` : ''}</div>
+    <div class="co-weeks" role="img" aria-label="${t('Workouts per week')}: ${w.join(', ')}"><u style="bottom:${goal / max * 100}%"></u>${w.map((n, i) => `<i class="${n >= goal ? 'hit' : ''} ${i === w.length - 1 ? 'now' : ''}" style="height:${n ? n / max * 100 : 4}%"></i>`).join('')}</div>
+    <div class="co-cap"><span>${t('Last 8 weeks')}</span><span>${t('This week: {a} of {b}', { a: w[w.length - 1], b: goal })}</span></div></section>
+  <h2 class="block-h">${t('Next workout')} · ${tplName(k)}</h2>
+  <section class="card co-plan">${items.map(it => `<button data-action="why" data-v="${it.exId}">${still(it.exId, 'mini')}<span><b>${shortName(it.exId)}</b><small>${C.change(it, state).kind === 'new' ? t('Find your weight') : `${plural(it.sets.length, '{n} set', '{n} sets')} · ${kgR(it.target.w, it.target.r)}`}</small></span>${changeTag(it)}</button>`).join('')}
+    <button class="btn" data-action="tab" data-v="today">${t('Go to the workout')} ›</button></section>
+  <h2 class="block-h">${t('Challenge of the week')}</h2>
+  ${challengeCard()}
+  ${r.stuck.length ? `<h2 class="block-h">${t('Standing still')}</h2><section class="card co-rows">${r.stuck.map(x => `<button class="gain" data-action="${x.swap ? 'ex' : 'why'}" data-v="${x.swap || x.id}"><span>${shortName(x.id)}<small>${x.swap ? t('Stuck again. Try this instead: {x}', { x: shortName(x.swap) }) : t('3 times {x}. Next: one easier day.', { x: kgR(x.at.w, x.at.r) })}</small></span><em>›</em></button>`).join('')}</section>` : ''}
+  ${better.length || m === 'start' ? `<h2 class="block-h">${t('What got better')}</h2>
+  <section class="card co-rows">${better.length ? better.map(x => `<button class="gain" data-action="ex" data-v="${x.id}"><span>${shortName(x.id)}<small>${kgR(x.from.w, x.from.r)} → ${kgR(x.to.w, x.to.r)}</small></span>${spark(x.vals)}<b class="up">+${x.pct}%</b></button>`).join('') : `<p class="muted small">${t('Do the same move in two workouts and your progress shows up here.')}</p>`}
+    ${r.better.length > 3 ? `<button class="link-btn" data-action="coach-all">${all ? t('Show less') : t('Show all {n}', { n: r.better.length })}</button>` : ''}</section>` : ''}`;
+}
+/** Why today's target is what it is. */
+function whySheet(id) {
+  const it = coachItems().items.find(i => i.exId === id);
+  const h = E.history(id, state, { blocks: E.STRENGTH_BLOCKS });
+  const target = it?.target || E.strengthTarget(id, [8, 12], 'main', state); const sets = it ? it.sets.length : 3;
+  return `<div class="why"><h2>${exName(id)}</h2>${still(id, 'tile')}
+    <div class="why-t"><small>${t('Next target')}</small><b>${h.length ? kgR(target.w, target.r) : t('Find your weight')}</b>${h.length ? `<small>${plural(sets, '{n} set', '{n} sets')}</small>` : ''}</div>
+    <p>${esc(tDyn(target.note))}</p>
+    ${h.length ? `<h3>${t('Last times')}</h3>${h.slice(0, 4).map(x => `<div class="last-row"><span>${fmtDate(x.date, { day: 'numeric', month: 'short' })}</span><span>${x.sets.map(s => (+s.w ? `${+s.w}×` : '') + s.r).join(' · ')}</span></div>`).join('')}` : ''}
+    <button class="btn ghost" data-action="ex" data-v="${id}">${t('Full page, history & setup notes ›')}</button></div>`;
+}
+
+// ───────── LIBRARY (from Settings; adding and swapping in a workout have their own lists) ─────────
 function renderLibrary() {
   const list = EXERCISES.filter(e => view.libGroup === 'All' || e.group === view.libGroup);
-  return `<header class="top"><h1>${t('Library')}</h1><div class="sub">${t('{n} exercises', { n: EXERCISES.length })}</div></header>
+  return `<header class="top"><button class="btn ghost sm" data-action="tab" data-v="more">‹ ${t('Settings')}</button><h1>${t('Library')}</h1><div class="sub">${t('{n} exercises', { n: EXERCISES.length })}</div></header>
   <input class="search" type="search" placeholder="${t('Search exercises…')}" data-field="search">
   <div class="chips scroll">${['All', ...GROUPS].map(g => `<button class="pill ${g === view.libGroup ? 'on' : ''}" data-action="lib-group" data-v="${g}">${t(g)}</button>`).join('')}</div>
   <div id="liblist">${list.map(e => `<div class="card row link" data-action="ex" data-v="${e.id}" data-name="${esc(e.name.toLowerCase())}">${anim(e.id, 'thumb')}
@@ -1001,6 +1080,7 @@ function renderMore() {
   const sel = (field, opts, cur) => `<select data-field="${field}">${opts.map(([v, l]) => `<option value="${v}" ${v === cur ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
   const wakeOk = 'wakeLock' in navigator;
   return `<header class="top"><button class="btn ghost sm" data-action="tab" data-v="today">‹ ${t('Today')}</button><h1>${t('Settings')}</h1></header>
+  <button class="card row link lib-link" data-action="tab" data-v="library">${icon('library')}<span class="ex-title"><b>${t('Exercise library')}</b><small>${t('{n} exercises', { n: EXERCISES.length })}</small></span><span class="chev">›</span></button>
   ${setGroup('me', t('Me & health'), `${userName() ? esc(userName()) + ' · ' : ''}${p.age} · ${p.weightKg} kg${E.injuriesOf(state).length ? ' · 🩹 ' + E.injuriesOf(state).length : ''}`, `
     <label class="field">${t('Name')}<input type="text" class="txt" data-field="name" value="${esc(userName())}" placeholder="${t('Your name')}" autocomplete="given-name" maxlength="30"></label>
     <div class="prof">
@@ -1085,6 +1165,11 @@ function tipBody(k) {
   const next = E.nextTemplate(state); const pv = E.buildSession(next, state);
   const coreN = pv.items.filter(i => i.block === 'core').length;
   const T = {
+    coach: [t('How the coach thinks'), `<ul class="tips"><li>${t('<b>Reps first, then weight.</b> Reach the top of the rep range twice in a row (or go 2 reps over it once) and the weight goes up one small step.')}</li>
+      <li>${t('<b>2 to 3 weeks off:</b> strength holds that long, so the weight stays the same. No increase.')}</li>
+      <li>${t('<b>3 weeks or more off:</b> 10 to 20% lighter after about a month, 30% after 2 months, up to 50% after half a year. Fewer reps and one set less. Then up to 10% comes back with each good workout.')}</li>
+      <li>${t('<b>Stuck for 3 workouts:</b> one easier day, then you try again. Stuck again: the coach suggests another exercise.')}</li></ul>
+      <p class="muted small">${t('Based on: ACSM 2009, Plotkin 2022 (weight or reps), McMaster 2013 and Halonen 2024 (time off), CSCCa/NSCA 2019 (safe return), Bell 2023 (easier days). The exact steps are a careful choice between them. If something hurts, stop.')}</p>`],
     today: [t('Today'), `<p>${t('Warm-up · {m} exercises{c} · finisher · about {d} min.', { d: E.durationOf(state), m: pv.items.filter(i => i.block !== 'finisher' && !E.isStretch(i)).length, c: coreN ? ' ' + t('(incl. {n} core)', { n: coreN }) : '' })}</p>
       <p>${t('Phase 1 (sessions 1–15): 5 exercises · Phase 2 (16–30): 6 · Phase 3 (31+): 7.')}</p><p>${t('How many days a week and the order of your workouts are set in Settings → Training plan.')}</p>`],
     days: [t('Days a week'), `<p>${t('Pick how often you can train. The app builds a balanced week from it, like well-known programs do:')}</p>
@@ -1139,12 +1224,15 @@ function renderSheet() {
   } else if (sh.type === 'swap') {
     const a = E.active(state); const it = a.items.find(i => i.uid === sh.uid);
     const alts = E.alternatives(it, state);
+    const g = EX[it.exId].group; const more = E.isStretch(it) ? [] : (it.block === 'core' ? EXERCISES.filter(e => e.group === 'Core' && !E.isOut(e.id, state)).map(e => e.id) : E.mainByGroup(g, state)).filter(id => id !== it.exId && !alts.includes(id));
     body = `<h2>${t('Swap')} ${EX[it.exId].name}</h2><p class="muted small">${t('Same muscles, same safety rules.')}</p>
       ${alts.map(id => { const ex = EX[id]; const out = state.settings.excluded.includes(id);
         return `<div class="card row link ${out ? 'dim' : ''}" data-action="do-swap" data-v="${id}">${anim(id, 'thumb')}<div class="ex-title"><div class="ex-name">${ex.name}</div><div class="ex-sub">${ex.equip}${out ? ' · ' + t('marked not in gym') : ''}</div></div></div>`; }).join('')}
+      ${more.length ? `<details class="sub-d more-lib"><summary>${t('More from the library')} · ${t(g)} (${more.length})</summary>${more.map(id => `<div class="card row link" data-action="do-swap" data-v="${id}">${anim(id, 'thumb')}<div class="ex-title"><div class="ex-name">${exName(id)}</div><div class="ex-sub">${EX[id].equip}</div></div></div>`).join('')}</details>` : ''}
       <button class="btn ghost" data-action="exclude-swap" data-v="${it.exId}">${t('“{x}” isn\'t in my gym', { x: EX[it.exId].name })}</button>`;
   } else if (sh.type === 'plan' && E.active(state)) { body = planSheet(E.active(state));
   } else if (sh.type === 'more' && E.active(state)) { body = moreSheet(E.active(state));
+  } else if (sh.type === 'why') { body = whySheet(sh.id);
   } else if (sh.type === 'focus') { body = focusSheet();
   } else if (sh.type === 'mix-done') { body = mixDoneSheet(sh);
   } else if (sh.type === 'months') { body = monthSheet();
@@ -1225,6 +1313,7 @@ function render() {
     else if (view.tab === 'history') html = renderHistory();
     else if (view.tab === 'core') html = renderCore();
     else if (view.tab === 'body') html = renderBody();
+    else if (view.tab === 'coach') html = renderCoach();
     else if (view.tab === 'library') html = renderLibrary();
     else html = renderMore();
     put(main, html);
@@ -1388,6 +1477,9 @@ const actions = {
     view.tab = v; view.detail = null; view.prevDetail = null; view.sheet = null; view.coreDraft = null; view.mixRun = null; view.patDraft = null; window.scrollTo(0, 0);
   },
   duration: async (v) => { state.settings.duration = +v; await saveMeta(); },
+  why: (v) => { view.sheet = { type: 'why', id: v }; },
+  'coach-other': () => { weekChallenge(true); },
+  'coach-all': () => { view.coachAll = !view.coachAll; },
   'focus-pick': () => { view.sheet = { type: 'focus' }; },
   'focus-set': async (v) => { state.settings.focus = v; view.moveTab = null; view.mix = null; view.sheet = null; await saveMeta(); window.scrollTo(0, 0); },
   'focus-open': (v) => openMove(focusKey() === 'core' ? F.coreKey(v, state) : v),
@@ -1743,7 +1835,7 @@ document.addEventListener('touchend', (e) => {
   if (Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 1.8 || Date.now() - sw.t > 1200) return;
   const arrows = document.querySelectorAll('.fx-arrow');
   if (arrows.length === 2 && (sw.inWork || sw.edge)) { const b = arrows[dx < 0 ? 1 : 0]; if (!b.disabled) b.click(); return; }
-  if (sw.edge && dx > 0) { const b = $app.querySelector('header [data-action="back"], header [data-action="core-close"], header [data-action="tab"][data-v="today"]'); if (b) b.click(); }
+  if (sw.edge && dx > 0) { const b = $app.querySelector('header [data-action="back"], header [data-action="core-close"], header [data-action="tab"]:not(.gear)'); if (b) b.click(); }
 }, { passive: true });
 
 // Charts: touch, drag or point at them to read a value.

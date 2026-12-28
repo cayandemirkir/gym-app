@@ -6,6 +6,8 @@ import * as B from '../js/body.js';
 import { parseBodyText, healthReader, readHealthFile } from '../js/bodyimport.js';
 import { deflateRawSync } from 'node:zlib';
 import * as F from '../js/focus.js';
+import * as C from '../js/coach.js';
+import { setLang, tDyn } from '../js/i18n.js';
 import { TEMPLATES, FOCUS_AREAS, STRETCHES } from '../js/data/program.js';
 import * as P from '../js/progress.js';
 import { lineChart, barChart } from '../js/chart.js';
@@ -681,6 +683,113 @@ test('focus tab: strength gains and weekly sets', () => {
   st.sessions = [logged('ez_curl', 20, 20, 10), logged('ez_curl', 0, 22, 10), logged('ez_curl', 10, 5, 15, 'finisher')];
   assert.deepEqual(F.gains(st, 'biceps').map(g => [g.id, g.pct]), [['ez_curl', 10]]);
   assert.equal(F.weekSets(st, 'biceps').at(-1), 2);
+});
+
+// ───────── targets after breaks, getting stuck, and the Coach tab ─────────
+const DAY = 86400000; const NOW = Date.UTC(2027, 5, 16, 12); // a Wednesday
+const CP = 'chest_press_machine';
+let logN = 0;
+/** One finished workout with one exercise, `ago` days before NOW. target = what the app had asked for. */
+function logAt(st, ago, exId, w, r, target = {}, sets = 3) {
+  st.sessions.push({ id: 'log' + logN++, date: new Date(NOW - ago * DAY).toISOString(), status: 'done', template: 'A', number: 1,
+    items: [{ uid: 'u' + logN, block: 'main', slotId: 'A_chest_main', exId, unit: 'reps', reps: [8, 12], target: { w, r, note: '', ...target }, sets: Array.from({ length: sets }, () => ({ w, r, done: true })) }] });
+}
+const goal = (st, exId = CP, now = NOW) => E.strengthTarget(exId, [8, 12], 'main', st, now);
+
+test('time off: normal under 2 weeks, no increase from 2 weeks, lighter from 3 weeks and lighter still after longer', () => {
+  const after = (days) => { const st = freshState(); logAt(st, days + 7, CP, 50, 9); logAt(st, days, CP, 50, 10); return goal(st); };
+  assert.deepEqual([after(7).w, after(7).r], [50, 11]);
+  assert.deepEqual([after(16).w, after(16).r, after(16).plan], [50, 10, 'hold']);
+  const month = after(31); assert.deepEqual([month.w, month.r, month.plan, month.cut], [40, 8, 'back', 1]);
+  const ws = [22, 31, 60, 120, 200].map(d => after(d).w); assert.deepEqual(ws, [45, 40, 35, 30, 25]);
+});
+
+test('after a month off the weight climbs back to the old one and then goes on as before', () => {
+  const st = freshState(); for (const a of [84, 77, 70]) logAt(st, a, CP, 50, 10);
+  const ws = []; for (let ago = 40; ago > 5; ago -= 7) { const t = goal(st, CP, NOW - ago * DAY); ws.push(t.w); logAt(st, ago, CP, t.w, t.r, t); }
+  assert.deepEqual(ws, [40, 45, 50, 50, 50]);
+  assert.equal(goal(st, CP, NOW - 4 * DAY).plan, 'rep');
+});
+
+test('coming back: too few reps keeps the weight for another workout', () => {
+  const st = freshState(); logAt(st, 50, CP, 50, 10); logAt(st, 7, CP, 40, 6, { plan: 'back' });
+  const t = goal(st); assert.equal(t.w, 40); assert.equal(t.plan, 'ramp');
+});
+
+test('a break shortens the workout by one set per exercise, also after a swap', () => {
+  const st = freshState(); logAt(st, 40, CP, 50, 10);
+  st.sessions[0].date = new Date(Date.now() - 40 * DAY).toISOString();
+  const short = E.strengthItem(CP, { id: 'A_chest_main', sets: 3, reps: [8, 12] }, 'main', st);
+  assert.equal(short.sets.length, 2); assert.equal(E.swapItem(short, 'pec_deck', st).sets.length, 3)
+});
+
+test('an exercise that only comes up once a month is not a break when you kept training', () => {
+  const st = freshState(); for (let a = 90; a > 0; a -= 3) logAt(st, a, 'leg_press', 80, 9);
+  logAt(st, 61, 'hip_adduction', 30, 10); logAt(st, 31, 'hip_adduction', 30, 10);
+  assert.deepEqual([goal(st, 'hip_adduction').w, goal(st, 'hip_adduction').r], [30, 11]);
+  logAt(st, 80, CP, 50, 10); assert.equal(goal(st).plan, 'back', 'chest left out for 80 days');
+});
+
+test('stuck for 3 workouts: one easier day, then the old weight with one rep more', () => {
+  const st = freshState(); for (const a of [23, 16]) logAt(st, a, CP, 50, 9);
+  assert.equal(goal(st).plan, 'hold'); // 16 days off
+  logAt(st, 9, CP, 50, 9); const t = goal(st);
+  assert.deepEqual([t.plan, t.w, t.r], ['light', 45, 12]);
+  logAt(st, 2, CP, t.w, t.r, t); const u = goal(st); assert.deepEqual([u.plan, u.w, u.r], ['again', 50, 10]);
+  // small dumbbells: the next lighter pair is too light, so fewer sets and reps at the same weight
+  const s2 = freshState(); for (const a of [23, 16, 9]) logAt(s2, a, 'db_lateral', 6, 10);
+  assert.deepEqual([goal(s2, 'db_lateral').w, goal(s2, 'db_lateral').r, goal(s2, 'db_lateral').cut], [6, 8, 1]);
+});
+
+test('a new weight with fewer reps is progress, not being stuck', () => {
+  const st = freshState(); logAt(st, 16, CP, 40, 12); logAt(st, 9, CP, 42.5, 8); logAt(st, 2, CP, 42.5, 8);
+  assert.equal(goal(st).plan, 'rep');
+});
+
+test('two reps over the range once is enough for a small step up', () => {
+  const st = freshState(); logAt(st, 3, CP, 50, 14); assert.deepEqual([goal(st).w, goal(st).r], [52.5, 8]);
+});
+
+test('core work after a long break is shorter and does not touch the ladder', () => {
+  const st = freshState(); const s = doSession(st, 'B'); s.date = new Date(Date.now() - 40 * DAY).toISOString();
+  const levels = JSON.stringify(st.core.levels); const wins = JSON.stringify(st.core.wins);
+  const b = E.buildSession('B', st); const c = b.items.find(i => i.block === 'core'); const normal = E.coreItem(c.coreSkill, st);
+  assert.ok(c.easy && c.target.r < normal.target.r);
+  c.sets.forEach(x => { x.done = true; }); st.sessions.push(b); E.finishSession(b, st);
+  assert.equal(JSON.stringify(st.core.levels), levels); assert.equal(JSON.stringify(st.core.wins), wins);
+});
+
+test('every target text has a Turkish version', () => {
+  setLang('tr');
+  try {
+    const notes = new Set();
+    for (const own of [CP, 'pull_up', 'db_lateral']) for (const days of [1, 16, 31, 60]) for (const reps of [3, 9, 12, 14]) for (const n of [0, 1, 2, 3]) for (const w of ['', 6, 50]) {
+      const st = freshState(); for (let i = n; i > 0; i--) logAt(st, days + (i - 1) * 7, own, w, reps); notes.add(goal(st, own).note);
+      logAt(st, 100, own, 60, 9); notes.add(goal(st, own).note);
+    }
+    for (const n of notes) assert.notEqual(tDyn(n), n, n);
+  } finally { setLang('en'); }
+});
+
+test('coach: review, mood and weekly rhythm', () => {
+  const st = freshState(); assert.equal(C.mood(C.review(st, NOW)), 'start');
+  for (const [a, r] of [[30, 8], [16, 9], [9, 10], [2, 11]]) logAt(st, a, CP, 50, r);
+  for (const a of [16, 9, 2]) logAt(st, a, 'leg_press', 80, 9);
+  const r = C.review(st, NOW); assert.equal(r.better[0].id, CP); assert.equal(r.stuck[0].id, 'leg_press'); assert.equal(r.stuck[0].swap, null);
+  assert.ok(['up', 'steady', 'stuck'].includes(C.mood(r)));
+  assert.equal(C.mood(C.review(st, NOW + 20 * DAY)), 'away');
+  assert.equal(C.rhythm(st, 8, new Date(NOW)).length, 8);
+  const back = freshState(); logAt(back, 60, CP, 50, 10); logAt(back, 53, CP, 50, 10); logAt(back, 10, CP, 40, 8, { plan: 'back' }); logAt(back, 3, CP, 45, 9, { plan: 'ramp' });
+  const rb = C.review(back, NOW); assert.equal(C.mood(rb), 'back'); assert.deepEqual([rb.back.home, rb.back.of], [0, 1]);
+});
+
+test('coach: the challenge stays valid for its week and knows when it is done', () => {
+  const st = freshState(); const now = new Date(NOW); const wk = B.weekRange(0, now).from;
+  for (const [a, r] of [[23, 8], [16, 9], [9, 10]]) logAt(st, a, CP, 50, r);
+  const seen = new Set(); for (let n = 0; n < 8; n++) { const c = C.makeChallenge(st, n, now); seen.add(c.type); assert.ok(C.challengeValid(c, st, now)); assert.equal(C.challengeState(c, st, now).done, false); }
+  assert.ok(seen.size > 1);
+  const c = { type: 'reps', id: CP, w: 50, r: 11, week: wk.toDateString() }; logAt(st, 1, CP, 50, 11); assert.ok(C.challengeState(c, st, now).done);
+  assert.equal(C.challengeValid(c, st, new Date(NOW + 7 * DAY)), false); assert.equal(C.challengeValid({ week: wk.toDateString(), type: 'x' }, st, now), false);
 });
 
 // ───────── progress graphs ─────────

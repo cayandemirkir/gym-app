@@ -10,7 +10,7 @@ export const locale = () => (lang === 'tr' ? 'tr-TR' : 'en-GB');
 const fill = (s, vars) => (vars ? s.replace(/\{(\w+)\}/g, (_, k) => (vars[k] ?? '')) : s);
 export function t(s, vars) {
   const tr = lang === 'tr' ? TR[s] : null;
-  return fill(tr ?? s.replace(/^(nav|mm|gym):/, ''), vars); // 'nav:' marks a word that means something else elsewhere (Back button vs. Back muscles)
+  return fill(tr ?? s.replace(/^(nav|mm|gym|tag):/, ''), vars); // 'nav:' marks a word that means something else elsewhere (Back button vs. Back muscles)
 }
 
 /** Texts made by the program engine (targets, wins), translated by pattern. */
@@ -18,6 +18,12 @@ const DYN = [
   [/^First time: pick a weight you could lift ~(\d+)×, stop at (\d+)$/, 'İlk sefer: ~$1 kez kaldırabileceğin bir ağırlık seç, $2\'de dur'],
   [/^↑ You hit (\d+) reps last time\. Weight up!$/, '↑ Geçen sefer $1 tekrara ulaştın. Ağırlığı artır!'],
   [/^↑ (\d+) reps two sessions in a row\. Small step up: \+([\d.]+) kg$/, '↑ Üst üste iki seans $1 tekrar. Küçük bir artış: +$2 kg'],
+  [/^↑ Well over (\d+) reps last time\. Small step up: \+([\d.]+) kg$/, '↑ Geçen sefer $1 tekrarı rahatça aştın. Küçük bir artış: +$2 kg'],
+  [/^Back after (\d+) days off: ([\d.]+) → ([\d.]+) kg, easy reps$/, '$1 gün aradan sonra: $2 → $3 kg, rahat tekrarlar'],
+  [/^Back after (\d+) days off: fewer reps, keep them easy$/, '$1 gün aradan sonra: daha az tekrar, rahat yap'],
+  [/^Getting back: \+([\d.]+) kg\. Your old weight was ([\d.]+) kg$/, 'Ritme dönüş: +$1 kg. Eski ağırlığın $2 kg idi'],
+  [/^Getting back: ([\d.]+) kg, your old weight$/, 'Ritme dönüş: $1 kg, yani eski ağırlığın'],
+  [/^(\d+) days since your last workout: same as last time, no increase$/, 'Son antrenmandan bu yana $1 gün geçti: geçen seferle aynı, artış yok'],
   [/^New record on (.+)$/, '$1: yeni rekor'],
   [/^(.+) → Level (\d+) unlocked$/, (m, a, b) => `${t(a)} → Seviye ${b} açıldı`],
   [/^Badge: (\d+) core sessions? done$/, 'Rozet: $1 core seansı tamamlandı'],
@@ -31,6 +37,32 @@ export function tDyn(s) {
 }
 
 const TR = {
+  // coach
+  'nav:Coach': 'Koç', 'tag:new': 'yeni', '{n} rep': '{n} tekrar', 'easier': 'daha kolay', 'same': 'aynı', 'Next target': 'Sıradaki hedef', 'Last times': 'Son seferler', 'Find your weight': 'Kilonu bul',
+  'Getting back: this weight once more, then up': 'Ritme dönüş: bu ağırlık bir kez daha, sonra artar',
+  'A while since this exercise: start where you left off': 'Bu hareketi yapmayalı epey oldu: kaldığın yerden başla',
+  'Rested: now one rep more than before': 'Dinlendin: şimdi öncekinden 1 tekrar fazla',
+  'Stuck 3 times: one easier day, then you go on': '3 seferdir aynı yerdesin: bir kolay gün, sonra devam',
+  '{n} days off: same weights as last time, nothing harder.': '{n} gün ara verdin: ağırlıklar geçen seferle aynı, zorlaşma yok.',
+  'Welcome back after {n} days. Weights start lighter and climb back step by step.': '{n} gün sonra tekrar hoş geldin. Ağırlıklar daha hafif başlar, adım adım geri çıkar.',
+  '{x}: {n} in one set. That is one rep more than ever.': '{x}: tek sette {n}. Bu, bugüne kadarki en iyinden 1 tekrar fazla.',
+  'Try something new: {x}': 'Yeni bir şey dene: {x}', '{n} sets for: {x}. It got the least work lately.': '{x} için {n} set. Son zamanlarda en az çalışan kasın bu.',
+  '{n} workouts this week. The rhythm comes first.': 'Bu hafta {n} antrenman. Önce ritim.', 'Challenge done!': 'Hedef tamam!', 'Until Sunday': 'Pazara kadar', 'Another one': 'Başka bir tane',
+  'Getting to know you': 'Seni tanıyorum', '{n} more workouts and your first review is here.': '{n} antrenman daha, sonra ilk değerlendirmen burada.',
+  'Good to see you': 'Seni görmek güzel', 'Finding your rhythm again': 'Ritmini yeniden buluyorsun', '{a} of {b} exercises are back at their old weight.': '{b} hareketten {a} tanesi eski ağırlığına döndü.',
+  'You are getting stronger': 'Güçleniyorsun', '{n} exercises improved in the last 4 weeks.': 'Son 4 haftada {n} hareket gelişti.',
+  'Time for a small change': 'Küçük bir değişiklik zamanı', '{n} exercises are standing still. The plan below takes care of it.': '{n} hareket yerinde sayıyor. Aşağıdaki plan bununla ilgileniyor.',
+  'Your old weights come back step by step.': 'Eski ağırlıkların adım adım geri geliyor.', 'Holding steady': 'Seviyeni koruyorsun', 'One more rep somewhere is all it takes.': 'Bir yerde tek bir tekrar fazlası yeter.',
+  'strength, 4 weeks': 'güç, 4 hafta', 'Workouts per week': 'Haftalık antrenman', 'Last 8 weeks': 'Son 8 hafta', 'This week: {a} of {b}': 'Bu hafta: {a} / {b}',
+  'Go to the workout': 'Antrenmana git', 'Challenge of the week': 'Haftanın hedefi', 'Standing still': 'Yerinde sayanlar', 'What got better': 'Gelişenler',
+  'Stuck again. Try this instead: {x}': 'Yine takıldı. Bunun yerine dene: {x}', '3 times {x}. Next: one easier day.': '3 kez {x}. Sırada: bir kolay gün.',
+  'Show less': 'Daha az göster', 'Show all {n}': 'Tümünü göster ({n})', 'Exercise library': 'Hareket kütüphanesi', 'More from the library': 'Kütüphaneden daha fazlası',
+  'How the coach thinks': 'Koç nasıl düşünür',
+  '<b>Reps first, then weight.</b> Reach the top of the rep range twice in a row (or go 2 reps over it once) and the weight goes up one small step.': '<b>Önce tekrar, sonra ağırlık.</b> Tekrar aralığının üst sınırına üst üste iki kez ulaş (ya da bir kez 2 tekrar aş), ağırlık küçük bir adım artar.',
+  '<b>2 to 3 weeks off:</b> strength holds that long, so the weight stays the same. No increase.': '<b>2-3 hafta ara:</b> güç bu kadar süre korunur, ağırlık aynı kalır. Artış yok.',
+  '<b>3 weeks or more off:</b> 10 to 20% lighter after about a month, 30% after 2 months, up to 50% after half a year. Fewer reps and one set less. Then up to 10% comes back with each good workout.': '<b>3 hafta ve üzeri ara:</b> yaklaşık bir ayda %10-20, 2 ayda %30, yarım yılda %50\'ye kadar daha hafif. Daha az tekrar ve bir set eksik. Sonra her iyi antrenmanda %10\'a kadarı geri gelir.',
+  '<b>Stuck for 3 workouts:</b> one easier day, then you try again. Stuck again: the coach suggests another exercise.': '<b>3 antrenmandır takıldıysan:</b> bir kolay gün, sonra yeniden dene. Yine takılırsa koç başka bir hareket önerir.',
+  'Based on: ACSM 2009, Plotkin 2022 (weight or reps), McMaster 2013 and Halonen 2024 (time off), CSCCa/NSCA 2019 (safe return), Bell 2023 (easier days). The exact steps are a careful choice between them. If something hurts, stop.': 'Kaynaklar: ACSM 2009, Plotkin 2022 (ağırlık mı tekrar mı), McMaster 2013 ve Halonen 2024 (ara verme), CSCCa/NSCA 2019 (güvenli dönüş), Bell 2023 (kolay günler). Kesin adımlar, bunların arasında dikkatli bir seçimdir. Bir yer ağrırsa dur.',
   // round 10
   'Machine': 'Makine',
   '+ Add {x} exercise': '+ {x} hareketi ekle', 'A lighter day is fine too.': 'Daha hafif bir gün de olur.', 'Between exercises': 'Hareketler arası',

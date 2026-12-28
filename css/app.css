@@ -734,3 +734,28 @@ b.ss { color: var(--accent); }
 .b-imp { border-top: 1px solid var(--line); padding: 14px 0; } .b-imp h3 { margin: 0 0 6px; } .b-imp .btn { width: 100%; text-align: center; text-decoration: none; } .b-imp .actions .btn { width: auto; flex: 1; }
 .b-imp .steps { padding-left: 20px; margin: 8px 0 12px; font-size: 14px; } .b-imp .steps li { margin-bottom: 6px; }
 .b-imp summary { padding: 12px 0; cursor: pointer; font-size: 14px; font-weight: 600; } .b-imp textarea { font-size: 16px; margin-bottom: 8px; }
+
+/* ───────── coach ───────── */
+.hero-note { background: var(--card2); border-radius: 12px; padding: 10px 12px; font-size: 14px; line-height: 1.4; margin-bottom: 12px; }
+.co-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; } .co-top > div:first-child { min-width: 0; }
+.co-top .hero-title { font-size: 24px; line-height: 1.15; margin-top: 0; text-wrap: balance; } .co-top .hero-meta { margin: 0; line-height: 1.4; }
+.co-num { flex: none; text-align: right; } .co-num b { display: block; font-size: 30px; line-height: 1; font-weight: 800; letter-spacing: -.02em; color: var(--ok); } .co-num span { font-size: 12px; color: var(--muted); }
+.co-weeks { position: relative; display: flex; align-items: flex-end; gap: 8px; height: 56px; margin-top: 18px; }
+.co-weeks i { flex: 1; border-radius: 6px; background: var(--mm-mid); } .co-weeks i.hit { background: var(--accent); }
+.co-weeks u { position: absolute; left: 0; right: 0; border-top: 1px dashed var(--muted); opacity: .6; }
+.co-cap { display: flex; justify-content: space-between; margin-top: 8px; font-size: 13px; color: var(--muted); }
+.co-plan { padding-top: 4px; } .co-plan > button:not(.btn) { appearance: none; background: none; border: 0; border-bottom: 1px solid var(--line); width: 100%; min-height: 60px; padding: 8px 0; color: var(--text); font: inherit; display: flex; align-items: center; gap: 12px; cursor: pointer; text-align: left; }
+.co-plan .anim.mini { width: 44px; height: 44px; flex: none; border-radius: 12px; }
+.co-plan span { flex: 1; min-width: 0; } .co-plan span b { display: block; font-size: 15px; font-weight: 600; } .co-plan span small { font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.co-plan > .btn { width: 100%; margin-top: 12px; }
+.ct { flex: none; font-style: normal; font-size: 13px; font-weight: 700; padding: 4px 9px; border-radius: 999px; background: var(--card2); color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ct.up { color: var(--ok); } .ct.down { color: var(--bwarm); } .ct.new { color: var(--bcore); }
+.co-rows { padding-top: 4px; padding-bottom: 4px; } .co-rows .gain { padding: 8px 0; } .co-rows .gain:last-child { border-bottom: 0; } .co-rows .gain small { display: block; font-weight: 500; font-size: 13px; color: var(--muted); margin-top: 2px; } .co-rows .gain em { font-style: normal; color: var(--muted); }
+.chal-top { display: flex; align-items: center; gap: 12px; } .chal-top p { margin: 0; line-height: 1.4; } .chal-top button { appearance: none; border: 0; background: none; padding: 0; flex: none; cursor: pointer; } .chal-top .anim.mini { width: 56px; height: 56px; border-radius: 14px; }
+.chal-i { font-size: 30px; line-height: 1; }
+.chal-bar { height: 8px; border-radius: 4px; background: var(--card2); margin-top: 12px; overflow: hidden; } .chal-bar i { display: block; height: 100%; border-radius: 4px; background: var(--accent); }
+.chal-foot { display: flex; align-items: center; justify-content: space-between; min-height: 36px; margin-top: 10px; font-size: 14px; color: var(--muted); } .chal.ok .chal-foot { color: var(--ok); font-weight: 700; }
+.why .anim.tile { width: 132px; height: 132px; margin: 4px auto 10px; } .why-t { text-align: center; } .why-t small { display: block; color: var(--muted); font-size: 13px; } .why-t b { font-size: 28px; font-weight: 800; letter-spacing: -.02em; }
+.why > p { text-align: center; margin: 6px 0 14px; line-height: 1.4; } .why > .btn { margin-top: 14px; width: 100%; }
+.lib-link { appearance: none; border: 0; width: 100%; font: inherit; color: var(--text); text-align: left; } .lib-link .ico { width: 24px; height: 24px; flex: none; color: var(--accent); } .lib-link small { display: block; color: var(--muted); font-size: 13px; }
+.more-lib summary { padding: 12px 0; font-weight: 600; }
