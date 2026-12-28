@@ -80,9 +80,12 @@ export function restLeft(state, ids, now = Date.now()) {
   return left;
 }
 
-// ───────── weight and measurements ─────────
+// ───────── weight, body composition and measurements ─────────
 // Saved in settings.body: [{ d: '2026-12-25', weight: 68.4, waist: 82 }], one entry a day, oldest first. Part of the backup.
-export const METRICS = [['weight', 'Weight', 'kg'], ['waist', 'Waist', 'cm'], ['chest', 'Chest', 'cm'], ['arm', 'Arm', 'cm'], ['hips', 'Hips', 'cm'], ['thigh', 'Thigh', 'cm']];
+// Body composition comes from a scan or a smart scale. Every value is optional.
+export const COMPOSITION = [['fat', 'Body fat', '%'], ['fatKg', 'Fat mass', 'kg'], ['muscle', 'Muscle mass', 'kg'], ['lean', 'Lean mass', 'kg'], ['water', 'Body water', 'L'], ['visceral', 'Visceral fat', ''], ['bioAge', 'Body age', '']];
+export const TAPE = [['waist', 'Waist', 'cm'], ['chest', 'Chest', 'cm'], ['arm', 'Arm', 'cm'], ['hips', 'Hips', 'cm'], ['thigh', 'Thigh', 'cm']];
+export const METRICS = [['weight', 'Weight', 'kg'], ...COMPOSITION, ...TAPE];
 const okNum = (v) => { const n = +String(v ?? '').replace(',', '.'); return n > 0 && n < 400 ? Math.round(n * 10) / 10 : null; };
 export function cleanBody(list) {
   if (!Array.isArray(list)) return [];
@@ -96,4 +99,29 @@ export function setBodyEntry(list, d, values) {
   return cleanBody(Object.keys(e).length > 1 ? [...rest, e] : rest);
 }
 export const bodyPoints = (list, k) => cleanBody(list).filter(x => x[k]).map(x => ({ date: x.d, value: x[k] }));
+/**
+ * Adds imported rows. A value that is already saved for a day always stays, so importing twice changes nothing.
+ * Returns { list, added: how many values are new, days: on how many days }.
+ */
+export function mergeBody(list, rows) {
+  let out = cleanBody(list); let added = 0; let days = 0;
+  const byDay = new Map(out.map(x => [x.d, x]));
+  for (const row of cleanBody(rows)) {
+    const old = byDay.get(row.d) || { d: row.d }; const fresh = {};
+    for (const [k] of METRICS) { const n = okNum(row[k]); if (n && !old[k]) fresh[k] = n; }
+    const n = Object.keys(fresh).length; if (!n) continue;
+    byDay.set(row.d, { ...old, ...fresh }); added += n; days++;
+  }
+  out = cleanBody([...byDay.values()]);
+  return { list: out, added, days };
+}
+/** What the newest scan says the body is made of, in kg: { d, weight, fat, muscle, other } or null. muscle is null when it was not measured. */
+export function makeup(list) {
+  const e = cleanBody(list).filter(x => x.weight && (x.fat || x.fatKg)).pop(); if (!e) return null;
+  const r = (n) => Math.round(n * 10) / 10;
+  const fat = e.fatKg || r(e.weight * e.fat / 100); const free = r(e.weight - fat);
+  if (free <= 0) return null;
+  const muscle = e.muscle && e.muscle <= free ? e.muscle : null;
+  return { d: e.d, weight: e.weight, fat, muscle, other: r(free - (muscle || 0)) };
+}
 export const todayKey = () => localDay();

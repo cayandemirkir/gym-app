@@ -747,9 +747,9 @@ function renderBody() {
 /** Weight and measurements: the latest value, a chart, and every entry (tap to change). */
 function bodyLog() {
   const log = B.cleanBody(state.settings.body);
-  const add = `<button class="btn ghost" data-action="body-add">${t('+ Add today')}</button>`;
-  if (!log.length) return `<section class="card"><h3>${t('Weight & measurements')}</h3><p class="muted small">${t('Write down your weight or waist now and then to see how it changes. Fill in only what you want.')}</p>${add}</section>`;
-  const have = B.METRICS.filter(([k]) => log.some(x => x[k]));
+  const add = `<div class="actions b-add"><button class="btn ghost" data-action="body-add">${t('+ Add today')}</button><button class="btn ghost" data-action="body-import">${t('Bring in values')}</button></div>`;
+  if (!log.length) return `<section class="card"><h3>${t('Weight & measurements')}</h3><p class="muted small">${t('Write down your weight, body fat, muscle or waist now and then to see how it changes. Fill in only what you want.')}</p>${add}</section>`;
+  const have = B.METRICS.filter(([k]) => log.some(x => x[k])); const mk = B.makeup(log);
   const [k, , unit] = have.find(([x]) => x === view.metric) || have[0];
   const pts = B.bodyPoints(log, k); const last = pts[pts.length - 1];
   const from = pts.find(x => (new Date(last.date) - new Date(x.date)) <= 31 * 86400000); const diff = Math.round((last.value - from.value) * 10) / 10;
@@ -757,16 +757,65 @@ function bodyLog() {
   return `<section class="card"><h3>${t('Weight & measurements')}</h3>
     ${have.length > 1 ? `<div class="chips">${have.map(([x, n]) => `<button class="pill ${x === k ? 'on' : ''}" data-action="body-metric" data-v="${x}">${t(n)}</button>`).join('')}</div>` : ''}
     <div class="b-now"><b>${num(last.value)}</b> ${unit}<span class="muted small">${date(last.date)}${from !== last ? ` · ${diff > 0 ? '+' : diff < 0 ? '−' : ''}${num(Math.abs(diff))} ${unit} ${t('since {d}', { d: date(from.date) })}` : ''}</span></div>
-    ${pts.length > 1 ? lineChart(pts, { unit, loc: locale() }) : ''}${add}
-    <details class="b-all" data-grp="body-log" ${view.histOpen['body-log'] ? 'open' : ''}><summary>${t('All entries')} (${log.length})</summary>${log.slice().reverse().map(x => `<div class="b-line link" data-action="body-add" data-v="${x.d}"><span>${fmtDate(x.d + 'T12:00:00', { day: 'numeric', month: 'short', year: 'numeric' })}</span><b>${B.METRICS.filter(([m]) => x[m]).map(([m, n, u]) => `${m === 'weight' ? '' : t(n) + ' '}${num(x[m])} ${u}`).join(' · ')} ›</b></div>`).join('')}</details></section>`;
+    ${pts.length > 1 ? lineChart(thin(pts, 60), { unit, loc: locale() }) : ''}
+    ${mk ? `<div class="b-make"><h4 class="set-h">${t('Made up of')} <small>${date(mk.d)}</small></h4>
+      <div class="b-bar">${[['muscle', mk.muscle], ['other', mk.other], ['fat', mk.fat]].map(([c, v]) => (v ? `<i class="m-${c}" style="width:${v / mk.weight * 100}%"></i>` : '')).join('')}</div>
+      <div class="b-key">${mk.muscle ? `<span><i class="m-muscle"></i>${t('Muscle')} ${num(mk.muscle)} kg</span>` : ''}<span><i class="m-other"></i>${mk.muscle ? t('Water, bones, organs') : t('Everything but fat')} ${num(mk.other)} kg</span><span><i class="m-fat"></i>${t('Fat')} ${num(mk.fat)} kg</span></div></div>` : ''}${add}
+    <details class="b-all" data-grp="body-log" ${view.histOpen['body-log'] ? 'open' : ''}><summary>${t('All entries')} (${log.length})</summary>${log.slice(view.bodyAll ? 0 : -30).reverse().map(x => `<div class="b-line link" data-action="body-add" data-v="${x.d}"><span>${fmtDate(x.d + 'T12:00:00', { day: 'numeric', month: 'short', year: 'numeric' })}</span><b>${entryText(x)} ›</b></div>`).join('')}${log.length > 30 && !view.bodyAll ? `<button class="btn ghost sm" data-action="body-all">${t('Show all')}</button>` : ''}</details></section>`;
 }
-function bodySheet(d) {
-  const log = B.cleanBody(state.settings.body); const e = log.find(x => x.d === d); const prev = log.filter(x => x.d < d).reverse();
+/** Long lists: at most n points, evenly spread, always with the first and the newest. */
+const thin = (pts, n) => (pts.length <= n ? pts : Array.from({ length: n }, (_, i) => pts[Math.round(i * (pts.length - 1) / (n - 1))]));
+/** One line per day: the first three values, then how many more there are. */
+function entryText(x) {
+  const have = B.METRICS.filter(([m]) => x[m]);
+  return have.slice(0, 3).map(([m, n, u]) => `${m === 'weight' ? '' : t(n) + ' '}${num(x[m])}${u ? ' ' + u : ''}`).join(' · ') + (have.length > 3 ? ` · +${have.length - 3}` : '');
+}
+/** Your newest weight is also used for the calories. days: the days that just changed. */
+function useNewestWeight(days) {
+  const w = B.bodyPoints(state.settings.body, 'weight').pop();
+  if (w && days.includes(w.date)) state.settings.profile.weightKg = w.value;
+}
+/** Values read from text or a file. One day opens in the form to check; more days ask first. */
+function offerBody(rows) {
+  if (!rows.length) { alert(t('No measurements found. Your saved values were not changed.')); return; }
+  if (rows.length === 1) { const { d, ...draft } = rows[0]; view.sheet = { type: 'body', d, draft }; render(); return; }
+  const m = B.mergeBody(state.settings.body, rows);
+  if (!m.added) { view.sheet = null; render(); toast(t('Everything in it is already saved.')); return; }
+  const day = (d) => fmtDate(d + 'T12:00:00', { day: 'numeric', month: 'short', year: 'numeric' });
+  const kinds = B.METRICS.filter(([k]) => rows.some(r => r[k])).map(([, n]) => t(n)).join(', ');
+  confirmSheet(t('Add these values?'), t('{n} new values on {days} days, {from} – {to}: {kinds}. Values you already saved stay as they are.', { n: m.added, days: m.days, from: day(rows[0].d), to: day(rows[rows.length - 1].d), kinds }), t('Add'), async () => {
+    state.settings.body = B.mergeBody(state.settings.body, rows).list; useNewestWeight(rows.map(r => r.d));
+    await saveMeta(); toast(t('Added.'));
+  });
+}
+const bodyImport = () => import('./bodyimport.js'); // loaded only when needed: it uses newer Safari features (16.4+)
+const SHORTCUT = 'Gym Log'; // the name the user gives the iPhone shortcut
+function importSheet() {
+  const step = (list) => `<ol class="steps">${list.map(x => `<li>${x}</li>`).join('')}</ol>`;
+  return `<h2>${t('Bring in values')}</h2><p class="muted small">${t('Everything is read on this phone. Nothing is sent anywhere.')}</p>
+    <section class="b-imp"><h3>${t('Evolt or another body scan')}</h3>
+      ${step([t('Take a screenshot of your result.'), t('Open it in Photos, hold your finger on the text, then Select All → Copy.'), t('Come back and tap Paste. You check the numbers before they are saved.')])}
+      <button class="btn" data-action="body-paste">${t('Paste')}</button>
+      <details><summary>${t('Paste does not work?')}</summary><textarea id="body-text" placeholder="${t('Paste or type here, for example: Body fat 20 %')}"></textarea><button class="btn ghost" data-action="body-read">${t('Read this text')}</button></details></section>
+    <section class="b-imp"><h3>Apple Health</h3><p class="muted small">${t('Weight, body fat, lean mass and waist.')}</p>
+      <details><summary>${t('All past values, from a file')}</summary>
+        ${step([t('Health app → your picture at the top right → Export All Health Data. This can take a few minutes.'), t('Choose Save to Files.'), t('Pick that export.zip here.')])}
+        <label class="btn">${t('Choose the file')}<input type="file" accept=".zip,.xml,application/zip,text/xml,application/xml" data-field="health-file" hidden></label><p class="muted small" id="health-progress"></p></details>
+      <details><summary>${t('Newest values, with a shortcut')}</summary><p class="small">${t('Set it up once in the Shortcuts app:')}</p>
+        ${step([t('New shortcut, named <b>{n}</b>.', { n: SHORTCUT }), t('Add <b>Find Health Samples</b> three times: Weight, Body Fat Percentage, Lean Body Mass. In each: sort by Start Date, Latest First, limit 1.'),
+          t('Add <b>Text</b> with three lines, one for each result: <b>Weight</b>, <b>Body fat</b>, <b>Lean mass</b>. After each word put the result’s Value, Unit and Start Date.'), t('Add <b>Copy to Clipboard</b> with that text.')])}
+        <p class="small">${t('From then on: run it, come back here, tap Paste.')}</p>
+        <div class="actions"><a class="btn ghost" href="shortcuts://run-shortcut?name=${encodeURIComponent(SHORTCUT)}">${t('Run the shortcut')}</a><button class="btn" data-action="body-paste">${t('Paste')}</button></div></details></section>
+    <section class="b-imp"><h3>Strava</h3><p class="muted small">${t('Strava does not measure body fat or muscle, so there is nothing to bring in here.')}</p></section>
+    <button class="btn ghost" data-action="close-sheet">${t('Cancel')}</button>`;
+}
+function bodySheet(d, draft) {
+  const log = B.cleanBody(state.settings.body); const saved = log.find(x => x.d === d); const e = draft ? { ...saved, ...draft } : saved; const prev = log.filter(x => x.d < d).reverse();
   const hint = (k) => prev.find(x => x[k])?.[k] ?? (k === 'weight' ? state.settings.profile.weightKg : '');
-  return `<h2>${t('Weight & measurements')}</h2><p class="muted small">${t('Fill in only what you measured. The grey numbers are from last time.')}</p>
+  return `<h2>${t('Weight & measurements')}</h2><p class="muted small">${draft ? t('Check the numbers before you save.') : t('Fill in only what you measured. The grey numbers are from last time.')}</p>
     <label class="field">${t('Date')}<input type="date" class="txt" data-field="body-date" value="${d}" max="${E.localDay()}"></label>
-    <div class="prof">${B.METRICS.map(([k, n, u]) => `<label>${t(n)} (${u})<input type="number" inputmode="decimal" step="0.1" class="num" data-body="${k}" value="${e?.[k] ?? ''}" placeholder="${hint(k)}"></label>`).join('')}</div>
-    <div class="actions stack"><button class="btn" data-action="body-save">${t('Save')}</button>${e ? `<button class="btn danger-ghost" data-action="body-del">${t('Delete')}</button>` : ''}<button class="btn ghost" data-action="close-sheet">${t('Cancel')}</button></div>`;
+    ${[['', B.METRICS.slice(0, 1)], [t('Body composition'), B.COMPOSITION], [t('Tape measure'), B.TAPE]].map(([title, list]) => `${title ? `<h4 class="set-h">${title}</h4>` : ''}<div class="prof">${list.map(([k, n, u]) => `<label>${t(n)}${u ? ` (${u})` : ''}<input type="number" inputmode="decimal" step="0.1" class="num" data-body="${k}" value="${e?.[k] ?? ''}" placeholder="${hint(k)}"></label>`).join('')}</div>`).join('')}
+    <div class="actions stack"><button class="btn" data-action="body-save">${t('Save')}</button>${saved && !draft ? `<button class="btn danger-ghost" data-action="body-del">${t('Delete')}</button>` : ''}<button class="btn ghost" data-action="close-sheet">${t('Cancel')}</button></div>`;
 }
 
 // ───────── EXERCISE DETAIL ─────────
@@ -1019,7 +1068,8 @@ function renderSheet() {
   } else if (sh.type === 'plan' && E.active(state)) { body = planSheet(E.active(state));
   } else if (sh.type === 'more' && E.active(state)) { body = moreSheet(E.active(state));
   } else if (sh.type === 'months') { body = monthSheet();
-  } else if (sh.type === 'body') { body = bodySheet(sh.d);
+  } else if (sh.type === 'body') { body = bodySheet(sh.d, sh.draft);
+  } else if (sh.type === 'body-import') { body = importSheet();
   } else if (sh.type === 'superset' && E.active(state)) { body = supersetSheet(E.active(state), sh.uid);
   } else if (sh.type === 'locked') {
     body = `<h2>${t("You're in a workout")}</h2><p>${t('Finish or discard the workout first. Everything you entered stays saved.')}</p>
@@ -1376,10 +1426,17 @@ const actions = {
     const vals = Object.fromEntries([...document.querySelectorAll('[data-body]')].map(i => [i.dataset.body, i.value]));
     if (view.sheet.edit && view.sheet.d !== d) state.settings.body = B.setBodyEntry(state.settings.body, view.sheet.d, {}); // moved to another day
     state.settings.body = B.setBodyEntry(state.settings.body, d, vals);
-    const w = B.bodyPoints(state.settings.body, 'weight').pop(); // your newest weight is also used for the calories
-    if (w && w.date === d) state.settings.profile.weightKg = w.value;
+    useNewestWeight([d]);
     view.sheet = null; await saveMeta();
   },
+  'body-import': () => { view.sheet = { type: 'body-import' }; },
+  'body-all': () => { view.bodyAll = true; },
+  'body-paste': async () => {
+    let text = '';
+    try { text = await navigator.clipboard.readText(); } catch (_) { toast(t('The phone did not allow it. Paste into the text box instead.')); return; }
+    offerBody((await bodyImport()).parseBodyText(text, E.localDay()));
+  },
+  'body-read': async () => { const text = document.getElementById('body-text').value; offerBody((await bodyImport()).parseBodyText(text, E.localDay())); },
   'body-del': async () => { state.settings.body = B.setBodyEntry(state.settings.body, view.sheet.d, {}); view.sheet = null; await saveMeta(); },
   go: (v) => { if (!v) return; if (v !== view.openUid) hideRecord(); view.openUid = v; view.sel = null; view.sheet = null; window.scrollTo(0, 0); },
   'open-plan': () => { view.sheet = { type: 'plan' }; },
@@ -1643,11 +1700,24 @@ document.addEventListener('change', async (e) => {
   if (f === 'rest-sound') { state.settings.restSound = el.checked; await saveMeta(); render(); return; }
   if (f === 'warm-sets') { state.settings.warmSets = el.checked; await saveMeta(); render(); return; }
   if (f === 'body-date') { // a day you already filled in opens with its values
-    if (el.value && B.cleanBody(state.settings.body).some(x => x.d === el.value)) { view.sheet = { type: 'body', d: el.value }; render(); }
+    if (el.value && B.cleanBody(state.settings.body).some(x => x.d === el.value)) { // what you typed so far comes along, except when you were changing another day
+      const typed = view.sheet.edit ? {} : Object.fromEntries([...document.querySelectorAll('[data-body]')].filter(i => i.value).map(i => [i.dataset.body, i.value]));
+      view.sheet = { type: 'body', d: el.value, draft: Object.keys(typed).length ? typed : undefined }; render();
+    }
     return;
   }
   if (f === 'stretch') { state.settings.stretch = el.checked; await saveMeta(); render(); return; }
   if (f === 'awake') { state.settings.keepAwake = el.checked; await saveMeta(); render(); return; }
+  if (f === 'health-file') {
+    const file = el.files[0]; if (!file) return; const sheet = view.sheet;
+    const say = (x) => { const p = document.getElementById('health-progress'); if (p) p.textContent = x; };
+    try {
+      const rows = await (await bodyImport()).readHealthFile(file, (n) => say(t('Reading… {n} %', { n: Math.round(n * 100) })));
+      if (view.sheet === sheet) offerBody(rows); // closed while reading = cancelled
+    } catch (_) { alert(t('This file could not be read. Pick the export.zip from the Health app.')); }
+    finally { say(''); el.value = ''; }
+    return;
+  }
   if (f !== 'import') return;
   const file = el.files[0]; if (!file) return;
   try {

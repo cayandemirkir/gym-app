@@ -689,3 +689,13 @@ b.ss { color: var(--accent); }
 .w-machines::-webkit-scrollbar { display: none; }
 .w-mach { flex: 0 0 82px; scroll-snap-align: start; }
 .add-str { display: block; width: 100%; min-height: 44px; margin-top: 10px; }
+
+/* ───────── body composition and bringing in values ───────── */
+.b-add .btn { flex: 1; }
+.b-make { margin: 14px 0; } .b-make small { color: var(--muted); font-weight: 500; }
+.b-bar { display: flex; gap: 2px; height: 14px; border-radius: 7px; overflow: hidden; } .b-bar i { display: block; height: 100%; }
+.b-make .b-key { justify-content: flex-start; }
+.m-muscle, .b-key .m-muscle { background: var(--b3); } .m-other, .b-key .m-other { background: var(--b1); } .m-fat, .b-key .m-fat { background: var(--b-rest); }
+.b-imp { border-top: 1px solid var(--line); padding: 14px 0; } .b-imp h3 { margin: 0 0 6px; } .b-imp .btn { width: 100%; text-align: center; text-decoration: none; } .b-imp .actions .btn { width: auto; flex: 1; }
+.b-imp .steps { padding-left: 20px; margin: 8px 0 12px; font-size: 14px; } .b-imp .steps li { margin-bottom: 6px; }
+.b-imp summary { padding: 12px 0; cursor: pointer; font-size: 14px; font-weight: 600; } .b-imp textarea { font-size: 16px; margin-bottom: 8px; }

@@ -3,6 +3,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as E from '../js/engine.js';
 import * as B from '../js/body.js';
+import { parseBodyText, healthReader, readHealthFile } from '../js/bodyimport.js';
+import { deflateRawSync } from 'node:zlib';
 import { TEMPLATES } from '../js/data/program.js';
 import { EX } from '../js/data/exercises.js';
 import { LOAD } from '../js/data/joints.js';
@@ -547,4 +549,52 @@ test('add a stretch in the middle, swap it, and a workout saved before stretches
   const back = JSON.parse(JSON.stringify(old)); E.addStretch(back, 'childs_pose', back.items[0].uid);
   assert.deepEqual(lifts(back), old.items); E.finishSession(back, st);
   assert.ok(st.sessions.length === 0 || st.sessions.every(x => x.items));
+});
+
+// Made-up numbers only: the repo is public.
+test('body composition: old entries stay, imports never replace a saved value', () => {
+  const old = [{ d: '2026-01-05', weight: 80, waist: 90 }];
+  const m = B.mergeBody(old, [{ d: '2026-01-05', weight: 81, fat: 20 }, { d: '2026-01-06', weight: 80.5 }]);
+  assert.deepEqual(m, { list: [{ d: '2026-01-05', weight: 80, waist: 90, fat: 20 }, { d: '2026-01-06', weight: 80.5 }], added: 2, days: 2 });
+  assert.equal(B.mergeBody(m.list, [{ d: '2026-01-05', weight: 81, fat: 20 }]).added, 0);
+  assert.deepEqual(B.makeup([{ d: '2026-01-05', weight: 80, fat: 20, muscle: 36 }]), { d: '2026-01-05', weight: 80, fat: 16, muscle: 36, other: 28 });
+  assert.equal(B.makeup(old), null);
+});
+
+test('body text: scan results, units, dates and Turkish', () => {
+  const today = '2026-02-10'; const one = (x) => parseBodyText(x, today);
+  assert.deepEqual(one('Scan date 3 Feb 2026\nWeight\n80.0 kg\nBody Fat % 20.5\nBody Fat Mass 16.4 kg\nSkeletal Muscle Mass: 36.1kg\nLean Body Mass 63.6 kg\nTotal Body Water 46 L\nVisceral Fat Level 6\nVisceral Fat Area 70 cm2\nBio Age 40\nWeight goal 75 kg'),
+    [{ d: '2026-02-03', weight: 80, fat: 20.5, fatKg: 16.4, muscle: 36.1, lean: 63.6, water: 46, visceral: 6, bioAge: 40 }]);
+  assert.deepEqual(one('Kilo: 80,5 kg\nYağ oranı %20,4\nKas kütlesi 36 kg\nİç yağ 5'), [{ d: today, weight: 80.5, fat: 20.4, muscle: 36, visceral: 5 }]);
+  assert.deepEqual(one('Weight 80.2 kg 9 Feb 2026 at 08:15\nBody fat 0.205 % 08.02.2026 07:10\nLean mass 140 lb 2026-02-09'), [{ d: '2026-02-08', fat: 20.5 }, { d: '2026-02-09', weight: 80.2, lean: 63.5 }]);
+  assert.deepEqual(one('hello 12\nBody water 55 %\nWeight 900 kg'), []);
+  assert.deepEqual(one(''), []);
+});
+
+const XML = `<?xml version="1.0"?><HealthData>
+ <Record type="HKQuantityTypeIdentifierBodyMassIndex" unit="count" startDate="2026-01-05 08:00:00 +0100" value="25"/>
+ <Record type="HKQuantityTypeIdentifierBodyMass" sourceName="Scale" unit="kg" creationDate="2026-01-05 21:00:00 +0100" startDate="2026-01-05 21:00:00 +0100" endDate="2026-01-05 21:00:00 +0100" value="80.44"/>
+ <Record type="HKQuantityTypeIdentifierBodyMass" unit="kg" startDate="2026-01-05 08:00:00 +0100" value="79"/>
+ <Record type="HKQuantityTypeIdentifierBodyMass" unit="lb" startDate="2026-01-07 08:00:00 +0100" value="176.4"/>
+ <Record type="HKQuantityTypeIdentifierBodyFatPercentage" unit="%" startDate="2026-01-05 08:00:00 +0100" value="0.205"/>
+ <Record type="HKQuantityTypeIdentifierLeanBodyMass" unit="kg" startDate="2026-01-05 08:00:00 +0100" value="63.9"><MetadataEntry key="a" value="1"/></Record>
+</HealthData>`;
+const ROWS = [{ d: '2026-01-05', weight: 80.4, fat: 20.5, lean: 63.9 }, { d: '2026-01-07', weight: 80 }];
+
+test('Apple Health: the export is read in pieces of any size', () => {
+  for (const size of [1, 7, 100, 5000]) { const r = healthReader(); for (let i = 0; i < XML.length; i += size) r.push(XML.slice(i, i + size)); assert.deepEqual(r.end(), ROWS); }
+});
+
+test('Apple Health: export.zip and export.xml', async () => {
+  const files = [['apple_health_export/export_cda.xml', '<x/>'.repeat(5000)], ['apple_health_export/Export.xml', XML]]; const parts = []; const dir = []; let at = 0;
+  for (const [name, text] of files) {
+    const n = Buffer.from(name); const raw = Buffer.from(text); const z = deflateRawSync(raw);
+    const h = Buffer.alloc(30); h.writeUInt32LE(0x04034b50, 0); h.writeUInt16LE(8, 8); h.writeUInt16LE(n.length, 26);
+    const c = Buffer.alloc(46); c.writeUInt32LE(0x02014b50, 0); c.writeUInt16LE(8, 10); c.writeUInt32LE(z.length, 20); c.writeUInt32LE(raw.length, 24); c.writeUInt16LE(n.length, 28); c.writeUInt32LE(at, 42);
+    parts.push(h, n, z); dir.push(c, n); at += 30 + n.length + z.length;
+  }
+  const d = Buffer.concat(dir); const e = Buffer.alloc(22); e.writeUInt32LE(0x06054b50, 0); e.writeUInt32LE(d.length, 12); e.writeUInt32LE(at, 16);
+  assert.deepEqual(await readHealthFile(new Blob([...parts, d, e])), ROWS);
+  assert.deepEqual(await readHealthFile(new Blob([XML])), ROWS);
+  await assert.rejects(readHealthFile(new Blob([Buffer.from([0x50, 0x4b, 3, 4]), 'broken'])));
 });

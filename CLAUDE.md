@@ -25,7 +25,7 @@ Gym Log is a personal gym training app. It is a plain-JavaScript PWA with no bui
    - Never remove or rename an existing field that old sessions use.
    - A one-time change to a saved setting needs a flag so it runs only once. Example: `settings.lookV = 2` switched the theme to Sand once.
 4. Bump `VERSION` in `sw.js` every time app files change, so phones pick up the update.
-   It is `'v31'` as of 27 Dec 2026.
+   It is `'v32'` as of 28 Dec 2026.
 5. Run `npm test` (Node's built-in test runner) before handing files over.
 
 ## Files
@@ -36,6 +36,7 @@ Gym Log is a personal gym training app. It is a plain-JavaScript PWA with no bui
 | `sw.js` | Service worker. App files are network-first (`cache: 'no-cache'`). Images use a separate cache, `gym-img-v1`, capped at 300 entries. `FILES` lists what gets cached. |
 | `manifest.webmanifest` | PWA manifest (Sand colours). |
 | `js/body.js` | Numbers for the Body tab: weekly sets per muscle, rest estimate, measurements. |
+| `js/bodyimport.js` | Reads measurements from copied text (body scan, iPhone shortcut) and from the Apple Health export (`export.zip`, streamed). Loaded only when needed, saves nothing itself. |
 | `js/app.js` | All screens, rendering, actions and event handlers (~87 KB). Uses `data-action` for clicks and `data-field` for inputs. |
 | `js/engine.js` | Training logic with no DOM: building sessions, rotation, progression, the core ladder, calories, backup validation. Covered by the tests. |
 | `js/db.js` | IndexedDB wrapper: get/set kv, sessions, and an atomic `replaceAll` used by backup import. |
@@ -58,7 +59,7 @@ Gym Log is a personal gym training app. It is a plain-JavaScript PWA with no bui
 | `js/sound.js` | Web Audio beeps, bell and chime. Sets `navigator.audioSession.type = 'ambient'` so the sounds mix with music in other apps (Spotify) instead of pausing it; the silent switch mutes them. Never use speechSynthesis: speaking pauses other audio on iPhone. `countdown()` puts the 3 rest beeps and the end sound on the audio clock. `setEnabled()` = Settings → Sounds (`settings.sound`). |
 | `js/theme.js` | Themes (`sand` is the default, `ember` is dark) and fonts. |
 | `js/chart.js` | Small line chart for progress. |
-| `tests/engine.test.js` | Unit tests for the engine (49 tests). |
+| `tests/engine.test.js` | Unit tests for the engine (53 tests). |
 | `css/app.css` | All styles. Themes switch with `[data-theme="..."]`. |
 | `fonts/`, `icons/` | Local font files and app icons. |
 
@@ -145,7 +146,8 @@ Gym Log is a personal gym training app. It is a plain-JavaScript PWA with no bui
 - Workout screen (`sessionParts`, `FX`): one exercise and one set at a time, big weight/reps with − / +, one main button in `#fx-dock`, rest timer inside the page.
   The bar on top has one segment for the warm-up and one per exercise, coloured by block (`--bwarm/--bmain/--bcore/--bfin/--bstr`).
   "Exercises" opens the whole list (`planSheet`), ⋯ opens rarely used options (`moreSheet`). Records show at once (`E.isRecord`).
-- Body tab (`renderBody`, numbers in `js/body.js`): weekly summary, muscles worked / resting, weight and measurements (`settings.body`, one entry a day, part of the backup). No red on bodies. Settings opens from the button on Today.
+- Body tab (`renderBody`, numbers in `js/body.js`): weekly summary, muscles worked / resting, weight, body composition and tape measurements (`settings.body`, one entry a day, all fields optional, part of the backup).
+  "Bring in values" (`importSheet`): one day opens in the form to check, more days ask first; `B.mergeBody` never replaces a saved value. A web app has no direct access to Apple Health, Evolt has no export, and Strava needs a server for its secret and has no body composition. Never put real measurements in code or tests. No red on bodies. Settings opens from the button on Today.
 - History (`renderHistory`): the calendar month drives the list; colour = kind of workout (`--ta/--tb/--tc/--tcore`, also used for the A/B/C chips). Records of old workouts come from `recordMap` in `js/body.js`.
 - Light warm-up sets live in `item.warm`, supersets in `item.ss` (same value on both exercises). Both are optional; never put light sets into `item.sets`.
 - `render()` only redraws parts whose HTML changed (`put()`). Keep strings stable for the same state, or animations restart.
