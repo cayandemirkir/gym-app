@@ -7,6 +7,8 @@ import { parseBodyText, healthReader, readHealthFile } from '../js/bodyimport.js
 import { deflateRawSync } from 'node:zlib';
 import * as F from '../js/focus.js';
 import { TEMPLATES, FOCUS_AREAS, STRETCHES } from '../js/data/program.js';
+import * as P from '../js/progress.js';
+import { lineChart, barChart } from '../js/chart.js';
 import { EX } from '../js/data/exercises.js';
 import { LOAD } from '../js/data/joints.js';
 
@@ -679,4 +681,45 @@ test('focus tab: strength gains and weekly sets', () => {
   st.sessions = [logged('ez_curl', 20, 20, 10), logged('ez_curl', 0, 22, 10), logged('ez_curl', 10, 5, 15, 'finisher')];
   assert.deepEqual(F.gains(st, 'biceps').map(g => [g.id, g.pct]), [['ez_curl', 10]]);
   assert.equal(F.weekSets(st, 'biceps').at(-1), 2);
+});
+
+// ───────── progress graphs ─────────
+const logDay = (st, id, date, items) => st.sessions.push({ id, date, status: 'done', template: 'A', items: items.map(([exId, sets, block = 'main']) => ({ uid: id + exId + block, exId, block, unit: EX[exId].unit || 'reps', sets: sets.map(([w, r, done = true]) => ({ w, r, done })) })) });
+
+test('progress: one point per workout, oldest first, with the best set behind it', () => {
+  const st = freshState();
+  logDay(st, 'b', '2026-02-08T10:00:00.000Z', [['leg_press', [[60, 10], [60, 12], [80, 5, false]]]]);
+  logDay(st, 'a', '2026-02-01T10:00:00.000Z', [['leg_press', [[60, 10], ['', 10]]]]);
+  const { unit, list } = P.series('leg_press', st);
+  assert.equal(unit, 'kg'); assert.deepEqual(list.map(x => x.id), ['a', 'b']);
+  assert.deepEqual([list[1].top.r, list[1].weight, list[1].volume], [12, 60, 1320]);
+  assert.equal(P.change(list).pct, 5); // 80 → 84 estimated
+});
+
+test('progress: a light finisher does not look like a drop, holds and pull-ups count without weight', () => {
+  const st = freshState();
+  logDay(st, 'a', '2026-02-01T10:00:00.000Z', [['leg_press', [[100, 10]]], ['plank', [['', 30]], 'core'], ['pull_up', [['', 5]]]]);
+  logDay(st, 'b', '2026-02-04T10:00:00.000Z', [['leg_press', [[50, 15]], 'finisher'], ['pull_up', [[5, 6]]]]);
+  logDay(st, 'c', '2026-02-08T10:00:00.000Z', [['leg_press', [[110, 10]]], ['plank', [['', 45]], 'core']]);
+  assert.deepEqual(P.series('leg_press', st).list.map(x => x.id), ['a', 'c']);
+  assert.equal(P.series('plank', st).unit, 'sec'); assert.equal(P.change(P.series('plank', st).list).pct, 50);
+  assert.deepEqual([P.series('pull_up', st).unit, P.series('pull_up', st).list.map(x => x.value)], ['reps', [5, 6]]);
+});
+
+test('overall strength is the average change, and a new exercise does not make it jump', () => {
+  const st = freshState(); assert.equal(P.strength(P.allSeries(st)), null);
+  logDay(st, 'a', '2026-02-01T10:00:00.000Z', [['leg_press', [[100, 10]]]]);
+  logDay(st, 'b', '2026-02-08T10:00:00.000Z', [['leg_press', [[120, 10]]]]);
+  logDay(st, 'c', '2026-02-15T10:00:00.000Z', [['chest_press_machine', [[40, 10]]]]);
+  logDay(st, 'd', '2026-02-22T10:00:00.000Z', [['chest_press_machine', [[44, 10]]]]);
+  const s = P.strength(P.allSeries(st));
+  assert.equal(s.n, 2); assert.deepEqual(s.points.map(p => Math.round(p.value)), [0, 10, 10, 15]);
+});
+
+test('weeks: this week is last, and charts draw one, equal and zero values without broken numbers', () => {
+  const st = freshState(); logDay(st, 'a', new Date().toISOString(), [['leg_press', [[100, 10]]]]);
+  const w = P.weeks(st, 12); assert.equal(w.length, 12); assert.equal(w[11].workouts, 1); assert.equal(w[10].workouts, 0);
+  const d = (n) => new Date(Date.UTC(2026, 1, n)).toISOString();
+  for (const pts of [[{ date: d(1), value: 5 }], [{ date: d(1), value: 5 }, { date: d(2), value: 5 }], [{ date: d(1), value: 0 }, { date: d(1), value: 3 }], [{ date: d(1), value: -4 }, { date: d(9), value: 6 }]]) assert.doesNotMatch(lineChart(pts), /NaN|Infinity|undefined/);
+  assert.doesNotMatch(barChart([{ value: 0, tip: '0', name: 'a' }, { value: 0, tip: '0', name: 'b' }]), /NaN|Infinity|undefined/);
 });

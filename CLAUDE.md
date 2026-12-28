@@ -25,7 +25,7 @@ Gym Log is a personal gym training app. It is a plain-JavaScript PWA with no bui
    - Never remove or rename an existing field that old sessions use.
    - A one-time change to a saved setting needs a flag so it runs only once. Example: `settings.lookV = 2` switched the theme to Sand once.
 4. Bump `VERSION` in `sw.js` every time app files change, so phones pick up the update.
-   It is `'v35'` as of 28 Dec 2026.
+   It is `'v36'` as of 28 Dec 2026.
 5. Run `npm test` (Node's built-in test runner) before handing files over.
 
 ## Files
@@ -38,6 +38,7 @@ Gym Log is a personal gym training app. It is a plain-JavaScript PWA with no bui
 | `js/body.js` | Numbers for the Body tab: weekly sets per muscle, rest estimate, measurements. |
 | `js/bodyimport.js` | Reads measurements from copied text (body scan, iPhone shortcut) and from the Apple Health export (`export.zip`, streamed). Loaded only when needed, saves nothing itself. |
 | `js/focus.js` | Numbers for the focus tab: today's mix, moves per area, weekly sets, strength gains. |
+| `js/progress.js` | Numbers for the graphs in History: one line per exercise (`series`), overall strength, last weeks. |
 | `js/app.js` | All screens, rendering, actions and event handlers (~87 KB). Uses `data-action` for clicks and `data-field` for inputs. |
 | `js/engine.js` | Training logic with no DOM: building sessions, rotation, progression, the core ladder, calories, backup validation. Covered by the tests. |
 | `js/db.js` | IndexedDB wrapper: get/set kv, sessions, and an atomic `replaceAll` used by backup import. |
@@ -59,7 +60,7 @@ Gym Log is a personal gym training app. It is a plain-JavaScript PWA with no bui
 | `js/i18n.js` | `t('English text', vars)` with a Turkish dictionary, `tDyn()` for engine text, and `locale()`. The `nav:` prefix separates double meanings, such as "Back" the button versus "Back" the muscle group. |
 | `js/sound.js` | Web Audio beeps, bell and chime. Sets `navigator.audioSession.type = 'ambient'` so the sounds mix with music in other apps (Spotify) instead of pausing it; the silent switch mutes them. Never use speechSynthesis: speaking pauses other audio on iPhone. `countdown()` puts the 3 rest beeps and the end sound on the audio clock. `setEnabled()` = Settings → Sounds (`settings.sound`). |
 | `js/theme.js` | Themes (`sand` is the default, `ember` is dark) and fonts. |
-| `js/chart.js` | Small line chart for progress. |
+| `js/chart.js` | SVG charts: `lineChart` (real time between points), `miniLine` for lists, `barChart` per week. `readChart` shows the touched value; the values are in `data-marks`. |
 | `tests/engine.test.js` | Unit tests for the engine (`npm test`). |
 | `css/app.css` | All styles. Themes switch with `[data-theme="..."]`. |
 | `fonts/`, `icons/` | Local font files and app icons. |
@@ -142,7 +143,7 @@ Gym Log is a personal gym training app. It is a plain-JavaScript PWA with no bui
 - The treadmill with distance uses the ACSM walking and running equations, including incline.
 
 **Other tabs and settings**
-- History: a calendar and a list of past sessions.
+- History: Progress (graphs, opens first) and Workouts (calendar and a list of past sessions).
 - Library: all exercises with tips and the muscle map.
 - Settings: an accordion where only one section is open at a time, 5 groups (keep it at 5–6):
   - Me & health (name, profile, injuries)
@@ -156,7 +157,8 @@ Gym Log is a personal gym training app. It is a plain-JavaScript PWA with no bui
   "Exercises" opens the whole list (`planSheet`), ⋯ opens rarely used options (`moreSheet`). Records show at once (`E.isRecord`).
 - Body tab (`renderBody`, numbers in `js/body.js`): weekly summary, muscles worked / resting, weight, body composition and tape measurements (`settings.body`, one entry a day, all fields optional, part of the backup).
   "Bring in values" (`importSheet`): one day opens in the form to check, more days ask first; `B.mergeBody` never replaces a saved value. A web app has no direct access to Apple Health, Evolt has no export, and Strava needs a server for its secret and has no body composition. Never put real measurements in code or tests. No red on bodies. Settings opens from the button on Today.
-- History (`renderHistory`): the calendar month drives the list; colour = kind of workout (`--ta/--tb/--tc/--tcore`, also used for the A/B/C chips). Records of old workouts come from `recordMap` in `js/body.js`.
+- History → Progress (`renderProgress`, v36): overall strength (average change of every exercise with a weight, since its first time), last 12 weeks as bars, one card with a line per exercise, "Done once" at the end. A tap opens the exercise page, where `progressCard` comes first (strength / weight / total kg, 3 months / 1 year / all). A light finisher is not mixed with heavy sets. A drop is never shown in red.
+- History → Workouts (`renderHistory`): the calendar month drives the list; colour = kind of workout (`--ta/--tb/--tc/--tcore`, also used for the A/B/C chips). Records of old workouts come from `recordMap` in `js/body.js`.
 - Light warm-up sets live in `item.warm`, supersets in `item.ss` (same value on both exercises). Both are optional; never put light sets into `item.sets`.
 - `render()` only redraws parts whose HTML changed (`put()`). Keep strings stable for the same state, or animations restart.
 - ⓘ buttons open short explanations (`tipBody` in `app.js`).

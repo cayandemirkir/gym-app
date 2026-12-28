@@ -5,16 +5,17 @@ import * as E from './engine.js';
 import { AREAS } from './data/joints.js';
 import * as B from './body.js';
 import * as F from './focus.js';
+import * as P from './progress.js';
 import { muscleMap, muscleLegend, bodyMap, MUSCLE_NAMES } from './musclemap.js';
 import { HAS_3D, use3d, preview3d, still3d, savePreviews, hydrate3d } from './player3d.js';
 import { THEMES, FONTS, applyLook } from './theme.js';
-import { lineChart } from './chart.js';
+import { lineChart, miniLine, barChart, readChart } from './chart.js';
 import { t, tDyn, setLang, LANGS, locale } from './i18n.js';
 import * as sound from './sound.js';
 
 // ───────── state ─────────
 const state = { sessions: [], settings: E.DEFAULT_SETTINGS(), core: E.DEFAULT_CORE(), notes: {} };
-const view = { tab: 'today', detail: null, openUid: null, sheet: null, summary: null, libGroup: 'All', histMode: 'sessions', slide: {}, histOpen: {}, cal: null, coreDraft: null, toast: null, patDraft: null, sel: null, pr: null, bodyWeek: 0, bodyMode: 'worked', metric: 'weight', histAll: false, histGroup: 'All', scrolls: [] };
+const view = { tab: 'today', detail: null, openUid: null, sheet: null, summary: null, libGroup: 'All', histMode: 'progress', weekStat: 'workouts', exStat: 'value', exRange: 0, slide: {}, histOpen: {}, cal: null, coreDraft: null, toast: null, patDraft: null, sel: null, pr: null, bodyWeek: 0, bodyMode: 'worked', metric: 'weight', histAll: false, histGroup: 'All', scrolls: [] };
 const rest = { endAt: 0, label: '', total: 0, said: 0 };
 // Timer for timed exercises (plank, carries…): phase 'count' = 3-2-1, phase 'run' = counting down the chosen time.
 const hold = { uid: null, phase: null, secs: 0, countEnd: 0, startAt: 0, endAt: 0, shown: 0 };
@@ -627,25 +628,67 @@ function spark(vals) {
   const lo = Math.min(...vals), hi = Math.max(...vals); const X = (i) => 3 + i * 58 / (vals.length - 1), Y = (v) => (hi === lo ? 13 : 23 - (v - lo) / (hi - lo) * 20);
   return `<svg class="spark" viewBox="0 0 64 26" aria-hidden="true"><polyline points="${vals.map((v, i) => `${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join(' ')}"/><circle cx="${X(vals.length - 1)}" cy="${Y(vals[vals.length - 1]).toFixed(1)}" r="3"/></svg>`;
 }
-function historyExercises(d) {
-  const ids = [...new Set(d.flatMap(s => s.items.map(i => i.exId)))].filter(id => EX[id]); // last done first
-  const groups = ['All', ...GROUPS.filter(g => ids.some(id => EX[id].group === g))]; const cur = groups.includes(view.histGroup) ? view.histGroup : 'All';
-  const row = (id) => {
-    const h = E.history(id, state); if (!h.length) return '';
-    const score = (x) => E.e1rm(+x.w, +x.r) || +x.r; const sets = h.flatMap(x => x.sets); const best = sets.reduce((a, b) => (score(b) > score(a) ? b : a));
-    const vals = h.slice(0, 12).reverse().map(x => Math.max(...x.sets.map(score)));
-    return `<button class="h-row h-ex" data-action="ex" data-v="${id}">${anim(id, 'thumb')}<span class="h-main"><b>${exName(id)}</b><small>${t('Best')}: ${+best.w || EX[id].unit === 'sec' ? setText({ unit: EX[id].unit }, best) : `${best.r} ${t('reps')}`}</small></span><span class="h-trend">${spark(vals)}<small>${plural(h.length, '{n} session', '{n} sessions')}</small></span></button>`;
-  };
-  return `<div class="chips scroll">${groups.map(g => `<button class="pill ${g === cur ? 'on' : ''}" data-action="hist-group" data-v="${g}">${t(g)}</button>`).join('')}</div>
-    <section class="card h-list">${ids.filter(id => cur === 'All' || EX[id].group === cur).map(row).join('')}</section>`;
+// Graphs: overall strength, the last weeks, and a line for every exercise.
+const signed = (n) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(n)}%`;
+const upCls = (n) => (n > 0 ? 'up' : '');
+/** "60 kg × 10", "12 reps", "45 s": the set behind a point. */
+const topText = (unit, x) => (+x.w ? `${num(+x.w)} kg × ${x.r}` : `${x.r} ${unit === 'sec' ? t('sec') : unit === 'min' ? t('min') : t('reps')}`);
+const WEEK_STATS = [['workouts', 'Workouts'], ['minutes', 'Minutes'], ['volume', 'nav:Kg'], ['records', 'Records']];
+function strengthCard(all) {
+  const st = P.strength(all); const title = `<h3>${t('Your strength')} ${infoBtn('strength')}</h3>`;
+  if (!st) return `<section class="card">${title}<p class="muted small">${t('Do the same exercise in two workouts and your line starts here.')}</p></section>`;
+  const vals = st.points.map(p => Math.round(p.value)); const now = vals[vals.length - 1]; const best = Math.max(...vals);
+  return `<section class="card">${title}<div class="p-big"><b class="${upCls(now)}">${signed(now)}</b><span>${t('since your first workouts')}<small>${plural(st.n, 'average of {n} exercise', 'average of {n} exercises')}${best > now && best > 0 ? ` · ${t('highest {x}', { x: signed(best) })}` : ''}</small></span></div>
+    ${lineChart(thin(st.points, 80).map(p => ({ ...p, tip: signed(Math.round(p.value)) })), { unit: '%', height: 160, loc: locale(), label: t('Your strength') })}</section>`;
+}
+function weeksCard() {
+  const k = view.weekStat; const w = P.weeks(state); const day = (d) => fmtDate(d, { day: 'numeric', month: 'short' });
+  const UNIT = { workouts: ['{n} workout', '{n} workouts'], minutes: ['{n} min', '{n} min'], volume: ['{n} kg', '{n} kg'], records: ['{n} record', '{n} records'] };
+  const say = (n) => t(UNIT[k][n === 1 ? 0 : 1], { n: num(n) }); const month = (x) => x.from.getMonth();
+  const bars = w.map((x, i) => ({ value: x[k], tip: say(x[k]), name: `${day(x.from)} – ${day(new Date(x.to.getTime() - 43200000))}`, tick: (i ? month(x) !== month(w[i - 1]) : month(x) === month(w[1])) ? fmtDate(x.from, { month: 'short' }) : '' }));
+  const now = w[w.length - 1][k];
+  return `<section class="card"><h3>${t('Last 12 weeks')}</h3>
+    <div class="seg sm">${WEEK_STATS.map(([v, n]) => `<button class="${v === k ? 'on' : ''}" data-action="week-stat" data-v="${v}">${t(n)}</button>`).join('')}</div>
+    <div class="p-now"><b>${say(now)}</b> <span class="muted small">${t('This week').toLocaleLowerCase(locale())}${k === 'workouts' ? ` · ${t('goal {n}', { n: E.weekGoal(state).goal })}` : ''}</span></div>
+    ${barChart(bars, { goal: k === 'workouts' ? E.weekGoal(state).goal : 0, label: t('Last 12 weeks') })}</section>`;
+}
+function renderProgress() {
+  const all = P.allSeries(state);
+  const groups = ['All', ...GROUPS.filter(g => all.some(x => EX[x.id].group === g))]; const cur = groups.includes(view.histGroup) ? view.histGroup : 'All';
+  const show = all.filter(x => cur === 'All' || EX[x.id].group === cur); const lines = show.filter(x => x.list.length > 1); const once = show.filter(x => x.list.length === 1);
+  const card = ({ id, unit, list }) => { const c = P.change(list);
+    return `<button class="card p-ex" data-action="ex" data-v="${id}"><span class="p-head">${still(id, 'thumb')}<span class="h-main"><b>${shortName(id)}</b><small>${topText(unit, c.now.top)} · ${plural(list.length, '{n} session', '{n} sessions')}</small></span><b class="p-pct ${upCls(c.pct)}">${signed(c.pct)}</b></span>${miniLine(thin(list, 40))}</button>`; };
+  const row = ({ id, unit, list }) => `<button class="h-row h-ex" data-action="ex" data-v="${id}">${still(id, 'thumb')}<span class="h-main"><b>${shortName(id)}</b><small>${topText(unit, list[0].top)}</small></span><span class="chev">›</span></button>`;
+  return `${strengthCard(all)}${weeksCard()}
+    <h2 class="h-head"><span>${t('Your exercises')}</span></h2>
+    <div class="chips scroll">${groups.map(g => `<button class="pill ${g === cur ? 'on' : ''}" data-action="hist-group" data-v="${g}">${t(g)}</button>`).join('')}</div>
+    ${lines.map(card).join('')}
+    ${once.length ? `<h2 class="h-head"><span>${t('Done once')}</span><small>${t('the line starts at the 2nd time')}</small></h2><section class="card h-list">${once.map(row).join('')}</section>` : ''}`;
+}
+/** Progress of one exercise, on its own page: first / best / now and a large line. */
+function progressCard(id) {
+  const { unit, list } = P.series(id, state); if (!list.length) return '';
+  const kinds = unit === 'kg' ? [['value', 'Strength'], ['weight', 'nav:Weight'], ['volume', 'Total kg']] : [];
+  const k = kinds.some(([x]) => x === view.exStat) ? view.exStat : 'value';
+  const span = (Date.now() - new Date(list[0].date)) / 86400000; const ranges = [[90, '3 months'], [365, '1 year'], [0, 'All']].filter(([d]) => !d || span > d);
+  const inRange = P.lastDays(list, view.exRange); const pts = inRange.length ? inRange : list; const on = inRange.length && ranges.some(([d]) => d === view.exRange) ? view.exRange : 0;
+  const u = unit === 'sec' ? t('sec') : unit === 'min' ? t('min') : unit === 'reps' ? t('reps') : 'kg'; const c = P.change(pts, k); const show = (p) => `${num(p[k])} <small>${u}</small>`;
+  const what = k === 'weight' ? t('Heaviest weight in each workout') : k === 'volume' ? t('Weight × reps, all sets of a workout together') : unit === 'kg' ? t('What you could lift once, estimated from your best set') : t('Best set of each workout');
+  return `<section class="card"><h3>${t('Progress')}</h3>
+    ${kinds.length ? `<div class="seg sm">${kinds.map(([x, n]) => `<button class="${x === k ? 'on' : ''}" data-action="ex-stat" data-v="${x}">${t(n)}</button>`).join('')}</div>` : ''}
+    ${pts.length > 1 ? `<div class="p-big"><b class="${upCls(c.pct)}">${signed(c.pct)}</b><span>${t('nav:since {d}', { d: fmtDate(c.first.date, { day: 'numeric', month: 'short', year: 'numeric' }) })}</span></div>` : ''}
+    ${lineChart(thin(pts, 80).map(p => ({ date: p.date, value: p[k], best: p === c.best && pts.length > 1, tip: k === 'volume' ? `${num(p.volume)} kg` : k === 'weight' ? `${num(p.weight)} kg` : topText(unit, p.top) })), { unit: u, height: 190, loc: locale(), label: t('Progress') })}
+    ${pts.length > 1 ? `<div class="b-stats p-3"><div><span>${t('First')}</span><b>${show(c.first)}</b></div><div><span><i></i>${t('Best')}</span><b>${show(c.best)}</b></div><div><span>${t('Now')}</span><b>${show(c.now)}</b></div></div>` : `<p class="muted small center">${t('One workout so far. The line starts at the 2nd time.')}</p>`}
+    ${ranges.length > 1 ? `<div class="chips p-range">${ranges.map(([d, n]) => `<button class="pill ${d === on ? 'on' : ''}" data-action="ex-range" data-v="${d}">${t(n)}</button>`).join('')}</div>` : ''}
+    <p class="muted small center">${what}</p></section>`;
 }
 function renderHistory() {
   if (view.detail?.type === 'session') return renderSessionDetail(view.detail.id);
   const d = E.done(state).slice().reverse();
-  const toggle = `<div class="seg"><button class="${view.histMode === 'sessions' ? 'on' : ''}" data-action="hist-mode" data-v="sessions">${t('Workouts')}</button><button class="${view.histMode === 'exercises' ? 'on' : ''}" data-action="hist-mode" data-v="exercises">${t('Exercises')}</button></div>`;
+  const toggle = `<div class="seg"><button class="${view.histMode === 'progress' ? 'on' : ''}" data-action="hist-mode" data-v="progress">${t('Progress')}</button><button class="${view.histMode === 'sessions' ? 'on' : ''}" data-action="hist-mode" data-v="sessions">${t('Workouts')}</button></div>`;
   const head = `<header class="top"><h1>${t('History')}</h1></header>${toggle}`;
   if (!d.length) return `${head}<div class="card empty">${t('Your finished workouts will appear here.')}</div>`;
-  if (view.histMode === 'exercises') return head + historyExercises(d);
+  if (view.histMode === 'progress') return head + renderProgress();
   if (!view.cal) { const x = new Date(); view.cal = { y: x.getFullYear(), m: x.getMonth() }; }
   const rec = B.recordMap(state); const inMonth = (s, c) => { const x = new Date(s.date); return x.getFullYear() === c.y && x.getMonth() === c.m; };
   const block = (title, list) => `<h2 class="h-head"><span>${title}</span><small>${plural(list.length, '{n} workout', '{n} workouts')}</small></h2><section class="card h-list">${list.map(s => sessRow(s, rec)).join('')}</section>`;
@@ -806,18 +849,16 @@ function bodySheet(d, draft) {
 function renderExercise(id) {
   const ex = EX[id];
   const h = E.history(id, state).slice().reverse();
-  const isTime = ex.unit === 'sec' || ex.unit === 'min';
-  const points = h.map(x => ({ date: x.date, value: isTime || !(+x.sets[0].w) ? Math.max(...x.sets.map(s => +s.r)) : Math.max(...x.sets.map(s => E.e1rm(+s.w, +s.r))) }));
+  const progress = ex.group === 'Stretch' ? '' : progressCard(id); const first = view.tab === 'history'; // from History the graph comes first
   const excluded = state.settings.excluded.includes(id);
   return `<header class="top row"><button class="btn ghost sm" data-action="back">‹ ${t('nav:Back')}</button></header>
   <h1 class="pad">${ex.name}</h1>
   <div class="pad muted">${ex.equip} · ${t(ex.group)}</div>
-  ${anim(id, 'large')}
+  ${first ? progress : ''}${anim(id, 'large')}${first ? '' : progress}
   <section class="card"><h3>${ex.group === 'Stretch' ? t('Muscles stretched') : t('Muscles worked')}</h3>${muscleMap(ex.pm, ex.sm)}${muscleLegend(ex.pm, ex.sm)}</section>
   <section class="card"><h3>${t('How to')}</h3><div class="tags">${safety(ex)}</div><ul class="tips">${ex.tips.map(x => `<li>${esc(x)}</li>`).join('')}</ul></section>
   <section class="card"><h3>${t('My notes')} ${infoBtn('notes')}</h3>
     <textarea data-field="note" data-v="${id}" placeholder="${t('e.g. seat 4, back pad 2, use the left machine')}">${esc(state.notes[id] || '')}</textarea></section>
-  <section class="card"><h3>${t('Progress')} <span class="muted small">${isTime ? t('(best set)') : t('(estimated 1-rep max)')}</span></h3>${lineChart(points, { unit: ex.unit === 'sec' ? 's' : isTime ? 'min' : 'kg' })}</section>
   ${h.length ? `<section class="card"><h3>${t('All sessions')}</h3>${h.slice().reverse().map(x => `<div class="last-row"><span>${fmtDate(x.date, { day: 'numeric', month: 'short', year: '2-digit' })}</span><span>${x.sets.map(s => (+s.w ? `${+s.w}×` : '') + s.r).join(' · ')}</span></div>`).join('')}</section>` : ''}
   <button class="btn ${excluded ? '' : 'ghost'}" data-action="exclude" data-v="${id}">${excluded ? t('✓ Marked as not in my gym (tap to restore)') : t('Not available in my gym')}</button>`;
 }
@@ -1072,6 +1113,7 @@ function tipBody(k) {
     pattern: [t('Workout pattern'), `<p>${t('A = Chest + Back, B = Legs + Core, C = Shoulders + Arms.')}</p><p>${t('A-C-A-C-B has fewer leg days. If you pick a different workout on the day, the pattern carries on from the one you did.')}</p>`],
     focus: [t('Focus area'), `<p>${t('Pick the muscle you want extra work for: core, biceps, triceps, shoulders, chest, back, legs or glutes.')}</p><p>${t('With core you get the core ladder. With another area, the core exercises in workouts B and C are replaced by exercises for that area, and this tab lists them so you can also log them on their own.')}</p><p>${t('Your core levels are kept, so you can switch back any time.')}</p>`],
     gains: [t('Your progress'), `<p>${t('How much stronger you are than the first time you logged a move: your estimated 1-rep max, or your reps if you use no weight.')}</p><p>${t('Sets this week also count half a set when the muscle only helps. Around 10 sets a week is a good goal.')}</p>`],
+    strength: [t('Your strength'), `<p>${t('For every exercise with a weight, the app compares each workout with your first time. The line is the average of all those exercises.')}</p><p>${t('It uses your estimated 1-rep max, so more reps count as progress too, not only more weight.')}</p><p>${t('A dip after a break or a tired day is normal.')}</p>`],
     rest: [t('Rest times'), `<p>${t('Main lifts are the first heavy exercises of each workout. Other exercises are the accessories. The finisher keeps its short 40 s rest.')}</p><p>${t('Between exercises: the rest after the last set, before you start the next exercise.')}</p><p>${t('While resting, +15s adds time and Skip ends the rest.')}</p>`],
     screen: [t('Screen & sound'), `<p>${t('While a workout or timer is running the screen stays on. iPhone home-screen apps support this from iOS 18.4.')}</p><p>${t('The sound uses the media volume. If the ring/silent switch is on silent, iPhone may mute it.')}</p>`],
     backup: [t('Backup'), `<p>${t('Your data lives only on this iPhone. Export a backup now and then (save it to Files / iCloud Drive).')}</p>`],
@@ -1415,6 +1457,9 @@ const actions = {
   'cal-pick': () => { view.sheet = { type: 'months' }; },
   'cal-go': (v) => { const [y, m] = v.split('-').map(Number); view.cal = { y, m }; view.histAll = false; view.sheet = null; window.scrollTo(0, 0); },
   'hist-all': () => { view.histAll = !view.histAll; if (!view.histAll) window.scrollTo(0, 0); },
+  'week-stat': (v) => { view.weekStat = v; },
+  'ex-stat': (v) => { view.exStat = v; },
+  'ex-range': (v) => { view.exRange = +v; },
   'hist-group': (v) => { view.histGroup = v; },
   // A day opens its workout; with two or more that day, the list jumps to them.
   'cal-day': (v) => {
@@ -1700,6 +1745,9 @@ document.addEventListener('touchend', (e) => {
   if (arrows.length === 2 && (sw.inWork || sw.edge)) { const b = arrows[dx < 0 ? 1 : 0]; if (!b.disabled) b.click(); return; }
   if (sw.edge && dx > 0) { const b = $app.querySelector('header [data-action="back"], header [data-action="core-close"], header [data-action="tab"][data-v="today"]'); if (b) b.click(); }
 }, { passive: true });
+
+// Charts: touch, drag or point at them to read a value.
+for (const ev of ['pointerdown', 'pointermove']) document.addEventListener(ev, (e) => { const c = e.target.closest?.('.chart[data-marks]'); if (c) readChart(c, e.clientX); }, { passive: true });
 
 document.addEventListener('input', (e) => {
   const el = e.target; const f = el.dataset.field;

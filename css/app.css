@@ -151,10 +151,13 @@ textarea { width: 100%; min-height: 70px; background: var(--card2); color: var(-
 .search { width: 100%; background: var(--card); border: 1px solid var(--line); color: var(--text); padding: 12px 14px; border-radius: 12px; font-size: 16px; margin-bottom: 10px; }
 
 /* chart */
-.chart { width: 100%; height: auto; }
-.chart .axis { stroke: var(--line); } .chart .tick { fill: var(--muted); font-size: 10px; }
-.chart .line { fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-linejoin: round; }
-.chart .area { fill: var(--accent); opacity: .12; } .chart .dot { fill: var(--accent); stroke: var(--card); stroke-width: 2; }
+.chart { display: block; width: 100%; height: auto; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.chart .axis { stroke: var(--line); } .chart .tick { fill: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; } .chart .goal { stroke: var(--muted); stroke-dasharray: 3 4; }
+.chart .line { fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+.chart .area { fill: var(--accent); opacity: .12; } .chart .dot { fill: var(--accent); stroke: var(--card); stroke-width: 2; } .chart .pt { fill: var(--accent); } .chart .best { fill: none; stroke: var(--bwarm); stroke-width: 2.5; }
+.chart .bar { fill: var(--accent); opacity: .4; } .chart .bar.now { opacity: 1; }
+.chart .tip { pointer-events: none; } .chart .tip line { stroke: var(--muted); } .chart .tip circle { fill: var(--accent); stroke: var(--card); stroke-width: 2; } .chart .tip rect { fill: var(--text); } .chart .tip text { fill: var(--card); font-size: 11px; } .chart .tip .a { font-size: 13px; font-weight: 750; }
+.chart.mini { margin-top: 8px; pointer-events: none; }
 
 /* core */
 .fo-top { display: flex; align-items: center; justify-content: space-between; padding-top: 18px; }
@@ -587,10 +590,16 @@ b.ss { color: var(--accent); }
 .h-del { width: 100%; margin-top: 18px; }
 .h-year { display: flex; justify-content: space-between; align-items: baseline; margin: 14px 2px 8px; }
 .h-months { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 14px; } .h-months button { appearance: none; border: 1.5px solid transparent; border-radius: 12px; background: var(--card); color: var(--text); font: 600 15px/1.2 var(--font); min-height: 54px; cursor: pointer; } .h-months small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; } .h-months .on { border-color: var(--accent); } .h-months [disabled] { opacity: .35; }
-.h-trend { flex: none; width: 72px; text-align: right; } .h-trend small { display: block; font-size: 12px; color: var(--muted); }
 .fx-sets { display: flex; gap: 8px; align-items: center; margin: 6px 0 10px; }
 .fx-pm { flex: none; display: grid; grid-template-columns: 40px 40px; border: 1.5px solid var(--line); border-radius: 12px; height: 50px; position: relative; } .fx-pm small { position: absolute; top: 3px; left: 0; right: 0; text-align: center; font-size: 11px; color: var(--muted); font-weight: 600; pointer-events: none; }
 .fx-pm button { appearance: none; border: 0; background: none; color: var(--text); font: 600 22px/1 var(--font); padding: 16px 0 0; cursor: pointer; touch-action: manipulation; } .fx-pm button[disabled] { opacity: .3; }
+
+/* progress in History */
+.p-big { display: flex; align-items: center; gap: 12px; margin: 4px 0 10px; } .p-big > b { font-size: 40px; line-height: 1.1; letter-spacing: -.03em; font-variant-numeric: tabular-nums; } .p-big span { font-size: 14px; line-height: 1.3; } .p-big small { display: block; color: var(--muted); font-size: 13px; }
+.p-big .up, .p-pct.up { color: var(--ok); } .p-now b { font-size: 20px; }
+.p-ex { appearance: none; border: 0; display: block; width: 100%; color: var(--text); font: inherit; text-align: left; cursor: pointer; } .p-ex:active { opacity: .7; }
+.p-head { display: flex; align-items: center; gap: 12px; } .p-head .anim { flex: none; } .p-pct { font-size: 20px; font-variant-numeric: tabular-nums; }
+.b-stats.p-3 { grid-template-columns: repeat(3, 1fr); } .p-3 span { color: var(--muted); } .p-3 b { font-size: 20px; } .p-3 i { display: inline-block; width: 9px; height: 9px; border: 2.5px solid var(--bwarm); border-radius: 50%; margin-right: 5px; } .p-range { justify-content: center; }
 
 /* ───────── small 3D previews in lists ───────── */
 .anim.p3d { background: radial-gradient(90% 70% at 50% 42%, #fffaf2, #e9decd); aspect-ratio: 1 / 1; }
