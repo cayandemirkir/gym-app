@@ -5,7 +5,8 @@ import * as E from '../js/engine.js';
 import * as B from '../js/body.js';
 import { parseBodyText, healthReader, readHealthFile } from '../js/bodyimport.js';
 import { deflateRawSync } from 'node:zlib';
-import { TEMPLATES } from '../js/data/program.js';
+import * as F from '../js/focus.js';
+import { TEMPLATES, FOCUS_AREAS } from '../js/data/program.js';
 import { EX } from '../js/data/exercises.js';
 import { LOAD } from '../js/data/joints.js';
 
@@ -597,4 +598,50 @@ test('Apple Health: export.zip and export.xml', async () => {
   assert.deepEqual(await readHealthFile(new Blob([...parts, d, e])), ROWS);
   assert.deepEqual(await readHealthFile(new Blob([XML])), ROWS);
   await assert.rejects(readHealthFile(new Blob([Buffer.from([0x50, 0x4b, 3, 4]), 'broken'])));
+});
+
+// ───── focus tab (js/focus.js) ─────
+const ago = (d) => new Date(Date.now() - d * 86400000).toISOString();
+const logged = (exId, days, w, r, block = 'extra') => ({ id: exId + days, date: ago(days), status: 'done', template: 'FOCUS', items: [{ exId, block, unit: 'reps', sets: [{ w, r, done: true }, { w, r, done: true }] }] });
+
+test('focus tab: every area gives a mix of 3 different moves that fit the area', () => {
+  for (const area of Object.keys(FOCUS_AREAS)) for (let n = 0; n < 12; n++) {
+    const st = freshState(); st.settings.focus = area; const mix = F.makeMix(st, n); const all = F.focusMoves(area, st);
+    assert.equal(new Set(mix.map(x => x.ex)).size, 3, area);
+    for (const x of mix) { assert.ok(all.includes(x.ex)); const it = F.itemFor(x.key, area, st); assert.equal(it.exId, x.ex); assert.ok(it.sets.length); }
+    assert.ok(F.mixValid({ day: E.localDay(), area, items: mix }, st));
+  }
+});
+
+test('focus tab: the mix takes the move you did not do for longest, and new ones', () => {
+  const st = freshState(); st.settings.focus = 'biceps';
+  st.sessions = [logged('ez_curl', 30, 20, 10), logged('machine_curl', 12, 20, 10), logged('machine_curl', 5, 20, 10), logged('machine_curl', 2, 20, 10)];
+  const mix = F.makeMix(st); const back = mix.find(x => x.role === 'back');
+  assert.equal(new Set(mix.map(x => x.ex)).size, 3);
+  assert.ok(mix.some(x => x.role === 'new' && !['ez_curl', 'machine_curl'].includes(x.ex)));
+  assert.ok(!back || back.ex === 'ez_curl');
+});
+
+test('focus tab: the lowest core skill comes first, and excluded or injured moves never come', () => {
+  const st = freshState(); st.core.levels = { ...st.core.levels, brace: 4, flexion: 4, antirot: 4, lateral: 1, lower: 4 };
+  assert.equal(F.makeMix(st)[0].key, 'lateral');
+  st.settings.excluded = ['suitcase_carry'];
+  for (let n = 0; n < 20; n++) assert.ok(F.makeMix(st, n).every(x => x.ex !== 'suitcase_carry'));
+  assert.ok(!F.focusMoves('core', st).includes('suitcase_carry'));
+  assert.equal(F.mixValid({ day: E.localDay(), area: 'core', items: [{ key: 'lateral', ex: 'suitcase_carry' }] }, st), false);
+});
+
+test('focus tab: a move that is the current ladder step counts for the ladder', () => {
+  const st = freshState();
+  assert.equal(F.coreKey('dead_bug', st), 'brace');
+  assert.equal(F.coreKey('russian_twist', st), 'russian_twist');
+  assert.equal(F.itemFor('captain_knee_raise', 'core', st).coreSkill, undefined);
+  assert.equal(F.itemFor('side_plank_knees', 'core', st).side, true); // sides come from the ladder
+});
+
+test('focus tab: strength gains and weekly sets', () => {
+  const st = freshState(); st.settings.focus = 'biceps';
+  st.sessions = [logged('ez_curl', 20, 20, 10), logged('ez_curl', 0, 22, 10), logged('ez_curl', 10, 5, 15, 'finisher')];
+  assert.deepEqual(F.gains(st, 'biceps').map(g => [g.id, g.pct]), [['ez_curl', 10]]);
+  assert.equal(F.weekSets(st, 'biceps').at(-1), 2);
 });

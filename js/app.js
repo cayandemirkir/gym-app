@@ -4,6 +4,7 @@ import { TEMPLATES, ROTATION, CORE_SKILLS, CORE_ORDER, CORE_EXTRAS, SHOULDER_PRE
 import * as E from './engine.js';
 import { AREAS } from './data/joints.js';
 import * as B from './body.js';
+import * as F from './focus.js';
 import { muscleMap, muscleLegend, bodyMap, MUSCLE_NAMES } from './musclemap.js';
 import { hydrate } from './gifplayer.js';
 import { HAS_3D, use3d, preview3d, savePreviews, hydrate3d, toggle3d } from './player3d.js';
@@ -839,50 +840,99 @@ function renderExercise(id) {
   <button class="btn ${excluded ? '' : 'ghost'}" data-action="exclude" data-v="${id}">${excluded ? t('✓ Marked as not in my gym (tap to restore)') : t('Not available in my gym')}</button>`;
 }
 
-// ───────── CORE ─────────
-const focusHead = () => `<div class="focus-bar"><span>${t('Focus area')}: <b>${focusName()}</b></span><button class="btn ghost sm" data-action="goto-focus">${t('Change')} ›</button></div>`;
-/** The tab for a focus area other than core: its exercises, each opens a log page like the core moves. */
-function renderFocus() {
-  const k = focusKey(); const list = FOCUS_AREAS[k].ex;
-  const today = E.localDay();
-  const doneToday = new Set(E.done(state).filter(s => E.localDay(new Date(s.date)) === today).flatMap(s => s.items.filter(i => i.sets.some(x => x.done)).map(i => i.exId)));
-  return `<header class="top"><h1>${focusName()} ${infoBtn('focus')}</h1><div class="sub">${t('Tap any exercise to do it and log it.')}</div></header>
-  ${focusHead()}
-  <section class="card">${list.map(id => `<div class="row extra link ${state.settings.excluded.includes(id) ? 'dim' : ''}" data-action="focus-open" data-v="${id}">${anim(id, 'thumb')}<div class="ex-title"><div class="ex-name">${exName(id)} ${doneToday.has(id) ? `<span class="tag ok">✓ ${t('today')}</span>` : ''}</div>
-    <div class="ex-sub">${EX[id].equip}${state.settings.excluded.includes(id) ? ' · ' + t('not in gym') : ''}</div></div><span class="chev">›</span></div>`).join('')}</section>`;
+// ───────── CORE / FOCUS AREA ─────────
+// One tab for every focus area: today's mix (3 moves), your progress, and all moves as pictures. Explanations are on the page of a move.
+/** A still picture of a move: the first frame of its small moving picture. */
+const pic = (id) => { const src = preview3d(id); return `<span class="pic">${src ? `<div class="anim gif p3d tile"><img src="${src}" alt="" loading="lazy" decoding="async" onload="window.__freeze(this)" onerror="window.__previewErr(this,'${id}','tile')"></div>` : anim(id, 'tile')}</span>`; };
+window.__freeze = (img) => { const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight; c.getContext('2d').drawImage(img, 0, 0); img.replaceWith(c); };
+const MIX_ROLE = { up: 'Get better', back: "It's been a while", again: 'Once more', new: 'New for you' };
+const MIX_KEY = 'gym-mix'; // today's mix, so it stays the same all day. Only a suggestion, so it isn't kept with the workout data.
+function todayMix(shuffle = false) {
+  let m = view.mix; if (!m) { try { m = JSON.parse(localStorage.getItem(MIX_KEY)); } catch (_) { /* private mode */ } }
+  if (shuffle || !F.mixValid(m, state)) {
+    const n = shuffle && m ? (m.n || 0) + 1 : 0;
+    m = { day: E.localDay(), area: focusKey(), n, items: F.makeMix(state, n) };
+    try { localStorage.setItem(MIX_KEY, JSON.stringify(m)); } catch (_) { /* private mode */ }
+  }
+  return (view.mix = m);
+}
+const doneToday = () => { const d = E.localDay(); return new Set(E.done(state).filter(s => E.localDay(new Date(s.date)) === d).flatMap(s => s.items.filter(i => i.sets.some(x => x.done)).map(i => i.exId))); };
+/** Five skills as one shape: the further out, the higher the level. Tap a skill to open it. */
+function skillShape() {
+  const at = (i, r) => { const a = (i * 72 - 90) * Math.PI / 180; return [100 + Math.cos(a) * r, 100 + Math.sin(a) * r]; };
+  const line = (f) => CORE_ORDER.map((k, i) => at(i, f(k)).map(v => v.toFixed(1)).join(',')).join(' ');
+  const size = (k) => 16 + 74 * F.skillPart(k, state);
+  return `<div class="shape"><svg viewBox="0 0 200 200" aria-hidden="true">${[90, 65, 40].map(r => `<polygon class="web" points="${line(() => r)}"/>`).join('')}
+    <polygon class="me" points="${line(size)}"/>${CORE_ORDER.map((k, i) => { const [x, y] = at(i, size(k)); return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4.5"/>`; }).join('')}</svg>
+    ${CORE_ORDER.map((k, i) => `<button class="s${i}" data-action="core-open" data-v="${k}"><b>${t(CORE_SKILLS[k].name)}</b><small>${t('Level {n}', { n: state.core.levels[k] || 1 })}</small></button>`).join('')}</div>`;
+}
+function gainRows(area) {
+  const all = F.gains(state, area); if (!all.length) return `<p class="muted small">${t('Do the same move in two workouts and your progress shows up here.')}</p>`;
+  return all.slice(0, 3).map(g => `<button class="gain" data-action="focus-open" data-v="${g.id}"><span>${shortName(g.id)}</span>${spark(g.vals)}<b class="${g.pct > 0 ? 'up' : ''}">${g.pct > 0 ? '+' : g.pct < 0 ? '−' : ''}${Math.abs(g.pct)}%</b></button>`).join('');
+}
+function weekBars(area) {
+  const w = F.weekSets(state, area); const now = w[w.length - 1]; const top = Math.max(F.WEEK_GOAL, ...w);
+  const show = (n) => (Math.round(n * 2) / 2).toLocaleString(locale());
+  return `<div class="wk"><div><b>${show(now)}<small> / ${F.WEEK_GOAL}</small></b><span>${t('sets this week')}</span></div>
+    <div class="wk-bars" role="img" aria-label="${t('Sets in the last 4 weeks')}: ${w.map(show).join(', ')}">${w.map((n, i) => `<i class="${i === w.length - 1 ? 'now' : ''}" style="height:${n ? Math.max(8, n / top * 100) : 4}%"></i>`).join('')}</div></div>`;
 }
 function renderCore() {
   if (view.detail?.type === 'core') return renderCoreLog();
-  if (focusKey() !== 'core') return renderFocus();
-  const c = state.core;
-  const badges = [1, 5, 10, 25, 50, 100];
-  const today = E.localDay();
-  const doneToday = new Set(E.done(state).filter(s => E.localDay(new Date(s.date)) === today).flatMap(s => s.items.filter(i => i.block === 'core' && i.sets.some(x => x.done)).map(i => i.exId)));
-  const tick = (ex) => (doneToday.has(ex) ? `<span class="tag ok">✓ ${t('today')}</span>` : '');
-  return `<header class="top"><h1>${t('Core')} ${infoBtn('core')}</h1><div class="sub">${t('Tap any exercise to do it and log it.')}</div></header>
-  ${focusHead()}
-  <section class="card stats"><div><b>${c.streak}</b><span>${t('streak')}</span></div><div><b>${c.best}</b><span>${t('best streak')}</span></div><div><b>${c.coreSessions}</b><span>${t('core sessions')}</span></div></section>
-  <h2 class="block-h">${t('Skill ladders')} ${infoBtn('ladder')}</h2>
-  ${CORE_ORDER.map(k => { const sk = CORE_SKILLS[k]; const lvl = c.levels[k] || 1; const def = E.coreLevelDef(k, lvl);
-    return `<section class="card core-skill link" data-action="core-open" data-v="${k}"><div class="row"><div><h3>${t(sk.name)} ${tick(def.ex)}</h3><div class="muted small">${t(sk.why)}</div></div><div class="lvl">L${lvl}</div></div>
-    <div class="dots">${sk.levels.map((_, i) => `<span class="${i < lvl ? 'on' : ''}"></span>`).join('')}</div>
-    <div class="row">${anim(def.ex, 'thumb')}<div class="ex-title"><div class="ex-name">${exName(def.ex)}</div>
-      <div class="ex-sub">${def.sets} × ${def.target}${unitS(def)}${sideTxt(def)} · ${lvl >= sk.levels.length ? t('Top level 🏆') : t('{w}/2 wins to next level', { w: c.wins[k] || 0 })}</div></div><span class="chev">›</span></div></section>`; }).join('')}
-  <h2 class="block-h">${t('More core moves')}</h2>
-  <section class="card">
-  ${CORE_EXTRAS.map(x => `<div class="row extra link" data-action="core-open" data-v="${x.ex}">${anim(x.ex, 'thumb')}<div class="ex-title"><div class="ex-name">${exName(x.ex)} ${tick(x.ex)}</div>
-    <div class="ex-sub">${x.sets} × ${x.target}${unitS(x)}${sideTxt(x)}</div></div><span class="chev">›</span></div>`).join('')}
-  </section>
-  <section class="card"><h3>${t('Badges')}</h3><div class="badges">${badges.map(n => `<div class="bdg ${c.badges.includes('core' + n) ? 'on' : ''}"><b>${n}</b><span>${t('core sessions')}</span></div>`).join('')}</div></section>`;
+  const area = focusKey(); const core = area === 'core'; const c = state.core; const today = doneToday();
+  const moves = F.focusMoves(area, state); const tried = F.doneMap(state);
+  const fresh = moves.filter(id => !tried.has(id)); const known = moves.filter(id => tried.has(id)).sort((a, b) => tried.get(b).last.localeCompare(tried.get(a).last));
+  const tab = view.moveTab || (fresh.length ? 'new' : 'done'); const list = tab === 'new' ? fresh : known;
+  const mix = todayMix().items; const left = mix.filter(x => !today.has(x.ex));
+  const next = [1, 5, 10, 25, 50, 100].find(n => c.coreSessions < n);
+  return `<header class="top fo-top"><button class="fo-pick" data-action="focus-pick" aria-label="${t('Focus area')}: ${focusName()}"><h1>${focusName()}</h1><span>▾</span></button>${infoBtn('focus')}</header>
+  ${mix.length ? `<section class="hero mix">
+    <div class="mix-head"><div><div class="hero-title">${left.length ? t("Today's mix") : t('Mix done!')}</div><div class="hero-meta">${left.length ? `${t('{n} moves', { n: mix.length })} · ~${F.mixMinutes(mix.map(x => F.itemFor(x.key, area, state)))} ${t('min')}` : t('Shuffle if you want more.')}</div></div>
+      <button class="btn ghost sm" data-action="mix-shuffle">⟳ ${t('Shuffle')}</button></div>
+    <div class="mix-row">${mix.map((x, i) => `<button class="${today.has(x.ex) ? 'ok' : ''}" data-action="mix-open" data-v="${i}">${pic(x.ex)}<small class="r-${x.role}">${t(MIX_ROLE[x.role])}</small><b>${shortName(x.ex)}</b></button>`).join('')}</div>
+    ${left.length ? `<button class="btn big" data-action="mix-start">▶ ${left.length < mix.length ? t('Continue') : t('Start')}</button>` : ''}
+  </section>` : ''}
+  <h2 class="block-h">${core ? t('Your skills') : t('Your progress')} ${infoBtn(core ? 'ladder' : 'gains')}</h2>
+  <section class="card">${core ? skillShape() : gainRows(area)}${weekBars(area)}</section>
+  <h2 class="block-h">${t('All moves')}</h2>
+  <div class="seg"><button class="${tab === 'new' ? 'on' : ''}" data-action="move-tab" data-v="new">${t('Not tried yet')} · ${fresh.length}</button><button class="${tab === 'done' ? 'on' : ''}" data-action="move-tab" data-v="done">${t('Tried')} · ${known.length}</button></div>
+  ${list.length ? `<div class="tiles">${list.map(id => `<button class="${today.has(id) ? 'ok' : ''}" data-action="focus-open" data-v="${id}">${pic(id)}<b>${shortName(id)}</b></button>`).join('')}</div>`
+    : `<div class="card empty">${moves.length ? (tab === 'new' ? t('You tried them all 🎉') : t('Nothing yet. Start with the mix above.')) : t('No move fits your injuries and your gym right now.')}</div>`}
+  ${core ? `<div class="fo-foot">🔥 ${t('{n} in a row', { n: c.streak })} · ${t('{n} core sessions', { n: c.coreSessions })}${next ? ` · ${t('next badge at {n}', { n: next })}` : ''}</div>` : ''}`;
 }
+/** Opens the page of one move. key = a ladder skill or an exercise. */
+function openMove(key, mixAt = null) {
+  const area = focusKey();
+  view.coreDraft = { key: CORE_SKILLS[key] ? key : null, focus: area === 'core' ? undefined : area, item: { ...F.itemFor(key, area, state), added: true }, startedAt: Date.now(), mixAt };
+  view.detail = { type: 'core' }; stopRest(); window.scrollTo(0, 0);
+}
+/** The next move of the mix that isn't done or skipped, or the end of it. */
+function nextInMix() {
+  const run = view.mixRun; const today = doneToday(); const items = todayMix().items;
+  const i = items.findIndex((x, k) => !today.has(x.ex) && !run.skip.includes(k));
+  if (i >= 0) return openMove(items[i].key, i);
+  view.coreDraft = null; view.detail = null; view.mixRun = null; stopRest(); window.scrollTo(0, 0);
+  if (run.sets) view.sheet = { type: 'mix-done', ...run };
+}
+function mixDoneSheet(r) {
+  const fact = (v, l) => `<div><b>${v}</b><span>${l}</span></div>`;
+  return `<div class="mix-done"><div class="big-ok">✓</div><h2>${r.skip.length ? t('Nice work!') : t('Mix done!')}</h2>
+    <div class="stats">${fact(r.moves.length, t(r.moves.length === 1 ? 'move' : 'moves'))}${fact(r.sets, t('sets'))}${r.fresh ? fact('+' + r.fresh, t('new for you')) : ''}</div>
+    <div class="mix-row">${r.moves.map(id => `<div>${pic(id)}<b>${shortName(id)}</b></div>`).join('')}</div>
+    ${r.events.map(e => `<p class="lvl-up">⬆ ${tDyn(e.text)}</p>`).join('')}
+    <button class="btn big" data-action="close-sheet">${t('OK')}</button></div>`;
+}
+/** Every focus area with its muscles; the choice also sets the extra part of the workouts. */
+const focusSheet = () => `<h2>${t('Focus area')}</h2><p class="muted small">${t('Also changes the extra moves in your workouts. Your core levels stay saved.')}</p>
+  <div class="tpl-cards fo-areas">${Object.keys(FOCUS_AREAS).map(k => `<button class="tpl-card ${k === focusKey() ? 'on' : ''}" data-action="focus-set" data-v="${k}"><div class="tpl-map">${bodyMap(ms => (ms.some(m => F.FOCUS_MUSCLES[k].includes(m)) ? 'h3' : 'h0'), [t('Muscles worked'), '', ''])}</div><b>${focusName(k)}</b></button>`).join('')}</div>`;
 
-/** One core exercise: enter today's sets (weight only where it applies, timer for holds), then Log. */
+/** One move: picture, how to do it, today's sets (weight only where it applies, timer for holds), then Log. */
 function renderCoreLog() {
   const dr = view.coreDraft; const it = dr.item; const ex = EX[it.exId];
-  const skill = CORE_SKILLS[dr.key];
+  const skill = CORE_SKILLS[dr.key]; const mix = dr.mixAt != null && view.mixRun ? todayMix().items : null;
   const hasW = ex.inc > 0;
   const doneN = it.sets.filter(x => x.done).length;
-  return `<header class="top row"><button class="btn ghost sm" data-action="core-close">‹ ${focusName(dr.focus || 'core')}</button><div class="sub">${skill ? `${t(skill.name)} · ${t('Level {n}', { n: it.coreLevel })}` : dr.focus ? focusName(dr.focus) : t('Extra core move')}</div></header>
+  const max = skill?.levels.length;
+  return `<header class="top row"><button class="btn ghost sm" data-action="core-close">‹ ${focusName(dr.focus || 'core')}</button>${mix ? `<div class="sub">${t("Today's mix")} · ${dr.mixAt + 1}/${mix.length}</div>` : ''}</header>
   <h1 class="pad">${ex.name}</h1>
   <div class="pad muted">${it.sets.length} × ${it.target.r}${it.unit === 'sec' ? ' s' : ''}${sideTxt(it)}</div>
   <section class="card core-media">${swipeMedia(it.exId, 'core-' + it.exId)}
@@ -895,6 +945,9 @@ function renderCoreLog() {
       ${it.sets.length > 1 ? `<button class="btn ghost sm" data-action="rm-set" data-uid="${it.uid}">${t('− Set')}</button>` : ''}</div>
   </section>
   <button class="btn big" data-action="core-log" ${doneN ? '' : 'disabled'}>${doneN ? plural(doneN, 'Log {n} set', 'Log {n} sets') : t('Tick a set to log it')}</button>
+  ${mix ? `<button class="link-btn" data-action="mix-skip">${t('Skip this move')} ›</button>` : ''}
+  ${skill ? `<section class="card lad"><div class="row"><b>${t(skill.name)}</b><span class="muted small">${it.coreLevel >= max ? t('Top level 🏆') : t('{w}/2 wins to next level', { w: state.core.wins[dr.key] || 0 })}</span></div>
+    <div class="dots">${skill.levels.map((_, i) => `<span class="${i < it.coreLevel ? 'on' : ''}"></span>`).join('')}</div><div class="muted small">${t(skill.why)}</div></section>` : ''}
   <section class="card prev">${lastLine(it.exId)}</section>`;
 }
 
@@ -1038,6 +1091,7 @@ function tipBody(k) {
     me: [t('Me'), `<p>${t('Calories = activity MET (2024 Compendium: weight training 3.5, core 2.8, cardio warm-up 4–9) × your resting burn × minutes. With sex set, resting burn uses the Harris-Benedict formula with your age and height.')}</p>`],
     pattern: [t('Workout pattern'), `<p>${t('A = Chest + Back, B = Legs + Core, C = Shoulders + Arms.')}</p><p>${t('A-C-A-C-B has fewer leg days. If you pick a different workout on the day, the pattern carries on from the one you did.')}</p>`],
     focus: [t('Focus area'), `<p>${t('Pick the muscle you want extra work for: core, biceps, triceps, shoulders, chest, back, legs or glutes.')}</p><p>${t('With core you get the core ladder. With another area, the core exercises in workouts B and C are replaced by exercises for that area, and this tab lists them so you can also log them on their own.')}</p><p>${t('Your core levels are kept, so you can switch back any time.')}</p>`],
+    gains: [t('Your progress'), `<p>${t('How much stronger you are than the first time you logged a move: your estimated 1-rep max, or your reps if you use no weight.')}</p><p>${t('Sets this week also count half a set when the muscle only helps. Around 10 sets a week is a good goal.')}</p>`],
     rest: [t('Rest times'), `<p>${t('Main lifts are the first heavy exercises of each workout. Other exercises are the accessories. The finisher keeps its short 40 s rest.')}</p><p>${t('Between exercises: the rest after the last set, before you start the next exercise.')}</p><p>${t('While resting, +15s adds time and Skip ends the rest.')}</p>`],
     screen: [t('Screen & sound'), `<p>${t('While a workout or timer is running the screen stays on. iPhone home-screen apps support this from iOS 18.4.')}</p><p>${t('The sound uses the media volume. If the ring/silent switch is on silent, iPhone may mute it.')}</p>`],
     backup: [t('Backup'), `<p>${t('Your data lives only on this iPhone. Export a backup now and then (save it to Files / iCloud Drive).')}</p>`],
@@ -1067,6 +1121,8 @@ function renderSheet() {
       <button class="btn ghost" data-action="exclude-swap" data-v="${it.exId}">${t('“{x}” isn\'t in my gym', { x: EX[it.exId].name })}</button>`;
   } else if (sh.type === 'plan' && E.active(state)) { body = planSheet(E.active(state));
   } else if (sh.type === 'more' && E.active(state)) { body = moreSheet(E.active(state));
+  } else if (sh.type === 'focus') { body = focusSheet();
+  } else if (sh.type === 'mix-done') { body = mixDoneSheet(sh);
   } else if (sh.type === 'months') { body = monthSheet();
   } else if (sh.type === 'body') { body = bodySheet(sh.d, sh.draft);
   } else if (sh.type === 'body-import') { body = importSheet();
@@ -1306,14 +1362,17 @@ const actions = {
   tab: (v) => {
     // During a workout you stay in it: other tabs are locked until you finish or discard it.
     if (E.active(state) && v !== 'today') { view.sheet = { type: 'locked' }; return; }
-    view.tab = v; view.detail = null; view.prevDetail = null; view.sheet = null; view.coreDraft = null; view.patDraft = null; window.scrollTo(0, 0);
+    view.tab = v; view.detail = null; view.prevDetail = null; view.sheet = null; view.coreDraft = null; view.mixRun = null; view.patDraft = null; window.scrollTo(0, 0);
   },
-  'goto-focus': () => { if (E.active(state)) { view.sheet = { type: 'locked' }; return; } view.tab = 'more'; view.detail = null; view.coreDraft = null; view.histOpen['set-focus'] = true; window.scrollTo(0, 0); },
   duration: async (v) => { state.settings.duration = +v; await saveMeta(); },
-  'focus-open': (v) => {
-    view.coreDraft = { key: null, focus: focusKey(), item: { ...E.focusItem(v, focusKey(), state), added: true }, startedAt: Date.now() };
-    view.detail = { type: 'core' }; window.scrollTo(0, 0);
-  },
+  'focus-pick': () => { view.sheet = { type: 'focus' }; },
+  'focus-set': async (v) => { state.settings.focus = v; view.moveTab = null; view.mix = null; view.sheet = null; await saveMeta(); window.scrollTo(0, 0); },
+  'focus-open': (v) => openMove(focusKey() === 'core' ? F.coreKey(v, state) : v),
+  'move-tab': (v) => { view.moveTab = v; },
+  'mix-shuffle': () => { todayMix(true); },
+  'mix-start': () => { view.mixRun = { skip: [], moves: [], sets: 0, fresh: 0, events: [] }; nextInMix(); },
+  'mix-open': (v) => openMove(todayMix().items[+v].key),
+  'mix-skip': () => { hold.uid = null; hold.phase = null; view.mixRun.skip.push(view.coreDraft.mixAt); nextInMix(); },
   'do-add-focus': (v) => {
     const a = E.active(state); if (!a) return;
     const it = { ...E.focusItem(v, focusKey(), state), added: true }; a.items.push(it);
@@ -1334,18 +1393,20 @@ const actions = {
     if (state.settings.nextOverride) { state.settings.nextOverride = null; await saveMeta(); }
     window.scrollTo(0, 0);
   },
-  'core-open': (v) => {
-    view.coreDraft = { key: v, item: E.addedCoreItem(v, state), startedAt: Date.now() };
-    view.detail = { type: 'core' }; window.scrollTo(0, 0);
-  },
-  'core-close': () => { view.coreDraft = null; view.detail = null; hold.uid = null; },
+  'core-open': (v) => openMove(v),
+  'core-close': () => { view.coreDraft = null; view.detail = null; view.mixRun = null; hold.uid = null; stopRest(); },
   'core-log': async () => {
     const dr = view.coreDraft; if (!dr) return;
     if (hold.uid === dr.item.uid) hold.uid = null;
+    const isNew = !E.history(dr.item.exId, state).length;
     const res = E.logCoreItem(dr.item, state, dr.startedAt);
     if (res.where === 'active') saveActiveSoon(); else await db.putSession(res.session);
     await saveMeta();
-    view.coreDraft = null; view.detail = null;
+    if (dr.mixAt != null && view.mixRun) { // on to the next move of the mix; the end shows the sum
+      const run = view.mixRun; run.moves.push(dr.item.exId); run.sets += dr.item.sets.filter(x => x.done).length; run.fresh += +isNew; run.events.push(...res.events.filter(e => e.type === 'level'));
+      nextInMix(); return;
+    }
+    view.coreDraft = null; view.detail = null; stopRest();
     const lvl = res.events.find(e => e.type === 'level');
     const x = exName(dr.item.exId);
     const where = res.where === 'active' ? t('{x} logged in your workout ✓', { x }) : res.where === 'today' ? t("{x} logged in today's workout ✓", { x }) : (res.session.template === 'FOCUS' ? t('{x} logged as a new session ✓', { x }) : t('{x} logged as a new core session ✓', { x }));
@@ -1656,7 +1717,7 @@ document.addEventListener('touchend', (e) => {
   if (Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 1.8 || Date.now() - sw.t > 1200) return;
   const arrows = document.querySelectorAll('.fx-arrow');
   if (arrows.length === 2 && (sw.inWork || sw.edge)) { const b = arrows[dx < 0 ? 1 : 0]; if (!b.disabled) b.click(); return; }
-  if (sw.edge && dx > 0) { const b = $app.querySelector('header [data-action="back"], header [data-action="tab"][data-v="today"]'); if (b) b.click(); }
+  if (sw.edge && dx > 0) { const b = $app.querySelector('header [data-action="back"], header [data-action="core-close"], header [data-action="tab"][data-v="today"]'); if (b) b.click(); }
 }, { passive: true });
 
 document.addEventListener('input', (e) => {

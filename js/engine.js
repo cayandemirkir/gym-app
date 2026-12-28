@@ -402,7 +402,7 @@ export function buildCoreSession(state) {
 /** A core exercise you add yourself. A ladder skill keeps its level rules; any other move is just logged. */
 export function addedCoreItem(key, state) {
   if (CORE_SKILLS[key]) return { ...coreItem(key, state), added: true };
-  const def = CORE_EXTRAS.find(x => x.ex === key) || { ex: key, sets: 3, target: EX[key]?.unit === 'sec' ? 30 : 10, unit: EX[key]?.unit === 'sec' ? 'sec' : 'reps' };
+  const def = CORE_EXTRAS.find(x => x.ex === key) || CORE_ORDER.flatMap(k => CORE_SKILLS[k].levels).find(x => x.ex === key) || { ex: key, sets: 3, target: EX[key]?.unit === 'sec' ? 30 : 10, unit: EX[key]?.unit === 'sec' ? 'sec' : 'reps' };
   const w = EX[def.ex].inc ? lastWeight(def.ex, state) : '';
   return {
     uid: uid(), block: 'core', slotId: 'core_extra_' + def.ex, exId: def.ex, added: true,
