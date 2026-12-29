@@ -520,6 +520,15 @@ export function supersetNext(sess, item) {
 
 // ───────── finishing ─────────
 export function finishSession(sess, state) {
+  const events = sessionEvents(sess, state);
+  if (STRENGTH.includes(sess.template)) advancePattern(sess.template, state);
+  sess.status = 'done';
+  sess.endedAt = Date.now();
+  sess.durationMin = Math.round((sess.endedAt - sess.startedAt) / 60000);
+  return events;
+}
+/** Records, core levels and badges of this workout. Moves the core ladder on, so run it once per workout (or put state.core back first, see redoEvents). */
+function sessionEvents(sess, state) {
   const events = [];
   // PRs
   for (const it of sess.items) {
@@ -536,11 +545,25 @@ export function finishSession(sess, state) {
     if (!isCoreOnly(sess)) state.core.pointer = (state.core.pointer + coreItems.filter(i => !i.added).length) % CORE_ORDER.length;
     events.push(...countCoreSession(coreItems.some(it => it.sets.some(x => x.done)), state));
   }
-  if (STRENGTH.includes(sess.template)) advancePattern(sess.template, state);
-  sess.status = 'done';
-  sess.endedAt = Date.now();
-  sess.durationMin = Math.round((sess.endedAt - sess.startedAt) / 60000);
   return events;
+}
+/** After a correction on the Finish screen: core = the core progress from before this workout was finished. */
+export function redoEvents(sess, state, core) {
+  state.core = structuredClone(core);
+  return sessionEvents(sess, state);
+}
+/**
+ * A finished workout with corrected sets, as a new object (the old one stays as it is until it is saved).
+ * draft: one list of sets per exercise, in the same order. Only weight, reps and done come from it; every other field stays.
+ * A set without reps can't be done. A set you added but did not tick is left out.
+ */
+export function withSets(sess, draft) {
+  const out = structuredClone(sess); const pos = (v) => (v === '' || v == null || !(+v >= 0) ? '' : +v);
+  out.items.forEach((it, k) => {
+    if (!draft[k]) return;
+    it.sets = draft[k].map((d, i) => ({ ...(it.sets[i] || {}), w: pos(d.w), r: pos(d.r), done: !!d.done && +d.r > 0 })).filter((x, i) => x.done || i < it.sets.length);
+  });
+  return out;
 }
 
 /** Ladder rules for finished core items: 2 full hits in a row → next level. Never moves down. */

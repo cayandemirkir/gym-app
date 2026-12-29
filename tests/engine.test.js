@@ -11,6 +11,7 @@ import * as C from '../js/coach.js';
 import { setLang, tDyn } from '../js/i18n.js';
 import { TEMPLATES, FOCUS_AREAS, STRETCHES } from '../js/data/program.js';
 import * as P from '../js/progress.js';
+import { finishStats, finishPages } from '../js/finish.js';
 import { lineChart, barChart } from '../js/chart.js';
 import { EX } from '../js/data/exercises.js';
 import { LOAD } from '../js/data/joints.js';
@@ -902,4 +903,31 @@ test('body plan: the workout gets the longer warm-up or the extra sets, and save
 test('body plan: a corrected value corrects the plan', () => {
   const st = bodyState('fat', [[28, { weight: 80 }], [1, { weight: 80 }]]); assert.equal(BP.bodyPlan(st).id, 'flat');
   st.settings.body = B.setBodyEntry(st.settings.body, dayAgo(1), { weight: 78 }); assert.equal(BP.bodyPlan(st).id, 'good'); assert.equal(BP.bodyPlan(st).cardio, false);
+});
+test('withSets: corrects weight, reps and done, keeps every other field and the old object', () => {
+  const st = freshState(); const s = doSession(st, 'A'); s.items[1].sets[0].own = true; const was = JSON.stringify(s); const k = 1;
+  const draft = s.items.map(it => it.sets.map(x => ({ w: x.w, r: x.r, done: x.done })));
+  assert.equal(JSON.stringify(E.withSets(s, draft).items.map(i => i.sets.map(x => [x.w, x.r, x.done]))), JSON.stringify(s.items.map(i => i.sets.map(x => [x.w, x.r, x.done]))), 'nothing changed');
+  const n = draft[k].length; Object.assign(draft[k][0], { w: 62.5, r: 9 }); draft[k][1].r = ''; draft[k].push({ w: 50, r: 8, done: true }, { w: 50, r: 8, done: false });
+  const out = E.withSets(s, draft);
+  assert.equal(JSON.stringify(s), was, 'the old one is untouched'); assert.equal(out.id, s.id); assert.equal(out.endedAt, s.endedAt);
+  assert.deepEqual(out.items[k].sets[0], { ...s.items[k].sets[0], w: 62.5, r: 9 }); assert.equal(out.items[k].sets[0].own, true);
+  assert.equal(out.items[k].sets[1].done, false, 'no reps = not done'); assert.equal(out.items[k].sets.length, n + 1, 'an added set without a tick is left out');
+  assert.equal(E.withSets(s, draft.map(l => l.map(x => ({ ...x, w: -5 })))).items[k].sets[0].w, '');
+});
+test('redoEvents: a correction after finishing counts the core ladder and records once', () => {
+  const st = freshState(); doSession(st, 'A'); doSession(st, 'B'); doSession(st, 'C');
+  const s = E.buildSession('B', st); for (const it of s.items) for (const x of it.sets) { x.w = x.w || 40; x.r = it.target?.r || 10; x.done = true; }
+  st.sessions.push(s); const core = structuredClone(st.core); E.finishSession(s, st); const after = JSON.stringify(st.core); const pos = st.settings.patternPos;
+  E.redoEvents(s, st, core); assert.equal(JSON.stringify(st.core), after); assert.equal(st.settings.patternPos, pos);
+  const c = s.items.find(i => i.block === 'core' && i.coreSkill); c.sets.forEach(x => { x.r = 1; }); E.redoEvents(s, st, core); assert.equal(st.core.wins[c.coreSkill], 0); assert.equal(st.core.levels[c.coreSkill], core.levels[c.coreSkill]);
+});
+test('Finish screen: numbers, and pages also without weights or history', () => {
+  const h = { exName: x => x, tplName: x => x, fmtTime: () => '', esc: x => x }; const st = freshState();
+  const a = doSession(st, 'A', { w: 40 }); const x = finishStats(a, st); assert.equal(x.pct, null); assert.equal(x.sets, x.planned); assert.equal(x.heavy.w, 40);
+  assert.deepEqual(finishPages(a, [], st, h).map(p => p.id), ['today', 'muscles', 'progress', 'fun', 'streak']);
+  a.date = new Date(Date.now() - 7 * 86400000).toISOString(); const b = doSession(st, 'A', { w: 50 }); const y = finishStats(b, st);
+  assert.ok(y.pct > 0); assert.ok(y.changes.some(c => c.pct === 25)); assert.equal(y.past.length, 2); assert.equal(y.days.filter(d => d.today).length, 1);
+  const none = E.buildSession('A', st); st.sessions.push(none); E.finishSession(none, st); none.items.forEach(i => i.sets.forEach(s => { s.done = false; }));
+  assert.equal(finishStats(none, st).pct, null); for (const p of finishPages(none, [], st, h)) assert.doesNotMatch(p.html, /NaN|undefined|Infinity/);
 });

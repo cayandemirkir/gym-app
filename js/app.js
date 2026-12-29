@@ -9,6 +9,7 @@ import * as F from './focus.js';
 import * as C from './coach.js';
 import { HOLD_DAYS, BREAK_DAYS } from './target.js';
 import * as P from './progress.js';
+import { finishPages } from './finish.js';
 import { muscleMap, muscleLegend, bodyMap, MUSCLE_NAMES } from './musclemap.js';
 import { HAS_3D, use3d, preview3d, still3d, savePreviews, hydrate3d } from './player3d.js';
 import { THEMES, FONTS, applyLook } from './theme.js';
@@ -18,7 +19,7 @@ import * as sound from './sound.js';
 
 // ───────── state ─────────
 const state = { sessions: [], settings: E.DEFAULT_SETTINGS(), core: E.DEFAULT_CORE(), notes: {} };
-const view = { tab: 'today', detail: null, openUid: null, sheet: null, summary: null, libGroup: 'All', histMode: 'progress', weekStat: 'workouts', exStat: 'value', exRange: 0, slide: {}, histOpen: {}, cal: null, coreDraft: null, toast: null, patDraft: null, sel: null, pr: null, bodyWeek: 0, bodyMode: 'worked', metric: 'weight', histAll: false, histGroup: 'All', scrolls: [] };
+const view = { tab: 'today', detail: null, openUid: null, sheet: null, summary: null, libGroup: 'All', histMode: 'progress', weekStat: 'workouts', exStat: 'value', exRange: 0, slide: {}, histOpen: {}, cal: null, coreDraft: null, toast: null, patDraft: null, sel: null, pr: null, bodyWeek: 0, bodyMode: 'worked', metric: 'weight', histAll: false, histGroup: 'All', scrolls: [], edit: null };
 const rest = { endAt: 0, label: '', total: 0, said: 0 };
 // Timer for timed exercises (plank, carries…): phase 'count' = 3-2-1, phase 'run' = counting down the chosen time.
 const hold = { uid: null, phase: null, secs: 0, countEnd: 0, startAt: 0, endAt: 0, shown: 0 };
@@ -215,7 +216,7 @@ function weekCount(d) {
 // One exercise and one set at a time. The page is a few fixed parts (FX); render() only redraws the parts that changed,
 // so the animation, the 3D figure and the rest timer carry on while you tap.
 const FX = ['top', 'ex', 'work', 'info', 'note', 'dock'];
-const inWorkout = () => view.tab === 'today' && !view.detail && !view.summary && !!E.active(state);
+const inWorkout = () => !view.edit && view.tab === 'today' && !view.detail && !view.summary && !!E.active(state);
 const isDone = (it) => it.sets.length > 0 && it.sets.every(x => x.done);
 /** The next exercise with open sets: first the ones after this one, then the ones you skipped. */
 function nextOpen(s, from) {
@@ -472,66 +473,58 @@ function swipeMedia(exId, key, mirror = false) {
   <div class="swipe-dots" data-dots="${key}" ${use3d(exId) ? 'data-is3d="1"' : ''}><span class="${on ? '' : 'on'}"></span><span class="${on ? 'on' : ''}"></span><em data-action="slide" data-v="${key}">${dotText(on, use3d(exId))}</em></div>`;
 }
 
-// Things to compare the total weight you moved with (kg).
-const HEAVY = [['a golden retriever', 30], ['a washing machine', 70], ['a motorbike', 200], ['a grand piano', 400], ['a small car', 1200], ['a hippo', 1500], ['an elephant', 5000], ['a city bus', 12000]];
-function summaryStats(sess) {
-  let reps = 0, volume = 0, heavy = null;
-  for (const it of sess.items) for (const x of it.sets) {
-    if (!x.done || it.unit !== 'reps') continue;
-    reps += +x.r || 0; volume += (+x.w || 0) * (+x.r || 0);
-    if (+x.w && (!heavy || +x.w > heavy.w)) heavy = { w: +x.w, ex: it.exId };
-  }
-  const prev = E.done(state).filter(s => s.template === sess.template && s.id !== sess.id && s.date < sess.date).pop();
-  const prevVol = prev ? E.sessionStats(prev).volume : 0;
-  const obj = HEAVY.filter(([, kg]) => kg <= volume).pop();
-  const now = new Date(); const day = (now.getDay() + 6) % 7; const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - day);
-  const week = E.done(state).filter(s => new Date(s.date) >= monday && !E.isCoreOnly(s)).length;
-  const month = E.done(state).filter(s => { const d = new Date(s.date); return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear() && !E.isCoreOnly(s); }).length;
-  return { reps, volume: Math.round(volume), heavy, prevVol, obj, week, month };
-}
-// Funny comparisons for calories (kcal per piece).
-const FOODS = [['a banana', 105], ['a slice of pizza', 285], ['a doughnut', 250], ['a chocolate bar', 230], ['a glass of cola', 140]];
-function summaryPages(sess, events) {
-  const st = E.sessionStats(sess); const x = summaryStats(sess);
-  const mins = E.sessionMinutes(sess); const kcal = E.sessionCalories(sess, state.settings.profile);
-  const diff = x.prevVol ? Math.round((x.volume - x.prevVol) / x.prevVol * 100) : null;
-  const all = E.done(state); const n = all.filter(s => !E.isCoreOnly(s)).length;
-  const life = all.reduce((v, s) => v + E.sessionStats(s).volume, 0); const lifeMin = all.reduce((v, s) => v + (E.sessionMinutes(s) || 0), 0);
-  const next = [10, 25, 50, 75, 100, 150, 200, 300, 500].find(m => m > n);
-  const food = kcal ? FOODS[(n + (kcal | 0)) % FOODS.length] : null;
-  const wk = E.weekGoal(state); const nx = E.nextTemplate(state);
-  const recs = events.filter(e => e.type === 'pr').length;
-  const pages = [
-    { title: t('Today'), cards: [
-      ['c1', '⏱', mins ?? '–', t('minutes'), sess.endedAt ? `${fmtTime(sess.startedAt)} → ${fmtTime(sess.endedAt)}` : ''],
-      ['c2', '🔥', `~${kcal ?? '–'}`, t('kcal burned'), t('estimate for {w} kg', { w: state.settings.profile.weightKg })],
-      ['c4', '✅', st.sets, t('sets'), x.reps ? t('{n} reps', { n: x.reps }) : ''],
-      x.volume ? ['c3', '🏋️', `${x.volume.toLocaleString(locale())}`, t('kg lifted in total'), ''] : null] },
-    { title: t('Progress'), cards: [
-      recs ? ['c5', '🏆', recs, t(recs === 1 ? 'new record' : 'new records'), events.filter(e => e.type === 'pr').map(e => tDyn(e.text)).slice(0, 2).join(' · ')] : null,
-      x.heavy ? ['c5', '💪', `${x.heavy.w} kg`, t('heaviest lift'), exName(x.heavy.ex)] : null,
-      diff != null ? ['c6', diff >= 0 ? '📈' : '📉', `${diff >= 0 ? '+' : ''}${diff}%`, t('volume vs last time'), diff >= 0 ? t('Stronger than last time!') : t('A lighter day is fine too.')] : null,
-      ...events.filter(e => e.type !== 'pr').slice(0, 2).map(e => ['c7', e.type === 'level' ? '⬆️' : '🏅', '', tDyn(e.text), '']),
-      ['c4', '🎯', `${n}.`, t('workout'), next ? t('{n} more to your {m}th workout', { n: next - n, m: next }) : ''] ] },
-    { title: t('Fun facts'), cards: [
-      x.obj ? ['c3', '🐘', `≈ ${(x.volume / x.obj[1]).toFixed(1).replace('.0', '')}×`, t(x.obj[0]), t('That is how much you lifted today.')] : null,
-      food ? ['c2', '🍕', `≈ ${Math.max(1, Math.round(kcal / food[1] * 10) / 10)}`, t(food[0]), t('worth of calories burned')] : null,
-      life ? ['c1', '🌍', `${Math.round(life / 1000).toLocaleString(locale())} t`, t('lifted since you started'), t('{h} hours of training in total', { h: Math.round(lifeMin / 6) / 10 })] : null] },
-    { title: t('Streak'), cards: [
-      ['c6', '🔥', wk.streak, t(wk.streak === 1 ? 'week in a row' : 'weeks in a row'), t('A week counts when you reach your {n} workouts.', { n: wk.goal })],
-      ['c7', '📅', `${wk.done}/${wk.goal}`, t('workouts this week'), wk.done >= wk.goal ? t('Week goal reached! 🎉') : t('{n} more for this week', { n: wk.goal - wk.done })],
-      ['c4', '➡️', '', t('Next up:') + ' ' + tplName(nx), t('Rest well, drink your protein shake. 💪')]] },
-  ].map(p => ({ ...p, cards: p.cards.filter(Boolean) })).filter(p => p.cards.length);
-  return pages;
-}
+// ───────── FINISH ─────────
 function renderSummary() {
   const { sess, events } = view.summary;
-  const pages = summaryPages(sess, events); const on = view.sumPage || 0;
-  const card = ([c, ic, big, lbl, sub], i) => `<div class="done-card ${c}" style="animation-delay:${0.15 + i * 0.12}s"><span class="ic">${ic}</span><div>${big !== '' ? `<b>${big}</b>` : ''}<span class="lbl">${esc(lbl)}</span>${sub ? `<span class="subl">${esc(sub)}</span>` : ''}</div></div>`;
-  return `<section class="done-hero"><div class="done-emoji">🎉</div><h1>${t('Workout done!')}</h1><div class="sub">${tplName(sess.template)}</div></section>
-  <div class="done-pages" data-pages="${pages.length}">${pages.map(p => `<div class="done-page"><h3>${p.title}</h3><div class="done-cards">${p.cards.map(card).join('')}</div></div>`).join('')}</div>
-  <div class="done-dots" id="sum-dots">${pages.map((p, i) => `<button class="${i === on ? 'on' : ''}" data-action="sum-page" data-v="${i}" aria-label="${esc(p.title)}"></button>`).join('')}<span class="muted small">${t('Swipe for more ›')}</span></div>
+  const pages = finishPages(sess, events, state, { exName, tplName, fmtTime, esc });
+  // which page is showing is set by syncPages(), so the HTML stays the same and the animations don't start again
+  return `<header class="fin-head"><div><h1>${t('Workout done!')} 🎉</h1><div class="sub">${tplName(sess.template)}</div></div><button class="btn ghost sm" data-action="edit-sess" data-v="${sess.id}">✎ ${t('Edit')}</button></header>
+  <nav class="fin-tabs">${pages.map((p, i) => `<button data-action="sum-page" data-v="${i}"><span>${p.icon}</span>${p.title}</button>`).join('')}</nav>
+  <div class="fin-wrap"><div class="done-pages">${pages.map(p => `<section class="fin-page f-${p.id}" aria-label="${esc(p.title)}">${p.html}</section>`).join('')}</div>
+    <button class="fin-more" data-action="sum-next" aria-label="${t('Next page')}">›</button></div>
   <div class="done-actions"><button class="btn ghost" data-action="share-stats">📤 ${t('Share')}</button><button class="btn big" data-action="close-summary">${t('Done')}</button></div>`;
+}
+/** Finish screen: marks the page that is showing. A page draws itself the first time you see it. */
+function syncPages() {
+  const el = $app.querySelector('.done-pages'); if (!el) return; const on = view.sumPage || 0;
+  $app.querySelectorAll('.fin-tabs button').forEach((b, i) => { b.classList.toggle('on', i === on); b.setAttribute('aria-current', i === on); });
+  el.children[on]?.classList.add('seen');
+  $app.querySelector('.fin-more')?.classList.toggle('gone', on >= el.children.length - 1);
+}
+const goPage = (i, smooth = true) => { const el = $app.querySelector('.done-pages'); const p = el?.children[i]; if (p) el.scrollTo({ left: p.offsetLeft - el.children[0].offsetLeft, behavior: smooth ? 'smooth' : 'instant' }); };
+
+// ───────── EDIT A FINISHED WORKOUT ─────────
+// view.edit = { id, sets: one list per exercise, was: the same as text }. Nothing is saved before you tap Save.
+function openEdit(id) {
+  const s = state.sessions.find(x => x.id === id && x.status === 'done'); if (!s) return;
+  const sets = s.items.map(it => it.sets.map(x => ({ w: x.w ?? '', r: x.r ?? '', done: !!x.done })));
+  view.edit = { id, sets, was: JSON.stringify(sets), y: window.scrollY }; window.scrollTo(0, 0);
+}
+function closeEdit() { const y = view.edit?.y || 0; view.edit = null; render(); window.scrollTo(0, y); }
+function renderEdit() {
+  const s = state.sessions.find(x => x.id === view.edit.id);
+  const card = (it, k) => {
+    if (E.isStretch(it)) return '';
+    const l = view.edit.sets[k]; const hasW = it.unit === 'reps' && (it.block !== 'core' || !!EX[it.exId]?.inc) || l.some(x => +x.w);
+    return `<section class="card ed"><div class="ed-h">${still(it.exId)}<div class="ex-title"><div class="ex-name">${exName(it.exId)}</div><div class="ex-sub">${blockName(it.block)}${sideTxt(it)}</div></div></div>
+      ${l.map((x, i) => `<div class="ed-row ${x.done ? 'on' : ''}" data-row="${k}-${i}"><button class="setbtn ${x.done ? 'on' : ''}" data-action="ed-done" data-k="${k}" data-i="${i}" aria-pressed="${x.done}" aria-label="${t('Set {n}', { n: i + 1 })}">✓</button><span>${t('Set {n}', { n: i + 1 })}</span>
+        ${hasW ? `<label><input type="number" inputmode="decimal" step="any" min="0" class="num" data-field="ed-w" data-k="${k}" data-i="${i}" value="${x.w}" placeholder="0"><small>kg</small></label>` : ''}
+        <label><input type="number" inputmode="numeric" min="0" class="num" data-field="ed-r" data-k="${k}" data-i="${i}" value="${x.r}"><small>${it.unit === 'sec' ? t('sec') : t('reps')}</small></label></div>`).join('')}
+      <button class="btn ghost sm ed-add" data-action="ed-add" data-k="${k}">+ ${t('Set')}</button></section>`;
+  };
+  return `<header class="top"><h1>${t('Edit workout')}</h1><div class="sub">${tplName(s.template)} · ${fmtDate(s.date)}</div></header>
+    <p class="muted small pad">${t('Tap a number to change it. A set without ✓ counts as skipped.')}</p>${s.items.map(card).join('')}
+    <div class="ed-dock"><button class="btn ghost" data-action="ed-cancel">${t('Cancel')}</button><button class="btn big" data-action="ed-save">${t('Save')}</button></div>`;
+}
+async function saveEdit() {
+  const { id, sets, was } = view.edit; const at = state.sessions.findIndex(s => s.id === id);
+  if (JSON.stringify(sets) === was || at < 0) { closeEdit(); return; }
+  const next = E.withSets(state.sessions[at], sets);
+  try { await db.putSession(next); } catch (_) { alert(t('Could not save. Nothing was changed.')); return; }
+  state.sessions[at] = next;
+  // still on the Finish screen: records and core levels follow the corrected numbers
+  if (view.summary?.sess.id === id) { const events = E.redoEvents(next, state, view.summary.core); view.summary = { ...view.summary, sess: next, events }; await saveMeta(); }
+  closeEdit(); toast(t('Saved ✓'));
 }
 /** Share today's workout as a picture (falls back to text, then to copying). */
 async function shareStats() {
@@ -732,6 +725,7 @@ function renderSessionDetail(id) {
     ${E.isCoreOnly(s) ? '' : view.warmEdit === s.id ? `<div class="h-warm"><div class="row"><b>${t('Warm-up')} · ${exName(w.exId).split(' (')[0]}</b><button class="btn sm" data-action="hw-edit" data-v="">${t('Done')}</button></div>
         ${warmFields(w, 'hw', s.id)}<div class="wstats" id="hw-stats">${warmStatsHtml(ws)}</div></div>`
       : `<p class="muted small center">${t('Warm-up')}: ${exName(w.exId).split(' (')[0]} · ${w.sec > 0 ? mmss(w.sec) : (w.minutes || 0) + ' ' + t('min')}${w.km ? ` · ${w.km} km` : ''}${ws.kmh ? ` · ${ws.kmh.toFixed(1)} km/h` : ''}${ws.kcal ? ` · ~${ws.kcal} kcal` : ''}${w.done ? ' ✓' : ''} <button class="btn ghost sm" data-action="hw-edit" data-v="${s.id}">✎ ${t('Edit')}</button></p>`}</section>
+  <button class="btn ghost ed-open" data-action="edit-sess" data-v="${s.id}">✎ ${t('Edit weights and reps')}</button>
   ${items}
   <button class="btn danger-ghost h-del" data-action="del-sess" data-v="${s.id}">${t('Delete this session')}</button>`;
 }
@@ -1362,7 +1356,8 @@ function render() {
   const part = (id) => document.getElementById(id); const main = part('main');
   const fx = inWorkout();
   document.documentElement.lang = state.settings.lang || 'en';
-  document.body.classList.toggle('fx-on', fx);
+  const sum = !!view.summary && !view.edit && view.tab === 'today' && !view.detail;
+  document.body.classList.toggle('fx-on', fx); document.body.classList.toggle('sum-on', sum);
   if (fx) {
     const p = sessionParts(E.active(state));
     if (main._html !== 'fx') { main.innerHTML = FX.map(k => `<div id="fx-${k}"></div>`).join(''); main._html = 'fx'; }
@@ -1373,7 +1368,8 @@ function render() {
     view.chipsEnd = false;
   } else {
     let html;
-    if (view.detail?.type === 'ex') html = renderExercise(view.detail.id);
+    if (view.edit) html = renderEdit();
+    else if (view.detail?.type === 'ex') html = renderExercise(view.detail.id);
     else if (view.detail?.type === 'core') html = renderCore();
     else if (view.tab === 'today') html = renderToday();
     else if (view.tab === 'history') html = renderHistory();
@@ -1385,13 +1381,13 @@ function render() {
     put(main, html);
   }
   put(part('r-rest'), fx ? '' : restBar()); // in the workout the rest timer is part of the page
-  put(part('r-bar'), fx ? '' : tabbar());
+  put(part('r-bar'), fx || sum || view.edit ? '' : tabbar());
   put(part('r-sheet'), renderSheet());
   put(part('r-hold'), holdOverlay());
   document.body.classList.toggle('noscroll', !!view.sheet || !!hold.uid);
   if (view.tab === 'more' && !view.detail) showPersist();
   $app.querySelectorAll('[data-swipe]').forEach(el => { if (view.slide[el.dataset.swipe] && !el.scrollLeft) el.scrollLeft = el.scrollWidth; });
-  { const dp = $app.querySelector('.done-pages'); if (dp && view.sumPage && !dp.scrollLeft) dp.scrollLeft = dp.clientWidth * view.sumPage; }
+  if (sum) { if (view.sumPage && !$app.querySelector('.done-pages').scrollLeft) goPage(view.sumPage, false); syncPages(); }
   hydrate3d($app);
   tickRest();
   syncWake();
@@ -1420,9 +1416,10 @@ document.addEventListener('toggle', (e) => {
 // swipe carousel: remember which slide is showing and update the dots
 document.addEventListener('scroll', (e) => {
   const el = e.target;
-  if (el.classList && el.classList.contains('done-pages')) { // summary pages: move the dot
-    const i = Math.round(el.scrollLeft / Math.max(1, el.clientWidth)); if (i === (view.sumPage || 0)) return; view.sumPage = i;
-    document.querySelectorAll('#sum-dots button').forEach((b, j) => b.classList.toggle('on', j === i)); return;
+  if (el.classList && el.classList.contains('done-pages')) { // Finish screen: the page nearest to the left edge is showing
+    const x0 = el.children[0].offsetLeft; const far = (p) => Math.abs(p.offsetLeft - x0 - el.scrollLeft); const l = [...el.children];
+    const i = el.scrollLeft >= el.scrollWidth - el.clientWidth - 2 ? l.length - 1 : l.reduce((m, p, k) => (far(p) < far(l[m]) ? k : m), 0);
+    if (i !== (view.sumPage || 0)) { view.sumPage = i; syncPages(); } return;
   }
   if (!el.dataset || !el.dataset.swipe) return;
   const on = el.scrollLeft > el.clientWidth / 2 ? 1 : 0; const key = el.dataset.swipe;
@@ -1785,9 +1782,10 @@ const actions = {
     const a = E.active(state); const left = a.items.reduce((n, i) => n + i.sets.filter(x => !x.done).length, 0);
     confirmSheet(t('Finish workout?'), left ? t("{n} set(s) are not ticked. They'll be saved as skipped, and that's fine.", { n: left }) : t('Great work. Save this session?'), t('Save workout'), async () => {
       if (a.warmup?.startAt && !a.warmup.endAt) finishWarm(a.warmup, Date.now());
+      const core = structuredClone(state.core); // from before this workout, for corrections on the Finish screen
       const events = E.finishSession(a, state);
       await db.putSession(a); await saveMeta();
-      view.sumPage = 0; view.summary = { sess: a, events }; view.openUid = null; view.sel = null; view.pr = null; stopRest(); hold.uid = null; window.scrollTo(0, 0);
+      view.sumPage = 0; view.summary = { sess: a, events, core }; view.openUid = null; view.sel = null; view.pr = null; stopRest(); hold.uid = null; window.scrollTo(0, 0);
       setTimeout(confetti, 120);
     }, false, { label: t("Discard, don't save"), fn: () => actions.discard() });
   },
@@ -1798,7 +1796,16 @@ const actions = {
   }, true),
   'close-summary': () => { view.summary = null; view.sumPage = 0; },
   'share-stats': () => shareStats(),
-  'sum-page': (v) => { const el = document.querySelector('.done-pages'); if (el) el.scrollTo({ left: el.clientWidth * +v, behavior: 'smooth' }); },
+  'sum-page': (v) => goPage(+v),
+  'sum-next': () => goPage((view.sumPage || 0) + 1),
+  'edit-sess': (v) => openEdit(v),
+  'ed-done': (_, el) => { const x = view.edit.sets[+el.dataset.k][+el.dataset.i]; x.done = !x.done; },
+  'ed-add': (_, el) => { const l = view.edit.sets[+el.dataset.k]; const last = l[l.length - 1] || { w: '', r: '' }; l.push({ w: last.w, r: last.r, done: true }); },
+  'ed-save': () => saveEdit(),
+  'ed-cancel': () => {
+    if (JSON.stringify(view.edit.sets) === view.edit.was) { closeEdit(); return; }
+    confirmSheet(t('Leave without saving?'), t('Your changes to this workout will be lost.'), t('Leave'), () => closeEdit(), true);
+  },
   'hist-mode': (v) => { view.histMode = v; },
   sess: (v) => { view.scrolls = [window.scrollY]; view.detail = { type: 'session', id: v }; window.scrollTo(0, 0); },
   ex: (v) => { view.scrolls = view.detail ? [...view.scrolls, window.scrollY] : [window.scrollY]; view.prevDetail = view.detail; view.detail = { type: 'ex', id: v }; view.sheet = null; window.scrollTo(0, 0); },
@@ -1913,6 +1920,10 @@ document.addEventListener('input', (e) => {
   const el = e.target; const f = el.dataset.field;
   if (!f) return;
   if (f === 'w' || f === 'r') { const it = findItem(el.dataset.uid); markOwn(it, +el.dataset.i); it.sets[+el.dataset.i][f] = el.value === '' ? '' : +el.value; syncChips(it); saveActiveSoon(); }
+  else if (f === 'ed-w' || f === 'ed-r') { // changing a set means you did it
+    const { k, i } = el.dataset; const x = view.edit.sets[+k][+i]; x[f.slice(3)] = el.value === '' ? '' : +el.value; x.done = +x.r > 0;
+    const row = el.closest('.ed-row'); row.classList.toggle('on', x.done); const b = row.querySelector('.setbtn'); b.classList.toggle('on', x.done); b.setAttribute('aria-pressed', x.done);
+  }
   else if (f === 'prof') {
     const k = el.dataset.k; state.settings.profile[k] = el.value === '' ? '' : +el.value;
     clearTimeout(el._t); el._t = setTimeout(saveMeta, 400);
