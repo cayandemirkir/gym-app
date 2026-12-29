@@ -903,3 +903,17 @@ test('body plan: a corrected value corrects the plan', () => {
   const st = bodyState('fat', [[28, { weight: 80 }], [1, { weight: 80 }]]); assert.equal(BP.bodyPlan(st).id, 'flat');
   st.settings.body = B.setBodyEntry(st.settings.body, dayAgo(1), { weight: 78 }); assert.equal(BP.bodyPlan(st).id, 'good'); assert.equal(BP.bodyPlan(st).cardio, false);
 });
+
+test('swap list: at most 4, nothing from this workout, nothing outside the gym', () => {
+  const st = { sessions: [], settings: E.DEFAULT_SETTINGS(), core: E.DEFAULT_CORE(), notes: {} };
+  for (const k of ['A', 'B', 'C', 'F1', 'F2', 'U1', 'U2', 'L2', 'PU', 'PL']) {
+    const s = E.buildSession(k, st); const have = new Set(s.items.map(i => i.exId));
+    for (const it of s.items) {
+      const ids = E.swapChoices(it, s, st);
+      assert.ok(ids.length >= 1 && ids.length <= 4, `${k} ${it.exId}: ${ids.length}`);
+      assert.ok(ids.every(id => !have.has(id)), `${k} ${it.exId}`);
+      const out = { ...st, settings: { ...st.settings, excluded: [ids[0]] } };
+      assert.ok(!E.swapChoices(it, s, out).includes(ids[0]));
+    }
+  }
+});

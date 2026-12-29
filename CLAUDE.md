@@ -25,7 +25,7 @@ Gym Log is a personal gym training app. It is a plain-JavaScript PWA with no bui
    - Never remove or rename an existing field that old sessions use.
    - A one-time change to a saved setting needs a flag so it runs only once. Example: `settings.lookV = 2` switched the theme to Sand once.
 4. Bump `VERSION` in `sw.js` every time app files change, so phones pick up the update.
-   It is `'v39'` as of 28 Dec 2026.
+   It is `'v40'` as of 29 Dec 2026.
 5. Run `npm test` (Node's built-in test runner) before handing files over.
 
 ## Files
@@ -113,14 +113,15 @@ Gym Log is a personal gym training app. It is a plain-JavaScript PWA with no bui
   - A past workout's warm-up can be edited in History (✎ Edit).
   - Shoulder prep is a collapsible section.
 - Sets are ticked to log them.
-- Timed holds use a 3-2-1 overlay and a ring countdown.
+- Timed holds use a 3-2-1 overlay and a ring countdown. The last 3 seconds beep like in a rest (timed warm-up too): `sound.countdown(ms, kind, channel)`, one channel per timer. `sound.keepAlive()` runs on every tap to wake the audio clock after a call or a locked screen.
+- Discarding a workout always asks "Are you sure?" (`confirmSheet` with `keep`): the safe button comes first and quick double taps don't count.
 - Rest timer:
   - A centred card with a ring.
   - The last 3 seconds play one beep per second (3, 2, 1), then a different end sound at 0 (bell strike by default). Rest sounds and all sounds can be turned off in Settings.
   - There is also a longer rest between different exercises.
 - Rest times can be changed in Settings (main / accessory / core / between).
 - "+ Main exercise" adds a lift after the other main exercises. It offers moves that fit the workout or moves from a chosen muscle group. "+ Core/<focus> exercise" adds to the end.
-- Exercises can be swapped; `slot.alts` are swap-only choices. "🚫 Not in my gym" under the sets marks the exercise (`settings.excluded`) and swaps to the first alternative.
+- Exercises can be swapped; `slot.alts` are swap-only choices. The Swap sheet (`E.swapChoices`) shows at most 4 moves, never one that is already in this workout or not in the gym. Keep it short. "🚫 Not in my gym" under the sets marks the exercise (`settings.excluded`) and swaps to the first alternative.
 - After a set, the sets still to do take its weight and reps (`carryOn`). A later set the user changed by hand keeps its numbers (`set.own`, optional).
 - "My note for this machine" (`state.notes[exId]`) is a text box under each exercise; its FX part (`note`) is drawn once per exercise so typing is not interrupted.
 - "New record!" is a separate layer (`#pr-pop`, `showRecord`): in smoothly, out after 3 s, hidden when you go to another exercise.
@@ -148,7 +149,7 @@ Gym Log is a personal gym training app. It is a plain-JavaScript PWA with no bui
   - The trend compares the newest week with 2–10 weeks before. Changes under `NOISE` don't count, one measurement never changes anything, values older than 6 weeks stop counting.
   - Only two changes are possible: warm-up 15 instead of 8 min, or one more set (`item.plus`, optional) for main exercises whose muscles get under 10 sets a week, only with regular training and never after a break. Weights and reps never depend on it.
   - The result is worked out again each time (nothing saved but the goal). Low weight for the height (BMI under 18.5) never gets a push to lose weight. Keep the texts calm, no red.
-- The Library has no tab any more: Settings → Exercise library, and "More from the library" in the Swap sheet.
+- The Library has no tab any more: Settings → Exercise library.
 
 - Bodyweight lifts (`BODYWEIGHT` in `exercises.js`, now the pull-up): the weight is only extra weight on a belt, the target is last time + 1 rep. The pull-up is a swap or added choice (`alts`), never planned by itself.
 

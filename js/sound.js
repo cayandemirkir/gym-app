@@ -19,6 +19,22 @@ export function unlock() {
     const src = ctx.createBufferSource(); src.buffer = ctx.createBuffer(1, 1, 22050); src.connect(ctx.destination); src.start(0);
   } catch (_) { /* no audio on this device */ }
 }
+/**
+ * Called on every tap while a workout runs: brings the sound back after the iPhone paused it (call, Siri, locked screen,
+ * other app). If the audio clock says "running" but stands still, a new one is made.
+ */
+let seen = { audio: -1, at: 0 };
+export function keepAlive() {
+  if (!on) return;
+  const now = Date.now();
+  if (ctx && ctx.state === 'running') {
+    if (now - seen.at < 500) return;
+    const stuck = ctx.currentTime === seen.audio; seen = { audio: ctx.currentTime, at: now };
+    if (!stuck) return;
+    cancelCountdown(); try { ctx.close(); } catch (_) {} ctx = null;
+  }
+  unlock();
+}
 const ready = () => { if (!on || !ctx) return false; mix(); if (ctx.state !== 'running') ctx.resume(); return true; };
 function out(vol) { const g = ctx.createGain(); g.gain.value = vol; g.connect(ctx.destination); return g; }
 
@@ -34,50 +50,43 @@ function tone(dest, freq, t0, peak, decay, type = 'sine', hold = 0) {
   if (ctx._made) ctx._made.push(o);
 }
 
+const BEEP = 0.55; // loudness of the 3-2-1 beeps (0.3 until v39)
 /** Short beep for the 3-2-1 countdown. */
 export function beep(high = false) {
   if (!ready()) return;
-  tone(out(0.3), high ? 1320 : 880, ctx.currentTime + 0.01, 0.6, 0.16);
+  tone(out(BEEP), high ? 1320 : 880, ctx.currentTime + 0.01, 0.6, 0.16);
 }
 
-// End-of-timer sounds. 'beeps' is the classic interval-timer ending, 'bell' a boxing-ring bell (one strike), 'chime' a soft rising ding.
-// `once` plays a single strike: used when a rest ends, after the three countdown beeps.
+// End-of-timer sounds. 'beeps' is one long beep, 'bell' a boxing-ring bell (one strike), 'chime' a soft rising ding.
 export const END_SOUNDS = ['beeps', 'bell', 'chime'];
-export function end(kind = 'beeps', once = false) {
-  if (!ready()) return;
-  const t0 = ctx.currentTime + 0.02;
-  if (kind === 'bell') {
-    const d = out(0.55);
-    [[1, 0.5, 1.8], [2.76, 0.22, 1.1], [5.4, 0.1, 0.5], [8.9, 0.05, 0.3]].forEach(([m, a, dec]) => tone(d, 1180 * m, t0, a, dec));
-  } else if (kind === 'chime') {
-    const d = out(0.5);
-    (once ? [1568] : [1046.5, 1318.5, 1568]).forEach((f, i) => { tone(d, f, t0 + i * 0.16, 0.5, 1.2); tone(d, f * 2, t0 + i * 0.16, 0.12, 0.5); });
-  } else {
-    const d = out(0.22);
-    for (let i = 0; i < 3; i++) tone(d, 1000, t0 + i * 0.22, 0.7, 0.05, 'square', 0.08);
-    tone(d, 1000, t0 + 0.7, 0.7, 0.15, 'square', 0.55);
-  }
-}
 
 /**
- * Countdown at the end of a rest: three short beeps at 3, 2 and 1 seconds left, then a different, longer sound at 0.
- * All four are put on the audio clock at once, so the rhythm stays exact even when the page's timers lag.
- * `msLeft` = time until the rest ends. Call again after +15 s; cancelCountdown() when the rest is skipped.
+ * The end of every timer (rest, timed exercise, timed warm-up): three short beeps at 3, 2 and 1 seconds left,
+ * then a different, longer sound at 0. All four are put on the audio clock at once, so the rhythm stays exact even
+ * when the page's timers lag. `msLeft` = time until the end; 0 = only the end sound.
+ * Each timer has its own channel `ch`, so skipping a rest never cuts off the sound of another timer.
  */
-let planned = [];
-export function cancelCountdown() { planned.forEach(o => { try { o.stop(); } catch (_) {} }); planned = []; }
-export function countdown(msLeft, kind = 'bell') {
-  cancelCountdown();
-  if (!ready()) return;
-  const end = ctx.currentTime + msLeft / 1000;
-  const keep = (fn) => { const before = ctx._made = []; fn(); planned.push(...before); ctx._made = null; };
-  keep(() => {
-    const d = out(0.3);
-    for (const k of [3, 2, 1]) { const t0 = end - k; if (t0 > ctx.currentTime - 0.05) tone(d, 880, Math.max(ctx.currentTime + 0.01, t0), 0.6, 0.16); }
-    finale(kind, end);
-  });
+const planned = {}; const turn = {};
+export function cancelCountdown(ch) {
+  for (const c of ch ? [ch] : Object.keys(turn)) { turn[c] = (turn[c] || 0) + 1; (planned[c] || []).forEach(o => { try { o.stop(); } catch (_) {} }); planned[c] = []; }
 }
-/** The "rest is over" sound: clearly not a beep of the countdown. */
+export function countdown(msLeft, kind = 'bell', ch = 'rest') {
+  cancelCountdown(ch);
+  if (!ready()) return;
+  const endAt = Date.now() + msLeft; const mine = turn[ch];
+  const plan = () => {
+    const now = ctx.currentTime; const left = (endAt - Date.now()) / 1000;
+    if (turn[ch] !== mine || left < -2) return; // skipped meanwhile, or much too late
+    ctx._made = planned[ch] = [];
+    const d = out(BEEP);
+    for (const k of [3, 2, 1]) if (left - k > -0.1) tone(d, 880, now + Math.max(0.01, left - k), 0.6, 0.16);
+    finale(kind, now + Math.max(0.01, left));
+    ctx._made = null;
+  };
+  // After a call, Siri or a locked screen the iPhone pauses the audio clock: wait until it runs, or everything comes too late.
+  if (ctx.state === 'running') plan(); else ctx.resume().then(plan, () => {});
+}
+/** The "time is over" sound: clearly not a beep of the countdown. */
 function finale(kind, t0) {
   if (kind === 'chime') { const d = out(0.5); [1046.5, 1568].forEach((f, i) => { tone(d, f, t0 + i * 0.14, 0.5, 1.1); tone(d, f * 2, t0 + i * 0.14, 0.12, 0.5); }); return; }
   if (kind === 'beeps') { const d = out(0.25); tone(d, 1320, t0, 0.7, 0.2, 'square', 0.5); return; }

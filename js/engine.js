@@ -471,6 +471,19 @@ export function alternatives(item, state) {
   return [...new Set(ids)].filter(id => id !== item.exId && !hurts(id, state).length);
 }
 
+/**
+ * The short list behind Swap: at most `max` moves that are not in this workout yet and are in your gym.
+ * First the choices of the slot, then library moves for the same main muscle.
+ */
+export function swapChoices(item, sess, state, max = 4) {
+  const have = new Set(sess.items.map(i => i.exId)); const pm = EX[item.exId].pm;
+  const same = (id) => +EX[id].pm.some(m => pm.includes(m));
+  let ids = alternatives(item, state);
+  if (item.block === 'core') ids = ids.sort((a, b) => same(b) - same(a));
+  else if (!isStretch(item)) ids = [...ids, ...mainByGroup(EX[item.exId].group, state).filter(same)];
+  return [...new Set(ids)].filter(id => id !== item.exId && !have.has(id) && !isOut(id, state)).slice(0, max);
+}
+
 export function swapItem(item, newExId, state) {
   if (isStretch(item)) return { ...stretchItem(newExId, item.block, item.block === 'mobility' && STRETCHES[newExId]?.kind === 'hold' ? STRETCH_WARM_HOLD : null), uid: item.uid, ...(item.added ? { added: true } : {}) };
   if (item.block === 'core') {

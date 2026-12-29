@@ -298,7 +298,7 @@ function sessionParts(s) {
       ${last ? line(t('Last time'), last.sets.map(x => setText(it, x)).join(' · ')) : ''}
       </div>
       <div class="fx-links"><button class="btn ghost sm" data-action="info" data-v="${it.exId}">${t('How-to')}</button><button class="btn ghost sm" data-action="swap" data-uid="${it.uid}">${t('Swap')}</button>
-      ${E.isStretch(it) ? '' : `<button class="btn ghost sm" data-action="not-gym" data-uid="${it.uid}">🚫 ${t('gym:Not in my gym')}</button>`}<button class="btn ghost sm" data-action="add-stretch">${t('+ Stretch')}</button></div>`,
+      ${E.isStretch(it) ? '' : `<button class="btn ghost sm" data-action="not-gym" data-uid="${it.uid}">🚫 ${t('gym:Not in my gym')}</button>`}</div>`,
     // My note for this machine: right below, one per exercise. Drawn once per exercise so typing is never interrupted.
     note: E.isStretch(it) ? '' : `<label class="fx-note"><span>📝 ${t('My note for this machine')}</span><textarea data-field="note" data-v="${it.exId}" rows="2" maxlength="300" placeholder="${t('Seat height, pin number, grip…')}">${esc(state.notes[it.exId] || '')}</textarea></label>`,
     noteKey: 'note:' + it.exId,
@@ -1255,7 +1255,7 @@ function tipBody(k) {
       <li>${t('You never get moved down. A shorter hold is never a failure: log what you did.')}</li><li>${t('More core moves: free choice, no levels, just log what you do.')}</li></ul>`],
     corelog: [t('Your sets today'), `<p>${t('Tick ✓ for each set you did. Change the number first if you did more or less.')}</p><p>${a ? t("Goes into the workout you're doing now.") : t("Saved to today's workout in History (a new core session if you haven't trained today).")}</p>`],
     sets: [t('Core'), `<p>${t('Every finished set counts. Stopping a hold early is fine: write the seconds you did.')}</p>`],
-    hold: [t('Timer'), `<p>${t('The app suggests a time from your level. Use −10 s / +10 s to change it before you start.')}</p><p>${t('Start → 3, 2, 1 → the time counts down → a sound plays and the set is ticked. Stop early and the seconds you held are logged.')}</p>`],
+    hold: [t('Timer'), `<p>${t('The app suggests a time from your level. Use −10 s / +10 s to change it before you start.')}</p><p>${t('Start → 3, 2, 1 → the time counts down, the last 3 seconds beep → a sound plays and the set is ticked. Stop early and the seconds you held are logged.')}</p>`],
     warm: [t('Warm-up'), `<p>${t('Free run: start and stop yourself. Timed: pick the minutes, a sound plays at the end.')}</p><p>${t('Enter the distance from the machine to see your average speed and pace.')}</p>
       <p>${t('Calories on the treadmill use the ACSM walking/running equations (speed, incline, your weight). Other machines: MET × your resting burn × minutes.')}</p>`],
     notes: [t('My notes'), `<p>${t('Anything you want to remember for this exercise next time, like the seat height or pin number on the machine. It shows up inside your workout.')}</p>`],
@@ -1288,12 +1288,9 @@ function renderSheet() {
       <button class="btn ghost" data-action="ex" data-v="${sh.id}">${t('Full page, history & setup notes ›')}</button></div>`;
   } else if (sh.type === 'swap') {
     const a = E.active(state); const it = a.items.find(i => i.uid === sh.uid);
-    const alts = E.alternatives(it, state);
-    const g = EX[it.exId].group; const more = E.isStretch(it) ? [] : (it.block === 'core' ? EXERCISES.filter(e => e.group === 'Core' && !E.isOut(e.id, state)).map(e => e.id) : E.mainByGroup(g, state)).filter(id => id !== it.exId && !alts.includes(id));
-    body = `<h2>${t('Swap')} ${EX[it.exId].name}</h2><p class="muted small">${t('Same muscles, same safety rules.')}</p>
-      ${alts.map(id => { const ex = EX[id]; const out = state.settings.excluded.includes(id);
-        return `<div class="card row link ${out ? 'dim' : ''}" data-action="do-swap" data-v="${id}">${anim(id, 'thumb')}<div class="ex-title"><div class="ex-name">${ex.name}</div><div class="ex-sub">${ex.equip}${out ? ' · ' + t('marked not in gym') : ''}</div></div></div>`; }).join('')}
-      ${more.length ? `<details class="sub-d more-lib"><summary>${t('More from the library')} · ${t(g)} (${more.length})</summary>${more.map(id => `<div class="card row link" data-action="do-swap" data-v="${id}">${anim(id, 'thumb')}<div class="ex-title"><div class="ex-name">${exName(id)}</div><div class="ex-sub">${EX[id].equip}</div></div></div>`).join('')}</details>` : ''}
+    const list = E.swapChoices(it, a, state);
+    body = `<h2>${t('Swap')} ${EX[it.exId].name}</h2><p class="muted small">${list.length ? t('Same muscles, same safety rules.') : t('Nothing else fits here: the other moves are already in this workout or not in your gym.')}</p>
+      ${list.map(id => `<div class="card row link" data-action="do-swap" data-v="${id}">${anim(id, 'thumb')}<div class="ex-title"><div class="ex-name">${exName(id)}</div><div class="ex-sub">${EX[id].equip}</div></div></div>`).join('')}
       <button class="btn ghost" data-action="exclude-swap" data-v="${it.exId}">${t('“{x}” isn\'t in my gym', { x: EX[it.exId].name })}</button>`;
   } else if (sh.type === 'plan' && E.active(state)) { body = planSheet(E.active(state));
   } else if (sh.type === 'more' && E.active(state)) { body = moreSheet(E.active(state));
@@ -1308,6 +1305,8 @@ function renderSheet() {
   } else if (sh.type === 'locked') {
     body = `<h2>${t("You're in a workout")}</h2><p>${t('Finish or discard the workout first. Everything you entered stays saved.')}</p>
       <div class="actions stack"><button class="btn" data-action="close-sheet">${t('Stay in workout')}</button><button class="btn ghost" data-action="locked-finish">${t('Finish workout')}</button></div>`;
+  } else if (sh.type === 'confirm' && sh.keep) {
+    body = `<h2>${sh.title}</h2><p>${sh.text}</p><div class="actions stack"><button class="btn" data-action="close-sheet">${sh.keep}</button><button class="btn danger" data-action="confirm-yes">${sh.yes}</button></div>`;
   } else if (sh.type === 'confirm') {
     body = `<h2>${sh.title}</h2><p>${sh.text}</p><div class="actions stack"><button class="btn ${sh.danger ? 'danger' : ''}" data-action="confirm-yes">${sh.yes}</button>
       ${sh.alt ? `<button class="btn danger-ghost" data-action="confirm-alt">${sh.alt.label}</button>` : ''}<button class="btn ghost" data-action="close-sheet">${t('Cancel')}</button></div>`;
@@ -1438,8 +1437,9 @@ async function showPersist() {
 }
 
 // ───────── timers ─────────
-function stopRest() { rest.endAt = 0; rest.planned = false; sound.cancelCountdown(); }
-function startRest(sec, label) { sound.cancelCountdown(); rest.endAt = Date.now() + sec * 1000; rest.total = sec; rest.label = label; rest.planned = false; tickRest(); }
+const endKind = () => state.settings.endSound || 'bell';
+function stopRest() { rest.endAt = 0; rest.planned = false; sound.cancelCountdown('rest'); }
+function startRest(sec, label) { sound.cancelCountdown('rest'); rest.endAt = Date.now() + sec * 1000; rest.total = sec; rest.label = label; rest.planned = false; tickRest(); }
 function tickRest() {
   const el = document.getElementById('rest');
   const left = Math.ceil((rest.endAt - Date.now()) / 1000);
@@ -1448,7 +1448,7 @@ function tickRest() {
     el?.classList.add('hidden');
     if (rest.endAt) {
       // rest is over: back to the set (only once). The sound was already put on the audio clock (see below).
-      if (loud && !rest.planned) sound.countdown(0, state.settings.endSound || 'bell');
+      if (loud && !rest.planned) sound.countdown(0, endKind());
       rest.endAt = 0; rest.planned = false;
       if (navigator.vibrate) navigator.vibrate(300);
       if (inWorkout() && !document.activeElement?.matches('input.num')) render(); // not while you type a number
@@ -1456,7 +1456,7 @@ function tickRest() {
     return;
   }
   // 4 s before the end: plan beep (3) · beep (2) · beep (1) · end sound (0) on the audio clock, so they come exactly on time
-  if (loud && !rest.planned && rest.endAt - Date.now() <= 4200) { rest.planned = true; sound.countdown(rest.endAt - Date.now(), state.settings.endSound || 'bell'); }
+  if (loud && !rest.planned && rest.endAt - Date.now() <= 4200) { rest.planned = true; sound.countdown(rest.endAt - Date.now(), endKind()); }
   if (!el) return;
   el.classList.remove('hidden');
   document.getElementById('rest-t').textContent = mmss(left);
@@ -1465,7 +1465,7 @@ function tickRest() {
   if (ring && rest.total) ring.setAttribute('stroke-dashoffset', RING * (1 - Math.min(1, (rest.endAt - Date.now()) / 1000 / rest.total)));
 }
 function tickHold() {
-  if (!hold.uid) return;
+  if (!hold.uid) { if (hold.planned) { hold.planned = false; sound.cancelCountdown('hold'); } return; } // cancelled: no more beeps
   const now = Date.now();
   if (hold.phase === 'count') {
     const n = Math.ceil((hold.countEnd - now) / 1000);
@@ -1478,8 +1478,10 @@ function tickHold() {
   const left = (hold.endAt - now) / 1000;
   const el = document.getElementById('hold-t'); if (el) el.textContent = mmss(Math.ceil(left));
   const ring = document.getElementById('hold-ring'); if (ring) ring.setAttribute('stroke-dashoffset', RING * (1 - Math.max(0, left) / hold.secs));
+  // the last 3 seconds beep, the same way as in a rest
+  if (!hold.planned && left <= 4.2) { hold.planned = true; sound.countdown(left * 1000, endKind(), 'hold'); }
   if (left <= 0) {
-    sound.end(state.settings.endSound); if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+    hold.planned = false; if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
     const name = exName(findItem(hold.uid)?.exId); const secs = hold.secs;
     logHold(secs); toast(`🔔 ${t('Time! {x} · {s} s logged', { x: name, s: Math.round(secs) })}`); render();
   }
@@ -1503,6 +1505,7 @@ function afterSet(it, i) {
 /** Ticks the next open set of the timed exercise with the seconds held. */
 const CHANGE_SIDE = 8;
 function logHold(secs) {
+  if (hold.planned) { hold.planned = false; sound.cancelCountdown('hold'); } // stopped early
   const it = findItem(hold.uid); hold.uid = null; hold.phase = null;
   if (!it) return;
   const i = it.sets.findIndex(x => !x.done); if (i < 0) return;
@@ -1512,16 +1515,20 @@ function logHold(secs) {
   if (E.isStretch(it) && it.sets[i].side && it.sets.some(x => !x.done)) { stopRest(); const st = it.sets.find(x => !x.done); st.r = hold.secs || it.target.r; Object.assign(hold, { uid: it.uid, phase: 'count', change: true, secs: Math.max(5, +st.r), countEnd: Date.now() + CHANGE_SIDE * 1000, shown: 0 }); }
   saveActiveSoon();
 }
+let warmPlanned = false;
 function tickWarm() {
   const a = E.active(state); const w = a?.warmup;
-  if (!w || !w.startAt || w.endAt) return;
+  if (!w || !w.startAt || w.endAt) { if (warmPlanned) { warmPlanned = false; sound.cancelCountdown('warm'); } return; }
   const el = (Date.now() - w.startAt) / 1000;
-  if (w.mode === 'timed' && el >= (w.plan || 8) * 60) {
+  const left = (w.plan || 8) * 60 - el;
+  if (w.mode === 'timed' && !warmPlanned && left <= 4.2) { warmPlanned = true; sound.countdown(left * 1000, endKind(), 'warm'); }
+  if (w.mode === 'timed' && left <= 0) {
+    warmPlanned = false;
     finishWarm(w, w.startAt + (w.plan || 8) * 60000);
-    sound.end(state.settings.endSound); if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+    if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
     toast(`🔔 ${t('Warm-up time is up! Enter the distance if you like.')}`); render(); return;
   }
-  const out = document.getElementById('warm-t'); if (out) out.textContent = mmss(w.mode === 'timed' ? (w.plan || 8) * 60 - el : el);
+  const out = document.getElementById('warm-t'); if (out) out.textContent = mmss(w.mode === 'timed' ? left : el);
 }
 function finishWarm(w, endAt) {
   w.endAt = endAt;
@@ -1530,9 +1537,13 @@ function finishWarm(w, endAt) {
   saveActiveSoon();
 }
 setInterval(() => { tickRest(); tickHold(); tickWarm(); }, 200);
+// Back from another app or a locked screen: the audio clock stood still, so plan the last seconds again.
+document.addEventListener('visibilitychange', () => { if (document.hidden) return; sound.cancelCountdown(); rest.planned = hold.planned = warmPlanned = false; });
+document.addEventListener('click', () => { if (wantAwake()) sound.keepAlive(); }, true);
 
 // ───────── actions ─────────
-function confirmSheet(title, text, yes, fn, danger = false, alt = null) { view.sheet = { type: 'confirm', title, text, yes, fn, danger, alt }; render(); }
+/** `keep` = label of the safe button; it then comes first, where the button you just tapped was, so a double tap can't confirm. */
+function confirmSheet(title, text, yes, fn, danger = false, alt = null, keep = '') { view.sheet = { type: 'confirm', title, text, yes, fn, danger, alt, keep, at: Date.now() }; render(); }
 const findItem = (uid) => (view.coreDraft?.item.uid === uid ? view.coreDraft.item : E.active(state)?.items.find(i => i.uid === uid));
 const updateWarmStats = () => { const a = E.active(state); const el = document.getElementById('warm-stats'); if (a && el) el.innerHTML = warmStatsHtml(E.warmupStats(a.warmup, state.settings.profile)); };
 
@@ -1612,7 +1623,7 @@ const actions = {
     if (secs >= 3) logHold(Math.min(secs, hold.secs)); else { hold.uid = null; hold.phase = null; }
   },
   'hold-cancel': () => { hold.uid = null; hold.phase = null; },
-  'test-gong': () => { sound.unlock(); sound.end(state.settings.endSound); },
+  'test-gong': () => { sound.unlock(); sound.countdown(3000, endKind(), 'test'); },
   'cal-move': (v) => { const c = view.cal; const d = new Date(c.y, c.m + +v, 1); view.cal = { y: d.getFullYear(), m: d.getMonth() }; view.histAll = false; },
   'cal-pick': () => { view.sheet = { type: 'months' }; },
   'cal-go': (v) => { const [y, m] = v.split('-').map(Number); view.cal = { y, m }; view.histAll = false; view.sheet = null; window.scrollTo(0, 0); },
@@ -1750,7 +1761,7 @@ const actions = {
     if (!state.settings.excluded.includes(v)) state.settings.excluded.push(v);
     await saveMeta();
     const a = E.active(state); const idx = a.items.findIndex(i => i.uid === view.sheet.uid);
-    const alt = E.alternatives(a.items[idx], state).find(id => !state.settings.excluded.includes(id));
+    const alt = E.swapChoices(a.items[idx], a, state)[0];
     if (alt) swapAt(a, idx, alt);
     view.sheet = null; saveActiveSoon();
   },
@@ -1758,13 +1769,13 @@ const actions = {
   'not-gym': (_, el) => {
     const a = E.active(state); const idx = a?.items.findIndex(i => i.uid === el.dataset.uid); if (!(idx >= 0)) return;
     const it = a.items[idx]; const name = exName(it.exId);
-    const alt = E.alternatives(it, state).find(id => id !== it.exId && !state.settings.excluded.includes(id));
+    const alt = E.swapChoices(it, a, state)[0];
     const go = async () => {
       if (!state.settings.excluded.includes(it.exId)) state.settings.excluded.push(it.exId);
       await saveMeta();
       if (alt) { swapAt(a, idx, alt); view.openUid = a.items[idx].uid; view.sel = null; stopRest(); hideRecord(); saveActiveSoon(); }
       view.sheet = null; render();
-      toast(alt ? t('Swapped to {x}. You can bring it back in Settings → Not in my gym.', { x: exName(alt) }) : t('Marked as not in your gym. No other machine for this one: tap Swap to pick any exercise.'));
+      toast(alt ? t('Swapped to {x}. You can bring it back in Settings → Not in my gym.', { x: exName(alt) }) : t('Marked as not in your gym. No other machine for this one.'));
     };
     const done = it.sets.filter(x => x.done).length;
     confirmSheet(t('“{x}” is not in my gym?', { x: name }),
@@ -1792,10 +1803,11 @@ const actions = {
     }, false, { label: t("Discard, don't save"), fn: () => actions.discard() });
   },
   // Only ever deletes the workout that is in progress right now; finished sessions are never touched here.
-  discard: () => confirmSheet(t('Discard this workout?'), t('Nothing from this session will be saved. Your earlier workouts stay as they are.'), t('Discard workout'), async () => {
+  discard: () => { const n = E.active(state)?.items.reduce((k, i) => k + i.sets.filter(x => x.done).length, 0) || 0;
+    confirmSheet(t('Are you sure?'), (n ? t('The {n} set(s) you did in this workout will be deleted.', { n: `<b>${n}</b>` }) + ' ' : '') + t('Nothing from this session will be saved. Your earlier workouts stay as they are.'), t('Yes, discard it'), async () => {
     const a = E.active(state); if (!a) return;
     state.sessions = state.sessions.filter(s => s !== a); await db.deleteSession(a.id); view.openUid = null; view.sel = null; view.pr = null; view.slide = {}; stopRest(); hold.uid = null;
-  }, true),
+    }, true, null, t('No, keep my workout')); },
   'close-summary': () => { view.summary = null; view.sumPage = 0; },
   'share-stats': () => shareStats(),
   'sum-page': (v) => { const el = document.querySelector('.done-pages'); if (el) el.scrollTo({ left: el.clientWidth * +v, behavior: 'smooth' }); },
@@ -1835,11 +1847,11 @@ const actions = {
   reset: () => confirmSheet(t('Erase everything?'), t('All sessions, core levels and notes will be deleted from this phone. Export a backup first if unsure.'), t('Erase all'), async () => {
     await db.clearAll(); location.reload();
   }, true),
-  'rest-add': () => { rest.endAt += 15000; rest.total = Math.max(rest.total, (rest.endAt - Date.now()) / 1000); rest.planned = false; sound.cancelCountdown(); tickRest(); },
-  'rest-skip': () => { rest.endAt = 0; rest.planned = false; sound.cancelCountdown(); document.getElementById('rest')?.classList.add('hidden'); },
+  'rest-add': () => { rest.endAt += 15000; rest.total = Math.max(rest.total, (rest.endAt - Date.now()) / 1000); rest.planned = false; sound.cancelCountdown('rest'); tickRest(); },
+  'rest-skip': () => { rest.endAt = 0; rest.planned = false; sound.cancelCountdown('rest'); document.getElementById('rest')?.classList.add('hidden'); },
   'close-sheet': () => { view.sheet = null; },
   'hw-edit': async (v) => { if (!v && view.warmEdit) { const s = state.sessions.find(x => x.id === view.warmEdit); if (s) await db.putSession(s); } view.warmEdit = v || null; },
-  'confirm-yes': async () => { const fn = view.sheet.fn; view.sheet = null; await fn(); },
+  'confirm-yes': async () => { if (view.sheet.keep && Date.now() - view.sheet.at < 600) return; const fn = view.sheet.fn; view.sheet = null; await fn(); },
   'confirm-alt': async () => { const fn = view.sheet.alt.fn; view.sheet = null; await fn(); },
 };
 
@@ -1939,7 +1951,7 @@ document.addEventListener('change', async (e) => {
   if (f === 'look-theme') { state.settings.theme = el.value; applyLook(state.settings); await saveMeta(); render(); return; }
   if (f === 'look-font') { state.settings.font = el.value; applyLook(state.settings); await saveMeta(); render(); return; }
   if (f === 'lang') { state.settings.lang = el.value; setLang(el.value); await saveMeta(); render(); return; }
-  if (f === 'end-sound') { state.settings.endSound = el.value; await saveMeta(); sound.unlock(); sound.end(el.value); render(); return; }
+  if (f === 'end-sound') { state.settings.endSound = el.value; await saveMeta(); sound.unlock(); sound.countdown(0, el.value, 'test'); render(); return; }
   if (f === 'pick-tpl') { view.pick = el.value; render(); return; }
   if (f === 'addmain-group') { if (view.sheet) view.sheet.group = el.value; render(); return; }
   if (f === 'warm-machine') { const w = E.active(state)?.warmup; if (w) { w.exId = el.value; if (el.value !== 'treadmill') delete w.incline; saveActiveSoon(); render(); } return; }
