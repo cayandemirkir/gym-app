@@ -25,7 +25,7 @@ Gym Log is a personal gym training app. It is a plain-JavaScript PWA with no bui
    - Never remove or rename an existing field that old sessions use.
    - A one-time change to a saved setting needs a flag so it runs only once. Example: `settings.lookV = 2` switched the theme to Sand once.
 4. Bump `VERSION` in `sw.js` every time app files change, so phones pick up the update.
-   It is `'v40'` as of 29 Dec 2026.
+   It is `'v41'` as of 29 Dec 2026.
 5. Run `npm test` (Node's built-in test runner) before handing files over.
 
 ## Files
@@ -43,6 +43,7 @@ Gym Log is a personal gym training app. It is a plain-JavaScript PWA with no bui
 | `js/bodyplan.js` | How weight and measurements change the plan (`bodyPlan`): goal, trend, noise limits, extra sets, longer warm-up. Sources in its header. |
 | `js/coach.js` | Numbers for the Coach tab: review, mood, weekly rhythm, change against last time, weekly challenge. |
 | `js/progress.js` | Numbers for the graphs in History: one line per exercise (`series`), overall strength, last weeks. |
+| `js/finish.js` | The Finish screen: numbers of the workout (`finishStats`) and its pages (`finishPages`). |
 | `js/app.js` | All screens, rendering, actions and event handlers (~87 KB). Uses `data-action` for clicks and `data-field` for inputs. |
 | `js/engine.js` | Training logic with no DOM: building sessions, rotation, progression, the core ladder, calories, backup validation. Covered by the tests. |
 | `js/db.js` | IndexedDB wrapper: get/set kv, sessions, and an atomic `replaceAll` used by backup import. |
@@ -129,7 +130,8 @@ Gym Log is a personal gym training app. It is a plain-JavaScript PWA with no bui
 - The last 2 previous sessions are shown below the sets.
 - Other tabs are locked until the workout is finished or discarded.
 - The screen stays on through the Wake Lock (iOS 18.4+ for home-screen apps).
-- The finished screen: pages you swipe sideways (Today, Progress, Fun facts, Streak; 3–4 cards each), dots, confetti, and Share (a 1080×1350 picture through `navigator.share`, text or clipboard as fallback).
+- The Finish screen (`renderSummary`, numbers and pages in `js/finish.js`): named tabs on top, the next page peeks in, an arrow on the right. 5 pages with their own shapes: Today (ring per exercise, kettlebell/flame/badge), Muscles (body map), Progress (bars, strength against last time, barbell), Fun, Streak. Everything fits one screen: it must never scroll down and shows no tab bar. Confetti, and Share (a 1080×1350 picture through `navigator.share`, text or clipboard as fallback).
+- Editing a finished workout (`view.edit`, `renderEdit`): ✎ on the Finish screen and in History → a workout. Weight, reps, ✓ and extra sets; only Save writes (`E.withSets`, a new object). On the Finish screen records and core levels are worked out again from `view.summary.core` (`E.redoEvents`); an edit in History never changes core levels.
 - Swipes: from the left edge to the right = Back (header back button). In a workout, swiping left/right on the set area = next/previous exercise (same as the arrows); the picture/muscle swipe, inputs and sheets are left out.
 
 **Progression**
