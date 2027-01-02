@@ -25,7 +25,7 @@ Gym Log is a personal gym training app. It is a plain-JavaScript PWA with no bui
    - Never remove or rename an existing field that old sessions use.
    - A one-time change to a saved setting needs a flag so it runs only once. Example: `settings.lookV = 2` switched the theme to Sand once.
 4. Bump `VERSION` in `sw.js` every time app files change, so phones pick up the update.
-   It is `'v45'` as of 2 Jan 2027.
+   It is `'v46'` as of 2 Jan 2027.
 5. Run `npm test` (Node's built-in test runner) before handing files over.
 
 ## Files
@@ -33,7 +33,7 @@ Gym Log is a personal gym training app. It is a plain-JavaScript PWA with no bui
 | File | What it does |
 |---|---|
 | `index.html` | Shell page. Paints the saved theme early from `localStorage` (`gym-look`), with Sand as the default. |
-| `sw.js` | Service worker. App files are network-first (`cache: 'no-cache'`). The ready-made pictures use a separate cache, `gym-preview-v1`. `FILES` lists what gets cached. |
+| `sw.js` | Service worker. App files are network-first (`cache: 'no-cache'`). The ready-made pictures use a separate cache, `gym-preview-v2`. `FILES` lists what gets cached. |
 | `manifest.webmanifest` | PWA manifest (Sand colours). |
 | `js/body.js` | Numbers for the Body tab: weekly sets per muscle, rest estimate, measurements. |
 | `js/bodyimport.js` | Reads measurements from copied text (body scan, iPhone shortcut) and from the Apple Health export (`export.zip`, streamed). Also reads scan screenshots on the phone (`readScans`): dark letters on white, then `parseScans`. Loaded only when needed, saves nothing itself. |
@@ -58,7 +58,7 @@ Gym Log is a personal gym training app. It is a plain-JavaScript PWA with no bui
 | `js/data/guide.js` | `GUIDE`: the How-to of each exercise as must do (`do`) and must not do (`dont`), every line `[English, Turkish]`, plus `src` (at least 2 expert pages it was checked against, shown as links). Rule from Oktay: look every exercise up one by one on the web before writing or changing a line, and check the 3D movement against the same sources. Without an entry the old `tips` show. |
 | `js/data/anatomy.js`, `js/musclemap.js` | Muscle map drawing. |
 | `js/player3d.js` | Shows the 3D figure in the large animation box. One WebGL canvas for the whole app, moved into the new page after each `render()`. `HAS_3D` lists the exercises that have a 3D movement. If 3D can't run, a still picture stays. There are no old GIFs or photos any more (removed in v34). |
-| `img/moves/<id>.webp` | Small moving pictures of the 3D movements for lists (144 px, see-through background, made from the same `MOVES`). `preview3d()` in `js/player3d.js` gives the path; a missing picture shows the muscle map. Stored on the phone in the `gym-preview-v1` cache (`savePreviews()`), so a changed picture needs a new cache name in both `js/player3d.js` and `sw.js`. |
+| `img/moves/<id>.webp` | Small moving pictures of the 3D movements for lists (144 px, see-through background, made from the same `MOVES`). `preview3d()` in `js/player3d.js` gives the path; a missing picture shows the muscle map. Stored on the phone in the `gym-preview-v2` cache (`savePreviews()`), so a changed picture needs a new cache name in both `js/player3d.js` and `sw.js`. |
 | `img/moves/still/<id>.webp` | The same picture standing still and sharper (288 px, `still3d()`): Today, today's plan, and behind the large 3D view while it loads. In `app.js`: `still(exId, cls)`. |
 | `js/3d/figure.js` | The rigged human (posing, inverse kinematics, colours in `LOOK`) and the equipment (dumbbell, bench, cable station, weight stack, seat, rope). |
 | `js/3d/moves.js` | `MOVES`: one entry per 3D exercise with camera, tempo (or `loop` seconds for walking, pedalling, taking turns and holding still), phase names, equipment and `pose(p)` for p = 0…1. |

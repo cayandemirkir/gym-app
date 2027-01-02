@@ -79,17 +79,17 @@ export const CORE = {
   },
   pallof_hold: {
     cam: [14, 9, 4.5, 1.02, .1], side: -90, loop: 4, phases: ['Hold and keep breathing'], build: pallof,
-    pose: (p) => ({ hip: [0, .94, 0], tilt: 3, flex: 0, head: 0, ...both([0, 1.27, .625 + breath(p) * .002], [0, -1, 0], { pole: [.8, -1, 0] }), leg: SOFT }),
+    pose: (p) => ({ hip: [0, .94, 0], tilt: 3, flex: 0, head: 0, ...both([0, 1.27, .655 + breath(p) * .002], [0, -1, 0], { pole: [.8, -1, 0] }), leg: SOFT }),
   },
   pallof_press: {
     cam: [14, 9, 4.5, 1.02, .1], side: -90, tempo: [1.5, 1, 1.7, .4], phases: ['Press straight out', 'Bring it back slowly'], build: pallof,
     // the cable pulls to the side, the body does not turn: hips and shoulders keep facing forward
-    pose: (p) => ({ hip: [0, .94, 0], tilt: 3, flex: 0, head: 0, ...both([0, L(1.25, 1.27, p), L(.27, .625, p)], [0, -1, 0], { pole: [.8, -1, L(-.2, 0, p)] }), leg: SOFT }),
+    pose: (p) => ({ hip: [0, .94, 0], tilt: 3, flex: 0, head: 0, ...both([0, L(1.25, 1.27, p), L(.27, .655, p)], [0, -1, 0], { pole: [.8, -1, L(-.2, 0, p)] }), leg: SOFT }),
   },
   pallof_rotation: {
     cam: [14, 12, 4.5, 1.02, .1], side: -90, tempo: [1.6, .5, 2, .3], phases: ['Turn away from the cable', 'Return slowly'], build: pallof,
     // arms stay long; the ribs turn, the hips and feet keep facing forward
-    pose: (p) => { const a = L(0, 42, p); return { hip: [0, .94, 0], tilt: 3, flex: 0, turn: L(0, -5, p), twist: L(0, -36, p), head: 0, headTurn: L(0, -34, p), ...both([-sin(a) * .58, 1.27, .05 + cos(a) * .575], [0, -1, 0], { pole: [.8, -1, 0] }), leg: SOFT }; },
+    pose: (p) => { const a = L(0, 42, p); return { hip: [0, .94, 0], tilt: 3, flex: 0, turn: L(0, -5, p), twist: L(0, -36, p), head: 0, headTurn: L(0, -34, p), ...both([-sin(a) * .61, 1.27, .05 + cos(a) * .605], [0, -1, 0], { pole: [.8, -1, 0] }), leg: SOFT }; },
   },
   woodchop: {
     cam: [12, 9, 4.8, 1.04, .1], side: -90, tempo: [1.4, .4, 1.9, .3], phases: ['Pull down across your body', 'Return slowly'],
@@ -106,7 +106,7 @@ export const CORE = {
   heel_taps: {
     cam: [46, 24, 3.4, .26], front: 32, loop: 3.6, phases: ['Reach to one heel', 'Reach to the other heel'], build: onMat(-.05),
     // the shoulders stay a little off the mat, the neck stays long; the ribs bend from side to side
-    pose(p) { const { side, k } = alt(p), hand = (r) => ({ at: [L(.235, .19, r), L(.13, .115, r), L(.13, .27, r)], axis: [L(.5, .3, r), .6, -.2], pole: [1, .2, -.2], curl: .15 }), m = side ? [k, 0] : [0, k]; return { hip: [0, .08, 0], tilt: -86, flex: 27, side: (m[1] - m[0]) * 17, head: -58, arm: hand(m[0]), armR: hand(m[1]), leg: { at: [.15, .101, .345], yaw: 6, pole: [.06, 1, .4] } }; },
+    pose(p) { const { side, k } = alt(p), hand = (r) => ({ at: [L(.235, .19, r), L(.13, .115, r), L(.13, .27, r)], axis: [L(.5, .3, r), .6, -.2], pole: [1, .2, -.2], curl: .15 }), m = side ? [k, 0] : [0, k]; return { hip: [0, .08, 0], tilt: -86, flex: 18, side: (m[1] - m[0]) * 17, head: -68, arm: hand(m[0]), armR: hand(m[1]), leg: { at: [.15, .101, .345], yaw: 6, pole: [.06, 1, .4] } }; },
   },
   flutter_kicks: {
     cam: [62, 14, 3.9, .28, .1], front: 32, loop: .95, phases: ['Small kicks, lower back down'], build: onMat(.05, 2),
@@ -126,7 +126,7 @@ export const CORE = {
   bicycle_crunch: {
     cam: [52, 20, 3.7, .32, .05], front: 32, loop: 4, phases: ['Elbow to the opposite knee', 'Change sides slowly'], build: onMat(-.02, 1.9),
     // shoulders lifted, lower back down; the ribs turn, the hands only touch the head
-    pose(p) { const a = breath(p), leg = (r) => ({ hip: L(22, 108, r), knee: L(8, 104, r), out: 0, ankle: 16 }), u = (1 + a) / 2, h = { inChest: true, at: [.125, .84, .035], axis: [-.25, .5, -1], pole: [1, -.1, -.05], curl: .3 }; return { hip: [0, .08, 0], tilt: -84, flex: 40, twist: a * 26, head: -46, headTurn: a * 20, arm: h, leg: leg(u), legR: leg(1 - u) }; },
+    pose(p) { const a = breath(p), leg = (r) => ({ hip: L(22, 108, r), knee: L(8, 104, r), out: 0, ankle: 16 }), u = (1 + a) / 2, h = { inChest: true, at: [.125, .84, .035], axis: [-.25, .5, -1], pole: [1, -.1, -.05], curl: .3 }; return { hip: [0, .08, 0], tilt: -84, flex: 27, twist: a * 26, head: -58, headTurn: a * 20, arm: h, leg: leg(u), legR: leg(1 - u) }; },
   },
   db_side_bend: {
     cam: [16, 6, 3.7, .92], tempo: [1.8, .4, 1.5, .4], phases: ['Bend to the side', 'Come back up'],

@@ -67,7 +67,7 @@ export const LEGS = {
     cam: [64, 6, 4.1, .9, .1], front: 140, tempo: [1.3, .8, 2, .3], phases: ['Push your leg back', 'Return slowly'],
     build(g) { const st = stationAt(g, 0, .82, 0, .16), strap = new THREE.Mesh(new THREE.CylinderGeometry(.052, .05, .05, 24), dark()), hold = tube([-.3, 1.08, .76], [.3, 1.08, .76], .032, dark()); strap.castShadow = true; g.add(strap, hold, tube([-.2, 1.08, .82], [-.2, 1.08, .76], .03, frameMat()), tube([.2, 1.08, .82], [.2, 1.08, .76], .03, frameMat())); return (f) => { follow(f, 'foot.L', strap, V(0, .045, -.012)); strap.quaternion.copy(f.rw['shin.L']); st.pull(strap.position.clone().add(V(0, -.01, .05)), .5); }; },
     // the trunk leans forward and stays still; the leg moves only from the hip, so the lower back does not arch
-    pose: (p) => { const t = L(33, 36, p), h = L(52, -8, p); return { hip: [0, .925, -.02], tilt: t, flex: 0, head: 22, arm: { at: [.21, 1.08, .76], axis: [1, 0, 0], pole: [.7, -1, -.2] }, leg: { hip: h, knee: L(64, 12, p), out: 2, ankle: L(-22, 4, p) }, legR: { at: [.1, .085, -.02], yaw: 6 } }; },
+    pose: (p) => { const t = L(25, 28, p), h = L(52, -8, p); return { hip: [0, .925, -.02], tilt: t, flex: 0, head: 22, arm: { at: [.21, 1.08, .76], axis: [1, 0, 0], pole: [.7, -1, -.2] }, leg: { hip: h, knee: L(64, 12, p), out: 2, ankle: L(-22, 4, p) }, legR: { at: [.1, .085, -.02], yaw: 6 } }; },
   },
   hip_abduction: {
     cam: [28, 16, 3.8, .74, .1], front: 14, tempo: [1.3, 1, 2, .3], phases: ['Push your knees out', 'Return slowly'],

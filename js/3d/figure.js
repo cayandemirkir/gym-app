@@ -138,7 +138,8 @@ export class Figure {
       }
       const full = frame(S.u, S.e, r.u, r.side), swing = chest.clone().multiply(Q().setFromUnitVectors(S.u, r.u.clone().applyQuaternion(chest.clone().invert())));
       this.#set('arm1' + s, swing.clone().slerp(full, .5)); this.#set('arm2' + s, full);
-      const fore = frame(S.f, S.e, r.f, r.side); this.#set('fore1' + s, fore); this.#set('fore2' + s, fore.clone().slerp(hand, .6)); this.#set('hand' + s, hand);
+      const fore = frame(S.f, S.e, r.f, r.side); this.#set('fore1' + s, fore); this.#set('fore2' + s, fore.clone().slerp(Q().setFromUnitVectors(S.d.clone().applyQuaternion(hand), r.f).multiply(hand), .6)); // only the twist of the hand: a bent wrist must not bend the forearm
+      this.#set('hand' + s, hand);
       const c = A.curl ?? 1, ax = S.d.clone().cross(S.palm).normalize();
       for (const i of '2345') { let q = hand.clone(); [['1', 62], ['2', 88], ['3', 52]].forEach(([k, deg]) => { q = q.clone().multiply(Q().setFromAxisAngle(ax, deg * c * Math.PI / 180)); this.#set('f' + i + k + s, q); }); }
       let q = hand.clone(); [['1', 18], ['2', 30], ['3', 34]].forEach(([k, deg]) => { q = q.clone().multiply(Q().setFromAxisAngle(S.k.clone().addScaledVector(S.palm, 0).normalize(), -deg * c * sign * Math.PI / 180)); this.#set('f1' + k + s, q); });

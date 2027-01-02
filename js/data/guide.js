@@ -3,7 +3,7 @@
 // (certified trainers' organisations, physiotherapists, clinics). Look an exercise up one by one before you write or change a line.
 // Keep it short: 3–4 do, 2–3 dont, one idea per line. No personal injuries here: the repo is public.
 
-const ACE = 'https://www.acefitness.org/resources/everyone/exercise-library/', NASM = 'https://www.nasm.org/resource-center/';
+const ACE = 'https://www.acefitness.org/resources/everyone/exercise-library/', NASM = 'https://www.nasm.org/resource-center/', LOG = 'https://www.strengthlog.com/', PT = 'https://learn.athleanx.com/articles/';
 
 export const GUIDE = {
   // ───────── CHEST ─────────
@@ -62,5 +62,429 @@ export const GUIDE = {
       ['Do not bounce the weights or drop them at the bottom.', 'Ağırlıkları altta zıplatma ya da düşürme.'],
     ],
     src: [NASM + 'exercise-library/two-arm-incline-dumbbell-chest-press', ACE + '25/incline-chest-press/'],
+  },
+  incline_chest_press_machine: {
+    do: [
+      ['Set the seat so the handles start level with your upper chest.', 'Koltuğu, tutacaklar üst göğsünün hizasından başlayacak şekilde ayarla.'],
+      ['Head, shoulders, back and hips stay on the pad, feet firm on the floor.', 'Başın, omuzların, sırtın ve kalçan pedde; ayakların yere sağlam bassın.'],
+      ['Shoulder blades together, belly tight, elbows about 45° from your body.', 'Kürek kemikleri birbirine yakın, karın sıkı, dirsekler gövdeden yaklaşık 45° açık.'],
+      ['Press until your arms are almost straight, then return slowly.', 'Kolların neredeyse düz olana kadar it, sonra yavaşça dön.'],
+    ],
+    dont: [
+      ['Do not sit forward or lift your back off the pad.', 'Öne kayma, sırtını pedden ayırma.'],
+      ['Do not let the weight bounce back onto the stack.', 'Ağırlığın geri çarpıp sekmesine izin verme.'],
+      ['Do not lock your elbows hard at the end.', 'Sonda dirseklerini sertçe kilitleme.'],
+    ],
+    src: ['https://fitbod.me/exercises/hammerstrength-incline-chest-press', 'https://www.jefit.com/my-jefit/exercises/178/machine-incline-chest-press', NASM + 'exercise-library/chest-press-machine'],
+  },
+  pec_deck: {
+    do: [
+      ['Set the seat so your hands and elbows are level with your chest.', 'Koltuğu, ellerin ve dirseklerin göğüs hizasında olacak şekilde ayarla.'],
+      ['Back pressed into the pad, feet flat on the floor.', 'Sırtın pede yaslı, ayakların tam yerde olsun.'],
+      ['Keep the same soft bend in your elbows and squeeze your chest for a second at the front.', 'Dirseklerindeki hafif bükümü hiç değiştirme; önde göğsünü 1 saniye sık.'],
+      ['Open slowly until your hands are level with your chest.', 'Ellerin göğüs hizasına gelene kadar yavaşça aç.'],
+    ],
+    dont: [
+      ['Do not let the arms of the machine pull your hands behind your body.', 'Makinenin ellerini gövdenin arkasına çekmesine izin verme.'],
+      ['Do not rock your body or push off the back pad.', 'Sallanma, sırtını pedden koparma.'],
+      ['Do not take so much weight that you have to swing it.', 'Savurmak zorunda kalacağın kadar ağır çalışma.'],
+    ],
+    src: ['https://www.healthline.com/health/pec-deck', LOG + 'pec-deck/', ACE + '163/standing-incline-cable-flyes/'],
+  },
+  cable_fly: {
+    do: [
+      ['Pulleys at head height, one foot forward, belly tight.', 'Makaralar baş hizasında, bir ayak önde, karın sıkı.'],
+      ['Elbows slightly bent, and the bend never changes: only your shoulders move.', 'Dirsekler hafif bükük ve büküm hiç değişmesin: sadece omuzdan hareket et.'],
+      ['Wrists straight, bring your hands together in front of your lower chest.', 'Bilekler düz; ellerini alt göğsünün önünde birleştir.'],
+      ['Open slowly and stop when your hands are in line with your chest.', 'Yavaşça aç, ellerin göğsünle aynı hizaya gelince dur.'],
+    ],
+    dont: [
+      ['Do not let your hands go behind your body line: that strains the shoulder.', 'Ellerini gövde hizasının arkasına bırakma: omzu zorlar.'],
+      ['Do not lean far forward; if you have to, the weight is too heavy.', 'Öne fazla eğilme; eğilmek zorundaysan ağırlık fazla.'],
+      ['Do not swing with your hips or turn it into a press.', 'Kalçanla savurma, hareketi itişe çevirme.'],
+    ],
+    src: [ACE + '161/standing-decline-cable-flyes/', LOG + 'standing-cable-chest-fly/', 'https://www.webmd.com/fitness-exercise/how-to-do-standing-cable-flyes'],
+  },
+  low_cable_fly: {
+    do: [
+      ['Pulleys between knee and hip height, one foot forward, trunk upright.', 'Makaralar diz ile kalça arasında, bir ayak önde, gövde dik.'],
+      ['Soft bend in the elbows, wrists in line with your forearms.', 'Dirsekler hafif bükük, bilekler ön kolla aynı çizgide.'],
+      ['Breathe out and bring your hands up and together in front of your face.', 'Nefes verirken ellerini yukarı, yüzünün önünde birleştir.'],
+      ['Take your time on the way back down.', 'Geri inerken acele etme.'],
+    ],
+    dont: [
+      ['Do not let your hands drift behind your body at the bottom.', 'Altta ellerin gövdenin arkasına kaymasın.'],
+      ['Do not arch your lower back or lean forward to lift the weight.', 'Ağırlığı kaldırmak için belini kavislendirme, öne eğilme.'],
+      ['Do not let your wrists bend back.', 'Bileklerini geriye kırma.'],
+    ],
+    src: [ACE + '163/standing-incline-cable-flyes/', 'https://www.webmd.com/fitness-exercise/how-to-do-standing-cable-flyes'],
+  },
+
+  // ───────── BACK ─────────
+  lat_pulldown_vbar: {
+    do: [
+      ['Thighs tight under the roller, feet flat, chest tall.', 'Uyluklar silindirin altında sıkı, ayaklar yerde, göğüs dik.'],
+      ['First pull your shoulders down, then drive your elbows down to your ribs.', 'Önce omuzlarını aşağı çek, sonra dirseklerini kaburgalarına doğru indir.'],
+      ['Pull the handle to your upper chest; a slight lean back is enough.', 'Tutacağı üst göğsüne çek; hafifçe geriye yatmak yeterli.'],
+      ['Let it up slowly until your arms are straight.', 'Kolların düzelene kadar yavaşça yukarı bırak.'],
+    ],
+    dont: [
+      ['Do not pull behind your neck: more strain on shoulder and neck, no extra benefit.', 'Ense arkasına çekme: omuz ve boynu zorlar, ek faydası yok.'],
+      ['Do not swing or lean far back to move the weight.', 'Ağırlığı çekmek için sallanma, fazla geriye yatma.'],
+      ['Do not shrug or push your head forward.', 'Omuzlarını kaldırma, başını öne uzatma.'],
+    ],
+    src: [NASM + 'blog/training/the-biomechanics-of-the-lat-pulldown-muscles-grip-and-form', LOG + 'neutral-close-grip-lat-pulldown/'],
+  },
+  lat_pulldown_underhand: {
+    do: [
+      ['Palms towards you, hands shoulder-width or a little closer.', 'Avuçlar sana dönük, eller omuz genişliğinde ya da biraz daha dar.'],
+      ['Sit tall, belly tight, thighs under the roller.', 'Dik otur, karnını sık, uyluklar silindirin altında.'],
+      ['Shoulders down first, then pull the bar to your upper chest with your elbows.', 'Önce omuzlar aşağı, sonra barı dirseklerinle üst göğsüne çek.'],
+      ['Let the bar up slowly until you feel the stretch at the sides of your back.', 'Sırtının yanlarında gerilme hissedene kadar barı yavaşça bırak.'],
+    ],
+    dont: [
+      ['Do not yank with your biceps.', 'Pazularınla asılma.'],
+      ['Do not lean back so far that momentum does the work.', 'İşi savurma yapacak kadar geriye yatma.'],
+      ['Do not let the weight snap the bar up.', 'Ağırlığın barı bir anda yukarı çekmesine izin verme.'],
+    ],
+    src: ['https://barbend.com/reverse-grip-lat-pulldown/', NASM + 'blog/training/the-biomechanics-of-the-lat-pulldown-muscles-grip-and-form', LOG + 'lat-pulldown-with-supinated-grip/'],
+  },
+  one_arm_pulldown: {
+    do: [
+      ['Steady base and tight belly before you pull.', 'Çekmeden önce sağlam dur ve karnını sık.'],
+      ['Start with a long arm and feel the stretch at the side of your back.', 'Uzun kolla başla, sırtının yanında gerilmeyi hisset.'],
+      ['Shoulder down and back, then bring your elbow to your side.', 'Omzunu aşağı ve geriye al, sonra dirseğini yanına getir.'],
+      ['Same weight and same reps on both sides.', 'İki tarafta da aynı ağırlık ve aynı tekrar.'],
+    ],
+    dont: [
+      ['Do not jerk or swing your body.', 'Ani çekme, gövdeni savurma.'],
+      ['Do not let your shoulder roll forward at the bottom.', 'Altta omzun öne yuvarlanmasın.'],
+      ['Do not go heavier than you can do cleanly with the weaker side.', 'Zayıf tarafının temiz yapabildiğinden daha ağır çalışma.'],
+    ],
+    src: [PT + 'back-for-men/how-to-do-single-arm-lat-pulldowns', LOG + 'one-handed-lat-pulldown/'],
+  },
+  pull_up: {
+    do: [
+      ['Full grip with your thumbs around the bar, hands a little wider than your shoulders.', 'Başparmaklar barı sarsın, eller omuzdan biraz geniş.'],
+      ['Shoulders down and belly tight first, then drive your elbows to your sides.', 'Önce omuzlar aşağı ve karın sıkı, sonra dirseklerini yanlarına indir.'],
+      ['Chin over the bar, short pause, then lower slowly to straight arms.', 'Çenen barı geçsin, kısa dur, sonra kollar düzelene kadar yavaşça in.'],
+      ['Not 5 clean reps yet? Use a band or the assisted machine.', '5 temiz tekrar olmuyorsa lastik ya da destekli makine kullan.'],
+      ['The kg field is only for extra weight on a belt.', 'kg alanı sadece kemere taktığın ek ağırlık içindir.'],
+    ],
+    dont: [
+      ['Do not swing or kick with your legs.', 'Sallanma, bacaklarınla tekme atma.'],
+      ['Do not drop down at the end of a rep.', 'Tekrarın sonunda kendini aşağı bırakma.'],
+      ['Do not stop half-way: short reps train less.', 'Yarım bırakma: kısa tekrarlar daha az çalıştırır.'],
+    ],
+    src: [NASM + 'exercise-library/pull-up', ACE + '191/pull-ups/', LOG + 'pull-up/'],
+  },
+  seated_cable_row: {
+    do: [
+      ['Chest up, knees slightly bent, back straight.', 'Göğüs yukarıda, dizler hafif bükük, sırt düz.'],
+      ['Shoulder blades back first, then pull the handle to your lower ribs.', 'Önce kürek kemiklerini geriye al, sonra tutacağı alt kaburgalarına çek.'],
+      ['Elbows close to your body.', 'Dirsekler gövdene yakın geçsin.'],
+      ['Go back slowly until your arms are straight and your shoulder blades slide forward.', 'Kollar düzelip kürek kemiklerin öne kayana kadar yavaşça dön.'],
+    ],
+    dont: [
+      ['Do not round your back or shoulders.', 'Sırtını ve omuzlarını yuvarlama.'],
+      ['Do not rock back and forth with your lower back.', 'Belinle ileri geri sallanma.'],
+      ['Do not let the weight stack drop.', 'Ağırlık bloğunu birden bırakma.'],
+    ],
+    src: [PT + 'back-for-men/how-to-do-seated-cable-rows', LOG + 'cable-close-grip-seated-row/'],
+  },
+  row_machine: {
+    do: [
+      ['Set the seat so the top of the chest pad is level with your breastbone.', 'Koltuğu, göğüs pedinin üstü göğüs kemiğin hizasında olacak şekilde ayarla.'],
+      ['Keep your chest on the pad, feet firm, wrists straight.', 'Göğsün pedde, ayakların sağlam, bileklerin düz kalsın.'],
+      ['Shoulder blades back and down, then pull your elbows past your body and pause.', 'Kürek kemikleri geri ve aşağı, sonra dirsekleri gövdenin gerisine çek ve kısa dur.'],
+      ['Return slowly until your arms are straight.', 'Kolların düzelene kadar yavaşça dön.'],
+    ],
+    dont: [
+      ['Do not lean back or arch your lower back to help.', 'Yardım için geriye yatma, belini kavislendirme.'],
+      ['Do not shrug your shoulders up.', 'Omuzlarını yukarı kaldırma.'],
+      ['Do not let your shoulders collapse forward.', 'Omuzlarının öne çökmesine izin verme.'],
+    ],
+    src: [ACE + '168/seated-row/', 'https://legionathletics.com/seated-machine-row/', LOG + 'seated-machine-row/'],
+  },
+  incline_db_row: {
+    do: [
+      ['Bench at 30–45°, chest and belly on the pad, feet firm on the floor.', 'Sehpa 30–45°, göğüs ve karın pedde, ayaklar yere sağlam bassın.'],
+      ['Head in line with your back, belly tight.', 'Baş sırtınla aynı çizgide, karın sıkı.'],
+      ['Pull the weights to your lower ribs, elbows close, and squeeze your shoulder blades.', 'Ağırlıkları alt kaburgalarına çek, dirsekler yakın; kürek kemiklerini sık.'],
+      ['Lower slowly until your arms are straight.', 'Kolların düzelene kadar yavaşça indir.'],
+    ],
+    dont: [
+      ['Do not lift your chest off the bench or arch your back.', 'Göğsünü sehpadan kaldırma, belini kavislendirme.'],
+      ['Do not shrug or flare your elbows out.', 'Omuz silkme, dirseklerini yana açma.'],
+      ['Do not jerk the weights up.', 'Ağırlıkları savurarak çekme.'],
+    ],
+    src: [LOG + 'chest-supported-dumbbell-row/', 'https://www.onepeloton.com/blog/chest-supported-row'],
+  },
+  straight_arm_pulldown: {
+    do: [
+      ['Lean slightly forward from the hips, knees soft, chest up.', 'Kalçadan hafifçe öne eğil, dizler yumuşak, göğüs yukarıda.'],
+      ['Arms almost straight: sweep down in one arc to the front of your thighs.', 'Kollar neredeyse düz: tek bir yay çizerek uyluklarının önüne indir.'],
+      ['Start the pull from your shoulders, not your hands.', 'Çekişi ellerinle değil omuzlarınla başlat.'],
+      ['Let it up slowly, only as high as your shoulders feel fine.', 'Yavaşça yukarı bırak; omuzların rahat olduğu yüksekliğe kadar.'],
+    ],
+    dont: [
+      ['Do not bend your elbows: then it becomes a triceps move.', 'Dirseklerini bükme: o zaman arka kol hareketi olur.'],
+      ['Do not round or arch your back.', 'Sırtını yuvarlama ya da kavislendirme.'],
+      ['Do not let the stack yank your arms up.', 'Ağırlığın kollarını birden yukarı çekmesine izin verme.'],
+    ],
+    src: [PT + 'back-for-men/how-to-do-a-straight-arm-pulldown', LOG + 'straight-arm-lat-pulldown/'],
+  },
+  db_shrug: {
+    do: [
+      ['Stand tall, belly tight, arms long at your sides.', 'Dik dur, karnını sık, kollar yanlarda uzun.'],
+      ['Lift your shoulders straight up towards your ears.', 'Omuzlarını dümdüz kulaklarına doğru kaldır.'],
+      ['Pause for a moment at the top, then lower slowly.', 'Üstte kısa bir an dur, sonra yavaşça indir.'],
+    ],
+    dont: [
+      ['Do not roll your shoulders: only up and down.', 'Omuzlarını çevirme: sadece yukarı ve aşağı.'],
+      ['Do not bend your elbows or pull with your hands.', 'Dirseklerini bükme, ellerinle çekme.'],
+      ['Do not take a weight that turns it into a bounce.', 'Zıplatmak zorunda kalacağın ağırlığı alma.'],
+    ],
+    src: [LOG + 'dumbbell-shrug/', ACE + '72/shrug/'],
+  },
+  incline_rear_fly: {
+    do: [
+      ['Bench at 30–45°, chest on the pad, feet on the floor.', 'Sehpa 30–45°, göğüs pedde, ayaklar yerde.'],
+      ['Light weights, palms facing each other, elbows softly bent.', 'Hafif ağırlık, avuçlar birbirine dönük, dirsekler hafif bükük.'],
+      ['Raise your arms to the sides up to shoulder height and squeeze your shoulder blades.', 'Kollarını yanlara omuz hizasına kadar kaldır ve kürek kemiklerini sık.'],
+      ['Lower slowly.', 'Yavaşça indir.'],
+    ],
+    dont: [
+      ['Do not arch your back or lift your chest off the pad.', 'Belini kavislendirme, göğsünü pedden kaldırma.'],
+      ['Do not go higher than your shoulders.', 'Omuz hizasından yukarı çıkma.'],
+      ['Do not swing the weights.', 'Ağırlıkları savurma.'],
+    ],
+    src: [ACE + '34/incline-reverse-fly/', LOG + 'reverse-dumbbell-flyes-on-incline-bench/'],
+  },
+  face_pull: {
+    do: [
+      ['Rope at face height, step back, knees soft, belly tight.', 'Halat yüz hizasında, bir adım geri, dizler yumuşak, karın sıkı.'],
+      ['Lead with high elbows and pull the rope towards your face.', 'Yüksek dirseklerle başla, halatı yüzüne doğru çek.'],
+      ['At the end turn your hands back beside your ears and squeeze your shoulder blades.', 'Sonda ellerini kulaklarının yanında geriye çevir ve kürek kemiklerini sık.'],
+      ['Light weight, slow way back.', 'Hafif ağırlık, yavaş dönüş.'],
+    ],
+    dont: [
+      ['Do not pull to your chest: that becomes a row.', 'Göğsüne çekme: o zaman kürek hareketi olur.'],
+      ['Do not shrug or let your elbows drop.', 'Omuz silkme, dirseklerini düşürme.'],
+      ['Do not lean back or jerk the weight.', 'Geriye yaslanma, ağırlığı savurma.'],
+    ],
+    src: [NASM + 'exercise-library/face-pull', 'https://www.issaonline.com/blogs/training-tips/face-pulls', LOG + 'face-pull/'],
+  },
+  reverse_pec_deck: {
+    do: [
+      ['Set the seat so the handles are level with your shoulders.', 'Koltuğu, tutacaklar omuz hizasında olacak şekilde ayarla.'],
+      ['Chest on the pad, shoulders low, elbows slightly bent.', 'Göğüs pedde, omuzlar aşağıda, dirsekler hafif bükük.'],
+      ['Open your arms until they are in line with your body, then pause.', 'Kollarını gövdenle aynı hizaya gelene kadar aç ve kısa dur.'],
+      ['Return slowly and keep the tension.', 'Yavaşça dön, gerginliği kaybetme.'],
+    ],
+    dont: [
+      ['Do not shrug your shoulders up.', 'Omuzlarını yukarı kaldırma.'],
+      ['Do not swing or pull your chest off the pad.', 'Savurma, göğsünü pedden ayırma.'],
+      ['Do not open further back than your body line.', 'Kollarını gövde hizasından daha geriye açma.'],
+    ],
+    src: ['https://www.setforset.com/blogs/news/reverse-pec-deck-fly', LOG + 'reverse-machine-fly/'],
+  },
+  one_arm_cable_row: {
+    do: [
+      ['Pulley at chest height or a little lower, one foot in front, knees soft.', 'Makara göğüs hizasında ya da biraz altında, bir ayak önde, dizler yumuşak.'],
+      ['Belly and glutes tight, hips and shoulders square to the machine.', 'Karın ve kalça sıkı; kalçan ve omuzların makineye düz baksın.'],
+      ['Pull your elbow back towards your hip and pause.', 'Dirseğini kalçana doğru geriye çek ve kısa dur.'],
+      ['Let your arm go long again, slowly.', 'Kolunu yavaşça tekrar uzat.'],
+    ],
+    dont: [
+      ['Do not turn your trunk to pull harder.', 'Daha güçlü çekmek için gövdeni çevirme.'],
+      ['Do not shrug your shoulder up.', 'Omzunu yukarı kaldırma.'],
+      ['Do not arch your lower back or jerk the weight.', 'Belini kavislendirme, ağırlığı savurma.'],
+    ],
+    src: ['https://thebodyblueprint.com/single-arm-standing-cable-row/', ACE + '126/single-arm-row/', LOG + 'one-handed-cable-row/'],
+  },
+  back_extension: {
+    do: [
+      ['Set the pad just below your hip bones, so your hips can bend freely.', 'Pedi kalça kemiklerinin hemen altına ayarla ki kalçan rahat bükülsün.'],
+      ['Arms crossed on your chest, head in line with your back.', 'Kollar göğüste çapraz, baş sırtınla aynı çizgide.'],
+      ['Bend slowly from the hips with a flat back.', 'Sırt düz, kalçadan yavaşça eğil.'],
+      ['Squeeze your glutes and come up to one straight line.', 'Kalçanı sık ve tek düz bir çizgi olana kadar kalk.'],
+    ],
+    dont: [
+      ['Do not lean back past the straight line at the top.', 'Üstte düz çizgiyi geçip geriye kavis yapma.'],
+      ['Do not swing or move fast.', 'Savurma, hızlı hareket etme.'],
+      ['Do not go on if you feel a deep ache in your lower back: use less weight or stop.', 'Belinde derin bir ağrı hissedersen devam etme: ağırlığı azalt ya da bırak.'],
+    ],
+    src: ['https://www.healthline.com/health/back-extension-exercise', 'https://www.webmd.com/fitness-exercise/how-to-do-back-extensions', LOG + 'back-extension/'],
+  },
+
+  // ───────── LEGS ─────────
+  leg_press: {
+    do: [
+      ['Back, hips and head flat on the pad; hold the handles.', 'Sırt, kalça ve baş pede tam yaslı; tutacakları tut.'],
+      ['Feet hip- to shoulder-width, whole foot on the plate.', 'Ayaklar kalça ile omuz genişliği arasında, tabanın tamamı plakada.'],
+      ['Knees follow your toes, down and up.', 'İnerken ve iterken dizler ayak uçlarını takip etsin.'],
+      ['Bend to about 90°, only as deep as your lower back stays on the pad.', 'Yaklaşık 90° bük; belin pedde kaldığı kadar in.'],
+    ],
+    dont: [
+      ['Do not lock your knees at the top.', 'Üstte dizlerini kilitleme.'],
+      ['Do not let your hips or lower back lift off the pad.', 'Kalçan ve belin pedden kalkmasın.'],
+      ['Do not let your knees fall in or your heels come up.', 'Dizlerin içe düşmesin, topukların kalkmasın.'],
+    ],
+    src: [ACE + '154/seated-leg-press/', 'https://www.issaonline.com/blogs/training-tips/leg-press-exercise-guide-plus-common-mistakes', LOG + 'leg-press/'],
+  },
+  hack_squat: {
+    do: [
+      ['Shoulders firm under the pads, whole back on the pad.', 'Omuzlar pedlerin altında sağlam, sırtın tamamı pedde.'],
+      ['Feet about shoulder-width; a little higher on the plate if your heels want to lift.', 'Ayaklar omuz genişliğinde; topukların kalkıyorsa plakada biraz yukarı koy.'],
+      ['Belly tight, lower slowly, knees in line with your toes.', 'Karın sıkı, yavaşça in, dizler ayak uçlarıyla aynı çizgide.'],
+      ['Push through your whole foot, mostly the heels.', 'Tüm tabanınla, daha çok topuğunla it.'],
+    ],
+    dont: [
+      ['Do not let your heels come up.', 'Topukların kalkmasın.'],
+      ['Do not go so deep that your lower back rounds off the pad.', 'Belin yuvarlanıp pedden ayrılacak kadar derine inme.'],
+      ['Do not open the safety lock before your feet are firm.', 'Ayakların sağlam basmadan emniyet kilidini açma.'],
+    ],
+    src: ['https://barbend.com/hack-squat', 'https://www.garagegymreviews.com/hack-squat', LOG + 'hack-squat-machine/'],
+  },
+  goblet_squat: {
+    do: [
+      ['Hold the weight upright against your chest, elbows close to your ribs.', 'Ağırlığı göğsüne dayalı dik tut, dirsekler kaburgalarına yakın.'],
+      ['Feet hip- to shoulder-width, toes straight or slightly out.', 'Ayaklar kalça ile omuz genişliği arasında, uçlar düz ya da hafif dışa.'],
+      ['Take a breath, tighten your belly, sit down between your knees.', 'Nefes al, karnını sık, dizlerinin arasına otur.'],
+      ['Chest tall, knees over your toes, heels on the floor.', 'Göğüs dik, dizler ayak uçlarının hizasında, topuklar yerde.'],
+    ],
+    dont: [
+      ['Do not let your knees fall inwards.', 'Dizlerin içe düşmesin.'],
+      ['Do not round your lower back; stop just before it starts.', 'Belini yuvarlama; başlamadan hemen önce dur.'],
+      ['Do not tip forward with the weight.', 'Ağırlıkla birlikte öne devrilme.'],
+    ],
+    src: [NASM + 'blog/training/how-to-perform-goblet-squats', ACE + '362/goblet-squat/'],
+  },
+  leg_extension: {
+    do: [
+      ['Line up your knees with the pivot of the machine, roller on your lower shins.', 'Dizlerini makinenin dönme noktasıyla hizala, silindir kavalın altında.'],
+      ['Back on the pad, belly tight, hands on the handles.', 'Sırt pedde, karın sıkı, eller tutacaklarda.'],
+      ['Straighten your legs smoothly and squeeze your thighs for a second.', 'Bacaklarını akıcı şekilde düzelt ve ön bacağını 1 saniye sık.'],
+      ['Lower slowly, all the way.', 'Sonuna kadar yavaşça indir.'],
+    ],
+    dont: [
+      ['Do not snap your knees straight at the top.', 'Üstte dizlerini sertçe kilitleme.'],
+      ['Do not arch your lower back or lift your hips.', 'Belini kavislendirme, kalçanı kaldırma.'],
+      ['Do not swing the weight or let it drop.', 'Ağırlığı savurma, birden bırakma.'],
+    ],
+    src: [LOG + 'leg-extension/', 'https://barbend.com/leg-extension/'],
+  },
+  reverse_lunge_db: {
+    do: [
+      ['Take a big step back and lower straight down.', 'Geriye büyük bir adım at ve dümdüz aşağı in.'],
+      ['Front shin upright, whole front foot on the floor.', 'Ön kaval dik, ön ayağın tamamı yerde.'],
+      ['Front knee points to your outer toes, chest up.', 'Ön diz dıştaki ayak parmaklarına doğru baksın, göğüs yukarıda.'],
+      ['Push yourself up with the front leg.', 'Kendini ön bacağınla yukarı it.'],
+    ],
+    dont: [
+      ['Do not let your front knee fall inwards.', 'Ön dizin içe düşmesin.'],
+      ['Do not bend forward from the waist.', 'Belden öne eğilme.'],
+      ['Do not let your back knee hit the floor.', 'Arka dizini yere çarpma.'],
+    ],
+    src: ['https://health.clevelandclinic.org/lunges-muscles-worked', LOG + 'reverse-dumbbell-lunge/'],
+  },
+  split_squat_db: {
+    do: [
+      ['Feet hip-width apart like on rails, back heel up. At the bottom both knees are about 90°.', 'Ayaklar ray üstündeymiş gibi kalça genişliğinde, arka topuk havada. Altta iki diz de yaklaşık 90°.'],
+      ['Belly tight, ribs over your hips, only a slight lean forward.', 'Karın sıkı, kaburgalar kalçanın üstünde, sadece hafif öne eğim.'],
+      ['Move straight up and down; more weight on the front leg.', 'Dümdüz aşağı ve yukarı hareket et; yük daha çok ön bacakta.'],
+      ['Stop with the back knee just above the floor.', 'Arka diz yerin hemen üstündeyken dur.'],
+    ],
+    dont: [
+      ['Do not let the front knee fall inwards or the front heel lift.', 'Ön diz içe düşmesin, ön topuk kalkmasın.'],
+      ['Do not stand as if on a tightrope: a narrow base makes you wobble.', 'İp üstünde gibi durma: dar duruş dengeni bozar.'],
+      ['Do not bang your back knee on the floor.', 'Arka dizini yere vurma.'],
+    ],
+    src: ['https://barbend.com/split-squat-form/', 'https://repfitness.com/blogs/training/how-to-do-split-squats'],
+  },
+  step_up_db: {
+    do: [
+      ['Put your whole foot on the box.', 'Ayağının tamamını kutuya koy.'],
+      ['Shoulders back and down, belly tight.', 'Omuzlar geride ve aşağıda, karın sıkı.'],
+      ['Knee in line with your second toe while you step up.', 'Çıkarken diz ikinci ayak parmağınla aynı hizada.'],
+      ['Stand tall on top, then step down slowly.', 'Üstte dik dur, sonra yavaşça in.'],
+    ],
+    dont: [
+      ['Do not let your foot or knee tip inwards.', 'Ayağın ya da dizin içe yatmasın.'],
+      ['Do not throw your upper body forward.', 'Üst gövdeni öne savurma.'],
+      ['Do not drop down from the box.', 'Kutudan kendini aşağı bırakma.'],
+    ],
+    src: [ACE + '28/step-up/', LOG + 'step-up/'],
+  },
+  seated_leg_curl: {
+    do: [
+      ['Knees in line with the pivot, roller just above your heels, back on the pad.', 'Dizler dönme noktasıyla hizada, silindir topuğun hemen üstünde, sırt pedde.'],
+      ['Belly tight, hold the handles.', 'Karın sıkı, tutacakları tut.'],
+      ['Bend your knees as far as you can and squeeze.', 'Dizlerini bükebildiğin kadar bük ve sık.'],
+      ['Return slowly and stop just before your legs are straight.', 'Yavaşça dön, bacakların tam düzelmeden hemen önce dur.'],
+    ],
+    dont: [
+      ['Do not swing or jerk the weight.', 'Ağırlığı savurma.'],
+      ['Do not let your hips shift or lift.', 'Kalçan kaymasın, kalkmasın.'],
+      ['Do not rush the way back.', 'Dönüşte acele etme.'],
+    ],
+    src: [NASM + 'exercise-library/seated-leg-curl', LOG + 'seated-leg-curl/'],
+  },
+  lying_leg_curl: {
+    do: [
+      ['Knees in line with the pivot, roller just above your heels.', 'Dizler dönme noktasıyla hizada, silindir topuğun hemen üstünde.'],
+      ['Press your hips into the pad, belly tight.', 'Kalçanı pede bastır, karnını sık.'],
+      ['Bring your heels towards your glutes, smoothly.', 'Topuklarını akıcı şekilde kalçana doğru çek.'],
+      ['Lower just as slowly and stop just before your legs are straight.', 'Aynı yavaşlıkta indir, bacakların tam düzelmeden hemen önce dur.'],
+    ],
+    dont: [
+      ['Do not lift your hips off the pad: then your back helps.', 'Kalçanı pedden kaldırma: o zaman belin yardım eder.'],
+      ['Do not let the weight drop.', 'Ağırlığı birden bırakma.'],
+      ['Do not use a weight that only allows half reps.', 'Sadece yarım tekrar yapabildiğin ağırlığı kullanma.'],
+    ],
+    src: [NASM + 'exercise-library/lying-leg-curl', LOG + 'lying-leg-curl/'],
+  },
+  db_rdl: {
+    do: [
+      ['Feet hip-width, knees slightly bent, and they stay that way.', 'Ayaklar kalça genişliğinde, dizler hafif bükük ve hep öyle kalsın.'],
+      ['Push your hips straight back, belly tight, back flat.', 'Kalçanı dümdüz geriye it, karın sıkı, sırt düz.'],
+      ['Keep the weights close to your legs and your head in line with your back.', 'Ağırlıkları bacaklarına yakın, başını sırtınla aynı çizgide tut.'],
+      ['Stop when the back of your thighs feels tight, around mid-shin, then push your hips forward.', 'Arka bacağın gerilince (yaklaşık kaval ortası) dur, sonra kalçanı öne it.'],
+    ],
+    dont: [
+      ['Do not round your back: this is the most important one.', 'Sırtını yuvarlama: en önemli kural bu.'],
+      ['Do not turn it into a squat by bending your knees more.', 'Dizlerini fazla büküp squat yapma.'],
+      ['Do not lean back at the top.', 'Üstte geriye yaslanma.'],
+    ],
+    src: [NASM + 'exercise-library/dumbbell-romanian-deadlift', 'https://www.hss.edu/health-library/move-better/lower-back-pain-after-deadlift', LOG + 'dumbbell-romanian-deadlift/'],
+  },
+  hip_thrust_machine: {
+    do: [
+      ['Feet flat, about shoulder-width; at the top your shins are upright.', 'Ayaklar tam yerde, omuz genişliğinde; üstte kavalların dik olsun.'],
+      ['Put a pad between the weight and your hips.', 'Ağırlık ile kalçan arasına ped koy.'],
+      ['Belly tight, push through your heels until knees, hips and shoulders are in one line.', 'Karın sıkı; diz, kalça ve omuz tek çizgi olana kadar topuklarınla it.'],
+      ['Squeeze your glutes at the top, then lower slowly.', 'Üstte kalçanı sık, sonra yavaşça indir.'],
+    ],
+    dont: [
+      ['Do not arch your lower back to get higher.', 'Daha yükseğe çıkmak için belini kavislendirme.'],
+      ['Do not push through your toes.', 'Parmak uçlarınla itme.'],
+      ['Do not let the weight crash down.', 'Ağırlığı birden düşürme.'],
+    ],
+    src: [PT + 'legs-for-men/how-to-do-hip-thrusts', LOG + 'hip-thrust/'],
+  },
+  cable_kickback: {
+    do: [
+      ['Strap on your ankle, hold the frame, lean slightly forward.', 'Kayış bileğinde, makineyi tut, hafifçe öne eğil.'],
+      ['Belly tight, hips level and facing the machine.', 'Karın sıkı, kalça düz ve makineye dönük.'],
+      ['Push the almost straight leg back with your glute and pause.', 'Neredeyse düz bacağını kalçanla geriye it ve kısa dur.'],
+      ['All reps on one side, then the other.', 'Önce bir tarafın bütün tekrarları, sonra diğeri.'],
+    ],
+    dont: [
+      ['Do not arch your lower back to kick higher.', 'Daha yükseğe itmek için belini kavislendirme.'],
+      ['Do not turn your hips open.', 'Kalçanı yana açma.'],
+      ['Do not swing your leg.', 'Bacağını savurma.'],
+    ],
+    src: ['https://fitbod.me/exercises/cable-hip-extension', 'https://totalshape.com/training/how-to-do-cable-kickbacks', LOG + 'cable-glute-kickback/'],
   },
 };

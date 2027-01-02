@@ -16,7 +16,7 @@ const STAND = { at: [.12, .085, 0], yaw: 6 };
 const HANG = { u: [.16, -1, 0], f: [.06, -1, .16], axis: [0, 0, -1], pole: [0, 0, -1], curl: .45 };
 const BACK = { hip: [0, .078, 0], tilt: -88, flex: -5, head: -97 }; // lying on the back, on the mat
 const SOLE = { at: [.11, .101, .4], yaw: 3, pole: [.04, 1, .3] }; // knee bent, foot flat on the mat
-const PALM = (x, z, o) => ({ at: [x, -.012, z], fingers: [0, 0, 1], axis: [1, 0, 0], pole: [.25, .1, -1], curl: .02, ...o }); // open hand flat on the mat
+const PALM = (x, z, o) => ({ at: [x, -.004, z], fingers: [0, 0, 1], axis: [1, 0, 0], pole: [.25, .1, -1], curl: .02, ...o }); // open hand flat on the mat
 const CLASP = { inChest: true, at: [.018, .43, .25], axis: [.1, -1, .2], pole: [1, -.75, -.1] }; // hands together in front of the chest
 const WRAP = { fingers: [-.75, .1, .65], axis: [0, -1, 0], pole: [1, -.5, -.3], curl: .75 }; // hand around the back of a raised thigh
 const TOP = { pitch: 172, toe: 0 }; // top of the foot on the mat, toes point back
@@ -72,7 +72,7 @@ export const STRETCH = {
   triceps_overhead: {
     cam: [152, 10, 3.5, 1.2], front: 24, side: 90, tempo: HOLD, phases: INTO, build: none,
     // elbow points up, hand between the shoulder blades; the other hand guides the upper arm, the ribs stay down
-    pose: (p) => ({ hip: [0, .95, 0], tilt: 1, flex: 0, head: 8, arm: { up: 16, u: [L(.42, .1, p), 1, L(.18, -.02, p)], f: [L(-.42, -.32, p), -1, L(-.42, -.32, p)], axis: [1, L(-.3, -.2, p), 0], pole: [0, 1, 0], curl: .12 }, armR: { up: 14, at: [L(-.13, -.17, p), L(1.66, 1.675, p), L(.05, -.01, p)], axis: [.2, .1, -1], pole: [1, .5, .1], curl: .9 }, leg: { at: [.14, .085, 0], yaw: 8 } }),
+    pose: (p) => ({ hip: [0, .95, 0], tilt: 1, flex: 0, head: 8, arm: { up: 16, u: [L(.42, .1, p), 1, L(.18, -.02, p)], f: [L(-.42, -.32, p), -1, L(-.42, -.32, p)], axis: [-1, L(.3, .2, p), 0], pole: [0, 1, 0], curl: .12 }, armR: { up: 14, at: [L(-.25, -.19, p), L(1.72, 1.74, p), L(.075, .03, p)], axis: [0, .8, .6], pole: [1, .5, .1], curl: .7 }, leg: { at: [.14, .085, 0], yaw: 8 } }),
   },
   side_stretch: {
     cam: [12, 7, 4.2, 1.08], side: 90, tempo: HOLD, phases: INTO, build: none,
@@ -112,17 +112,17 @@ export const STRETCH = {
   lying_twist: {
     cam: [30, 28, 4, .2, .02], front: 0, side: 90, tempo: HOLD, phases: ['Let your knees sink to the side', 'Come back slowly'], build: onMat(-.05, 1.9, .9),
     // shoulders stay on the mat; the knees go only as far as that allows
-    pose: (p) => { const r = L(0, 50, p); return { chestAt: [0, L(.1, .13, p), -.215], tilt: -88, roll: r, twist: r * .92, flex: -4, head: null, arm: { u: [1, -.06, .12], f: [1, -.02, .06], axis: [0, 0, 1], pole: [0, 0, 1], curl: .1 }, leg: { hip: L(52, 74, p), knee: L(98, 92, p), out: L(1, -9, p), ankle: 12 }, legR: { hip: L(52, 74, p), knee: L(98, 92, p), out: L(1, 3, p), ankle: 12 } }; },
+    pose: (p) => { const r = L(0, 62, p); return { chestAt: [0, L(.1, .13, p), -.215], tilt: -88, roll: r, twist: r * .92, flex: -4, head: null, arm: { u: [1, -.06, .12], f: [1, -.02, .06], axis: [0, 0, 1], pole: [0, 0, 1], curl: .1 }, leg: { hip: L(52, 74, p), knee: L(98, 92, p), out: L(1, -9, p), ankle: 12 }, legR: { hip: L(52, 74, p), knee: L(98, 92, p), out: L(1, 3, p), ankle: 12 } }; },
   },
   childs_pose: {
     cam: [66, 14, 3.8, .28, .15], front: 28, tempo: [2.6, 4.5, 2.4, .5], phases: ['Sit back and reach long', 'Come back slowly'], build: onMat(.12, 1.9, .8),
     // hips sink towards the heels, forehead towards the mat, arms long; the knees are apart to make room for the ribs
-    pose: (p) => ({ hip: hipFrom(L(.505, .27, p), L(-.155, -.52, p), L(86, 90, p)), tilt: L(86, 90, p), flex: L(-6, 8, p), head: L(76, 100, p), arm: PALM(.19, L(.42, .5, p), { up: L(0, 14, p), pole: [.5, L(.1, 1, p), L(-1, -.1, p)] }), leg: { ...TOP, at: [L(.115, .08, p), .07, -.6], pole: [L(0, .5, p), L(-1, .35, p), L(.4, 1, p)] } }),
+    pose: (p) => ({ hip: hipFrom(L(.505, .27, p), L(-.155, -.52, p), L(86, 90, p)), tilt: L(86, 90, p), flex: L(-6, 8, p), head: L(76, 100, p), arm: PALM(.19, L(.42, .59, p), { up: L(0, 14, p), pole: [.5, L(.1, 1, p), L(-1, -.1, p)] }), leg: { ...TOP, at: [L(.115, .08, p), .07, -.6], pole: [L(0, .5, p), L(-1, .35, p), L(.4, 1, p)] } }),
   },
   sphinx: {
     cam: [64, 12, 4, .26, -.05], front: 28, loop: 5, phases: ['Hold and keep breathing'], build: onMat(-.05, 2),
     // elbows under the shoulders, hips on the mat: a small, comfortable arch that is lifted by the upper back
-    pose: (p) => ({ hip: [0, .22, -.02], tilt: 88, flex: -34 - breath(p) * 1.5, head: 14, arm: { fwd: 4, u: [.02, -1, .1], f: [-.12, -.03, 1], axis: [1, 0, 0], pole: [0, 0, -1], curl: .05 }, leg: { hip: 6, knee: 1, out: 2, ankle: 72 } }),
+    pose: (p) => ({ hip: [0, .22, -.02], tilt: 88, flex: -29 - breath(p) * 1.5, head: 14, arm: { fwd: 4, u: [.02, -1, .1], f: [-.12, -.07, 1], fingers: [-.1, 0, 1], axis: [1, 0, 0], pole: [0, 0, -1], curl: .03 }, leg: { hip: 6, knee: 1, out: 2, ankle: 72 } }),
   },
   down_dog: {
     cam: [66, 10, 4.3, .5, .05], front: 28, tempo: [2.4, 4, 2.4, .6], phases: ['Lift your hips up and back', 'Lower your knees slowly'], build: onMat(.02, 2.05),

@@ -13,7 +13,7 @@ const BAR = [2.24, .1]; // pull-up bar: height and depth
 const twin = (g, x, z, turn, y) => { const s = [stationAt(g, x, z, turn, y), stationAt(g, -x, z, -turn, y)], h = dHandles(g); return (rest) => (f) => s.forEach((k, i) => k.pull(h(f, i, k.at), rest)); };
 const INC = [1.652, -.417], IR = .774; // incline press: axle and length of the lever
 const ROW = [1.76, .4], RR = .86; // chest-supported row: the same
-const REAR = [.2, 1.01, .055], REAR_R = .59; // reverse pec deck: axle over the shoulder, distance to the handle
+const REAR = [.2, 1.01, .095], REAR_R = .612; // reverse pec deck: axle over the shoulder, distance to the handle
 /** Curl or extension with the upper arm on a pad: lever around the elbows, handles at the end. sync(f, extra) with the elbow taken from the figure. */
 function elbowMachine(g, z, cross) {
   const m = frameMat(), arms = new THREE.Group(), r = rack(g, z, 1.5);
@@ -38,7 +38,7 @@ export const UPPER = {
     cam: [40, 8, 4.3, 1.02, 0], side: 64, tempo: [1.3, .4, 2.2, .3], phases: ['Press forward', 'Return slowly'],
     build: (g) => twin(g, .8, -.75, 180, 1.27)(.86),
     // cables at mid-chest height, split stance, wrists straight; the hands start beside the chest, not behind it
-    pose: (p) => ({ hip: [0, .915, .03], tilt: 6, flex: 0, head: 0, arm: { fwd: L(-4, 10, p), at: [L(.315, .1, p), L(1.235, 1.29, p), L(.29, .755, p)], axis: [L(.35, .5, p), -1, 0], pole: [L(.9, .7, p), -.75, -.4] }, ...SPLIT }),
+    pose: (p) => ({ hip: [0, .915, .03], tilt: 6, flex: 0, head: 0, arm: { fwd: L(-4, 10, p), at: [L(.315, .1, p), L(1.235, 1.29, p), L(.29, .785, p)], axis: [L(.35, .5, p), -1, 0], pole: [L(.9, .7, p), -.75, -.4] }, ...SPLIT }),
   },
   incline_chest_press_machine: {
     cam: [52, 8, 3.9, .95], tempo: [1.3, .4, 2.2, .3], phases: ['Press up and forward', 'Return slowly'],
@@ -47,32 +47,32 @@ export const UPPER = {
       return (f) => { const h = f.handles[0].p; hold(f); turn(h.y, h.z); r.lift((h.y - 1.05) * 1.1); };
     },
     // the back rest leans back 28°, so the press goes up and forward; the handles start at the upper chest
-    pose: (p) => { const y = L(1.05, 1.372, p), z = INC[1] + Math.sqrt(IR * IR - (INC[0] - y) ** 2), n = [(y - INC[0]) / IR, (z - INC[1]) / IR]; return { hip: SEAT, tilt: -28, flex: 0, head: -8, arm: { at: [L(.27, .205, p), y, z], axis: [0, ...n], pole: [L(.8, .6, p), -.8, L(0, -.1, p)] }, leg: FEET }; },
+    pose: (p) => { const y = L(1.05, 1.402, p), z = INC[1] + Math.sqrt(IR * IR - (INC[0] - y) ** 2), n = [(y - INC[0]) / IR, (z - INC[1]) / IR]; return { hip: SEAT, tilt: -28, flex: 0, head: -8, arm: { at: [L(.27, .205, p), y, z], axis: [0, ...n], pole: [L(.8, .6, p), -.8, L(0, -.1, p)] }, leg: FEET }; },
   },
   cable_fly: {
     cam: [30, 8, 4.7, 1.12], side: 58, tempo: [1.5, .8, 2.3, .3], phases: ['Bring your hands down and together', 'Open slowly'],
     build: (g) => twin(g, 1.12, -.12, 90, 1.95)(.5),
     // like hugging a big tree: the elbows keep the same soft bend and the hands never go behind the shoulders
-    pose: (p) => { const a = L(24, 107, p), e = L(6, -38, p); return { hip: [0, .915, .03], tilt: 7, flex: 0, head: 2, arm: { fwd: L(-6, 12, p), at: arc([.205, 1.37, .16], a, e, L(.575, .6, p)), axis: [L(0, .5, p), -1, L(.2, .3, p)], pole: [sin(a), L(-.15, .3, p), -cos(a)] }, ...SPLIT }; },
+    pose: (p) => { const a = L(24, 107, p), e = L(6, -27, p); return { hip: [0, .915, .03], tilt: 7, flex: 0, head: 2, arm: { fwd: L(-6, 12, p), at: arc([.205, 1.37, .16], a, e, L(.592, .636, p)), axis: [L(0, .5, p), -1, L(.2, .3, p)], pole: [sin(a), L(-.15, .3, p), -cos(a)] }, ...SPLIT }; },
   },
   low_cable_fly: {
     cam: [30, 8, 4.7, 1.12], side: 58, tempo: [1.5, .8, 2.3, .3], phases: ['Bring your hands up and together', 'Lower it slowly'],
     build: (g) => twin(g, 1.12, -.12, 90, .42)(.66),
     // palms up, soft elbows; the hands meet at chin height in front of the body
-    pose: (p) => { const a = L(38, 108, p), e = L(-48, 12, p); return { hip: [0, .915, .03], tilt: 5, flex: 0, head: 0, arm: { fwd: L(-6, 12, p), at: arc([.205, 1.375, .145], a, e, L(.575, .6, p)), axis: [L(-.7, -1, p), L(0, -.35, p), L(-.6, 0, p)], pole: [sin(a), L(-.3, -.9, p), -cos(a)] }, ...SPLIT }; },
+    pose: (p) => { const a = L(38, 108, p), e = L(-48, 12, p); return { hip: [0, .915, .03], tilt: 5, flex: 0, head: 0, arm: { fwd: L(-6, 12, p), at: arc([.205, 1.375, .145], a, e, L(.596, .637, p)), axis: [L(-.7, -1, p), L(0, -.35, p), L(-.6, 0, p)], pole: [sin(a), L(-.3, -.9, p), -cos(a)] }, ...SPLIT }; },
   },
   // ── back ──
   lat_pulldown_underhand: {
     cam: [148, 12, 3.75, 1.2], front: 35, tempo: [1.1, .45, 1.8, .3], phases: ['Pull to your chest', 'Let it up slowly'],
     build(g) { const pull = pulldown(g), b = bar(g, { len: .95 }), eye = cyl(.018, .05, steel()); g.add(eye); return (f) => { const c = b(f); eye.position.copy(c).add(V(0, .03, 0)); pull(c.add(V(0, .05, 0)), f.handles[0].p.y); }; },
     // palms towards you, shoulder-width grip; the elbows travel down and back beside the ribs
-    pose: (p) => ({ hip: [0, .6, -.05], tilt: L(-3, -14, p), flex: L(2, -8, p), head: L(-14, -12, p), arm: { up: L(16, -4, p), at: [.2, L(1.69, 1.13, p), L(.12, .165, p) + .22 * p * (1 - p)], axis: [-1, 0, 0], pole: [L(.4, .25, p), L(-.4, -1, p), L(.5, -.7, p)] }, leg: { at: [.17, .085, .38], yaw: 8, pole: [.1, 1, .6] } }),
+    pose: (p) => ({ hip: [0, .6, -.05], tilt: L(-3, -14, p), flex: L(2, -8, p), head: L(-14, -12, p), arm: { up: L(16, -4, p), at: [.2, L(1.718, 1.13, p), L(.12, .165, p) + .22 * p * (1 - p)], axis: [-1, 0, 0], pole: [L(.4, .25, p), L(-.4, -1, p), L(.5, -.7, p)] }, leg: { at: [.17, .085, .38], yaw: 8, pole: [.1, 1, .6] } }),
   },
   one_arm_cable_row: {
     cam: [58, 8, 4.2, 1, .3], front: 24, tempo: [1.2, .6, 2, .3], phases: ['Pull your elbow back', 'Reach forward slowly'],
-    build(g) { const s = station(g, 1.3, 1.12), h = dHandles(g, [0]); return (f) => s.pull(h(f, 0, s.at), .3); },
+    build(g) { const s = station(g, 1.3, 1.12), h = dHandles(g, [0]); return (f) => s.pull(h(f, 0, s.at), .165); },
     // split stance, chest square to the machine; the elbow brushes the ribs and the trunk does not turn
-    pose: (p) => ({ hip: [0, .9, -.1], tilt: 8, flex: 0, head: 0, arm: { fwd: L(14, -10, p), at: [L(.17, .215, p), L(1.19, 1.1, p), L(.55, .135, p)], axis: [0, -1, L(-.1, .1, p)], pole: [.25, -1, L(-.2, -.6, p)] }, armR: HIPS, leg: { ...onBall(.13, -.3, 24), yaw: 6 }, legR: { at: [.13, .085, .14], yaw: 5 } }),
+    pose: (p) => ({ hip: [0, .9, -.1], tilt: 8, flex: 0, head: 0, arm: { fwd: L(14, -10, p), at: [L(.17, .215, p), L(1.2, 1.12, p), L(.685, .135, p)], axis: [0, -1, L(-.1, .1, p)], pole: [.25, -1, L(-.2, -.6, p)] }, armR: HIPS, leg: { ...onBall(.13, -.3, 24), yaw: 6 }, legR: { at: [.13, .085, .14], yaw: 5 } }),
   },
   db_shrug: {
     cam: [30, 7, 3.6, 1], side: 90, tempo: [1.1, .8, 1.8, .3], phases: ['Lift your shoulders straight up', 'Lower it slowly'],
@@ -84,17 +84,17 @@ export const UPPER = {
     cam: [142, 12, 3.75, 1.2], front: 35, tempo: [1.1, .5, 1.9, .3], phases: ['Pull your elbow down', 'Let it up slowly'],
     build(g) { const pull = pulldown(g), h = dHandles(g, [0]), top = V(0, 2.08, .02); return (f) => pull(h(f, 0, top), f.handles[0].p.y); },
     // one side at a time: the elbow goes down to the side, the chest keeps facing forward
-    pose: (p) => ({ hip: [0, .6, -.05], tilt: L(-2, -8, p), flex: L(2, -5, p), side: L(3, -7, p), head: L(-10, -6, p), arm: { up: L(17, -4, p), at: [L(.13, .24, p), L(1.7, 1.06, p), L(.11, .23, p) + .2 * p * (1 - p)], axis: [L(0, .1, p), L(.1, .2, p), 1], pole: [L(.7, .45, p), L(-.4, -1, p), L(.5, -.7, p)] }, armR: { at: [.17, .74, .27], axis: [1, 0, .15], pole: [.6, -1, -.8], curl: .2 }, leg: { at: [.17, .085, .38], yaw: 8, pole: [.1, 1, .6] } }),
+    pose: (p) => ({ hip: [0, .6, -.05], tilt: L(-2, -8, p), flex: L(2, -5, p), side: L(3, -7, p), head: L(-10, -6, p), arm: { up: L(17, -4, p), at: [L(.13, .24, p), L(1.728, 1.06, p), L(.11, .23, p) + .2 * p * (1 - p)], axis: [L(0, .1, p), L(.1, .2, p), 1], pole: [L(.7, .45, p), L(-.4, -1, p), L(.5, -.7, p)] }, armR: { at: [.17, .74, .27], axis: [1, 0, .15], pole: [.6, -1, -.8], curl: .2 }, leg: { at: [.17, .085, .38], yaw: 8, pole: [.1, 1, .6] } }),
   },
   row_machine: {
     cam: [62, 8, 3.9, .95, .15], front: 24, tempo: [1.2, 1, 2, .3], phases: ['Pull your elbows back', 'Reach forward slowly'],
     build(g) {
       const m = frameMat(), s = box(.38, .07, .4, pad(), .03), r = rack(g, .98, 1.95), hold = grips(g, .15), turn = lever(g, ROW, RR, { back: .98 }), at = backPad(g, SEAT, 4, { mid: .33, len: .34, w: .26, z: .2, t: .07 }); s.position.set(0, .427, .06);
       g.add(s, tube([0, .4, .05], [0, .03, .05], .07, m), tube([0, .03, -.15], [0, .03, .98], .07, m), tube([-.22, .03, -.15], [.22, .03, -.15], .06, m), tube(at(.33, .01), [0, .9, .98], .05, m), tube([-.26, .12, .62], [.26, .12, .62], .035, m), tube([0, .12, .62], [0, .03, .62], .05, m));
-      return (f) => { const h = f.handles[0].p; hold(f); turn(h.y, h.z); r.lift((.64 - h.z) * .9); };
+      return (f) => { const h = f.handles[0].p; hold(f); turn(h.y, h.z); r.lift((.762 - h.z) * .69); };
     },
     // the chest stays on the pad; the shoulder blades reach forward, then squeeze together
-    pose: (p) => { const z = L(.64, .265, p); return { hip: SEAT, tilt: 4, flex: 0, head: 0, arm: { fwd: L(13, -12, p), at: [L(.215, .235, p), ROW[0] - Math.sqrt(RR * RR - (z - ROW[1]) ** 2), z], axis: [0, -1, 0], pole: [L(.4, .35, p), -1, L(-.3, -.6, p)] }, leg: { at: [.2, .085, .45], yaw: 10, pole: [.16, 1, .5] } }; },
+    pose: (p) => { const z = L(.762, .265, p); return { hip: SEAT, tilt: 4, flex: 0, head: 0, arm: { fwd: L(13, -12, p), at: [L(.215, .235, p), ROW[0] - Math.sqrt(RR * RR - (z - ROW[1]) ** 2), z], axis: [0, -1, 0], pole: [L(.4, .35, p), -1, L(-.3, -.6, p)] }, leg: { at: [.2, .085, .45], yaw: 10, pole: [.16, 1, .5] } }; },
   },
   reverse_pec_deck: {
     cam: [150, 14, 3.9, 1.0, .1], front: 24, tempo: [1.4, .8, 2.3, .3], phases: ['Open your arms', 'Return slowly'],
@@ -105,7 +105,7 @@ export const UPPER = {
       return (f) => { const h = f.handles[0].p, a = Math.atan2(h.z - az, h.x - ax); hold(f); arms[0].rotation.y = -a; arms[1].rotation.y = Math.PI + a; r.lift((96 - a / rad) / 96 * .3); };
     },
     // chest on the pad, arms level with the shoulders; stop when the arms are in line with the body
-    pose: (p) => { const a = L(94, 2, p), [ax, ay, az] = REAR; return { hip: SEAT, tilt: 3, flex: 0, head: 0, arm: { fwd: L(10, -6, p), at: [ax + cos(a) * REAR_R, ay, az + sin(a) * REAR_R], axis: [0, -1, 0], pole: [sin(a), -.35, -cos(a)] }, leg: { at: [.22, .085, .42], yaw: 12, pole: [.18, 1, .5] } }; },
+    pose: (p) => { const a = L(94, -1, p), [ax, ay, az] = REAR; return { hip: SEAT, tilt: 3, flex: 0, head: 0, arm: { fwd: L(4, -6, p), at: [ax + cos(a) * REAR_R, ay, az + sin(a) * REAR_R], axis: [0, -1, 0], pole: [sin(a), -.35, -cos(a)] }, leg: { at: [.22, .085, .42], yaw: 12, pole: [.18, 1, .5] } }; },
   },
   back_extension: {
     cam: [70, 8, 4, .8, .1], back: 140, front: 24, tempo: [1.5, .5, 2.4, .2], phases: ['Rise to a straight line', 'Lower slowly'],
@@ -126,7 +126,7 @@ export const UPPER = {
       return (f) => { const h = f.handles[0].p; b.quaternion.setFromUnitVectors(V(0, 1, 0), h.clone().sub(b.position).normalize()); };
     },
     // the pressing arm is on the side of the kneeling leg; ribs down, no leaning back, the arm goes forward and up
-    pose: (p) => { const y = L(.985, 1.33, p), z = 1.62 - Math.sqrt(1.66 ** 2 - (y - .06) ** 2); return { hip: [0, .5, -.02], tilt: L(3, 9, p), flex: 0, head: 0, arm: { up: L(0, 9, p), fwd: L(0, 12, p), at: [L(.24, .16, p), y, z], axis: [0, .06 - y, 1.62 - z], pole: [L(.45, .7, p), -1, -.3] }, armR: HIPS, leg: { ...onBall(.12, -.37, 62), yaw: 2, pole: [0, -.3, 1] }, legR: { at: [.13, .085, .44], yaw: 4, pole: [.06, 1, .4] } }; },
+    pose: (p) => { const y = L(.985, 1.39, p), z = 1.62 - Math.sqrt(1.66 ** 2 - (y - .06) ** 2); return { hip: [0, .5, -.02], tilt: L(3, 9, p), flex: 0, head: 0, arm: { up: L(0, 9, p), fwd: L(0, 12, p), at: [L(.24, .16, p), y, z], axis: [0, .06 - y, 1.62 - z], pole: [L(.45, .7, p), -1, -.3] }, armR: HIPS, leg: { ...onBall(.12, -.37, 62), yaw: 2, pole: [0, -.3, 1] }, legR: { at: [.13, .085, .44], yaw: 4, pole: [.06, 1, .4] } }; },
   },
   cable_lateral: {
     cam: [16, 7, 4.3, .98], tempo: [1.3, .4, 2.3, .3], phases: ['Raise to the side', 'Lower it slowly'],

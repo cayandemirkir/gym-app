@@ -26,7 +26,7 @@ export const use3d = (id) => !broken && HAS_3D.has(id);
 /** Ready-made pictures of the 3D movement (no WebGL needed): a small moving one for lists, and a sharper one that stands still. */
 export const preview3d = (id) => `./img/moves/${id}.webp`;
 export const still3d = (id) => `./img/moves/still/${id}.webp`;
-export const PREVIEW_CACHE = 'gym-preview-v1'; // same name in sw.js
+export const PREVIEW_CACHE = 'gym-preview-v2'; // same name in sw.js
 /** Stores all pictures for use without internet, one after the other (about 4.5 MB, once). A missing picture is skipped. */
 export async function savePreviews() {
   if (typeof caches === 'undefined') return;
