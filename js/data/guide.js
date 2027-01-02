@@ -5,7 +5,10 @@
 
 const ACE = 'https://www.acefitness.org/resources/everyone/exercise-library/', NASM = 'https://www.nasm.org/resource-center/', LOG = 'https://www.strengthlog.com/', PT = 'https://learn.athleanx.com/articles/';
 
+import { GUIDE_HOME } from './guide-home.js';
+
 export const GUIDE = {
+  ...GUIDE_HOME, // home, yoga and cardio without machines
   // ───────── CHEST ─────────
   chest_press_machine: {
     do: [

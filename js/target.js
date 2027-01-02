@@ -9,7 +9,7 @@
 //   After 10 weeks off, the old level was back within about 5 weeks of training (Halonen et al. 2024).
 //   After 2 weeks or more without training the first two weeks need less volume (CSCCa and NSCA guidelines 2019).
 // - Stuck: one lighter day (less weight or fewer sets) and then on again. A deload is common practice (Bell et al. 2023); the exact 10 % is our choice.
-import { EX, BODYWEIGHT } from './data/exercises.js';
+import { EX, BODYWEIGHT, BODY_ONLY } from './data/exercises.js';
 import { done, history, isStretch, isCoreOnly, loadStep, STRENGTH_BLOCKS } from './engine.js';
 
 const DAY = 86400000;
@@ -77,10 +77,11 @@ function lighter(ex, w, part) {
  *  7. rep     Same weight, one rep more.  lower: 3+ reps under the range, a small step down.
  */
 export function strengthTarget(exId, reps, block, state, now = Date.now()) {
-  const [lo, hi] = reps; const ex = EX[exId]; const own = BODYWEIGHT.has(exId);
+  const only = BODY_ONLY.has(exId); const own = only || BODYWEIGHT.has(exId); // only: no weight at all, so the reps may climb further
+  const lo = reps[0], hi = reps[1] + (only ? 10 : 0); const ex = EX[exId];
   const hs = history(exId, state, { blocks: block === 'finisher' ? ['finisher'] : STRENGTH_BLOCKS });
   const h = hs[0];
-  if (!h && own) return { w: '', r: Math.min(lo, 5), plan: 'first', note: 'First time: do as many clean reps as you can, stop when the form slips' };
+  if (!h && own) return { w: '', r: only ? lo : Math.min(lo, 5), plan: 'first', note: 'First time: do as many clean reps as you can, stop when the form slips' };
   if (!h) return { w: '', r: hi, plan: 'first', note: block === 'finisher' ? 'Light weight, smooth reps' : `First time: pick a weight you could lift ~${hi + 3}×, stop at ${hi}` };
   const w = topW(h); const last = minReps(h); const step = loadStep(ex, w);
   const same = (r, plan, note) => ({ w: w || '', r, plan, note });
@@ -129,6 +130,7 @@ export function strengthTarget(exId, reps, block, state, now = Date.now()) {
 
   // ── normal progress ──
   const hitTop = (x, n = hi) => { const a = atTop(x); return a.length >= 2 && a.every(s => +s.r >= n); };
+  if (hitTop(h) && only) return same(hi, 'rep', 'That is a lot of reps: now do them more slowly');
   if (hitTop(h)) {
     const up = (note) => ({ w: round(w + step), r: lo, plan: 'up', note });
     if (hs[1] && topW(hs[1]) === w && hitTop(hs[1])) return up(`↑ ${hi} reps two sessions in a row. Small step up: +${step} kg`);

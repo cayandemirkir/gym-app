@@ -25,7 +25,7 @@ Gym Log is a personal gym training app. It is a plain-JavaScript PWA with no bui
    - Never remove or rename an existing field that old sessions use.
    - A one-time change to a saved setting needs a flag so it runs only once. Example: `settings.lookV = 2` switched the theme to Sand once.
 4. Bump `VERSION` in `sw.js` every time app files change, so phones pick up the update.
-   It is `'v47'` as of 2 Jan 2027.
+   It is `'v48'` as of 2 Jan 2027.
 5. Run `npm test` (Node's built-in test runner) before handing files over.
 
 ## Files
@@ -46,6 +46,8 @@ Gym Log is a personal gym training app. It is a plain-JavaScript PWA with no bui
 | `js/finish.js` | The Finish screen: numbers of the workout (`finishStats`) and its pages (`finishPages`). |
 | `js/outdoor.js` | Numbers for the Activities tab: cleaning, merging without doubles, route packing (encoded polyline, at most 400 points) and drawing, splits, weeks, calories. |
 | `js/trackimport.js` | Reads GPX, TCX, FIT (also .gz) and the whole Strava download (.zip with `activities.csv`). Loaded only when needed, saves nothing itself. |
+| `js/extras.js`, `js/data/extras.js` | Extra plans (v48): the plans as data (`PLANS`, `CATS`, rep ranges) and the builder `buildExtra(id, { place, mins }, state)`, the order of the guided flow (`flowNext`, `flowGap`). Tests in `tests/extras.test.js`. |
+| `js/extrasview.js` | Extra plans on the screen: cards on Today, the sheet, helpers for timed workouts (`allTimed`, `movesDone`). |
 | `js/outdoorview.js` | The Activities tab: pages, sheets and its actions (`activityTab(...)`, used by `app.js`). |
 | `js/strava.js` | Automatic Strava sync: sign-in, fetching, the 7-day limit, joining with your own activities. |
 | `server/` | The small Cloudflare Worker that holds Strava's secret key, and how to set it up. Not part of the app; a change only counts after pasting it into Cloudflare again. |
@@ -60,10 +62,12 @@ Gym Log is a personal gym training app. It is a plain-JavaScript PWA with no bui
 | `js/player3d.js` | Shows the 3D figure in the large animation box. One WebGL canvas for the whole app, moved into the new page after each `render()`. `HAS_3D` lists the exercises that have a 3D movement. If 3D can't run, a still picture stays. There are no old GIFs or photos any more (removed in v34). |
 | `img/moves/<id>.webp` | Small moving pictures of the 3D movements for lists (144 px, see-through background, made from the same `MOVES`). `preview3d()` in `js/player3d.js` gives the path; a missing picture shows the muscle map. Stored on the phone in the `gym-preview-v2` cache (`savePreviews()`), so a changed picture needs a new cache name in both `js/player3d.js` and `sw.js`. |
 | `img/moves/still/<id>.webp` | The same picture standing still and sharper (288 px, `still3d()`): Today, today's plan, and behind the large 3D view while it loads. In `app.js`: `still(exId, cls)`. |
+| `js/data/guide-home.js` | `GUIDE_HOME`: the same How-to form for the 31 home, yoga and cardio moves of v48, spread into `GUIDE`. |
 | `js/3d/figure.js` | The rigged human (posing, inverse kinematics, colours in `LOOK`) and the equipment (dumbbell, bench, cable station, weight stack, seat, rope). |
 | `js/3d/moves.js` | `MOVES`: one entry per 3D exercise with camera, tempo (or `loop` seconds for walking, pedalling, taking turns and holding still), phase names, equipment and `pose(p)` for p = 0…1. |
 | `js/3d/moves-legs.js`, `moves-upper.js`, `moves-core.js`, `moves-cardio.js` | The movements added in round 26, merged into `MOVES`. |
 | `js/3d/moves-stretch.js` | The 20 stretches and mobility moves (round 30). Moves with a left and a right show the LEFT side; `stage.set(id, keepView, mirror)` mirrors figure and equipment for the right (`data-mirror` on the picture). |
+| `js/3d/moves-home.js`, `moves-yoga.js` | The 31 moves of v48: body weight, dumbbells on the floor, cardio on the spot, yoga poses. |
 | `js/3d/kit.js` | Parts that several movements share: feet, walking (`gait`), turn taking (`alt`), leg press, pulldown station. |
 | `js/3d/stage.js` | Camera, lights, turning with a finger, and drawing. |
 | `js/3d/body.json` | Body mesh and rig from MakeHuman assets (CC0), plus shorts, shoes and soles as separate meshes. The body under the clothes is left out of the file. |
@@ -102,6 +106,16 @@ Gym Log is a personal gym training app. It is a plain-JavaScript PWA with no bui
 - `STRETCH_PLAN`: warm-up moves 2 / 3 / 3 and end stretches 1 / 2 / 2 for 30 / 45 / 60 min, in every workout. `E.hurts()` applies.
 - They rotate over all workouts (`E.stretchRound`, read from the saved sessions, nothing extra is stored): every suitable stretch comes once before one comes again, the warm-up and the end each have their own round, and two workouts in a row never plan the same one when there is enough choice (injuries can leave few). A planned but skipped stretch comes again after the others. Only the first warm-up move is tied to the day (`STRETCH_WARM`); at the end other muscles than last time go first, then the muscles trained most today.
 - Blocks `mobility` (front) and `stretch` (end, or added at any moment with "+ Stretch", `E.addStretch`). `E.isStretch(it)`: they run by seconds, sets have `side: 'L' | 'R'`, and they never count for records, volume, set counts, weekly muscle sets or weight targets. After the left side the right side starts by itself (8 s to turn around).
+
+**Extra plans** (Today → "Something different today?", v48)
+- 4 kinds: stretch & recovery (yoga, recovery, hips & legs, back/neck/shoulders; 10/20/30 min), full body and one muscle (20/30/45), cardio (15/20/30). Places: gym, home with dumbbells, home without (`settings.place`, `settings.extraMin`, both optional).
+- They are saved as normal sessions with a `template` starting with `X_`, which is not in `TEMPLATES` or `STRENGTH`. So the A/B/C order, the training number, the phase and the core ladder's pointer never move. Weights and records do carry over, because progress is per exercise.
+- Optional session fields: `place`, `flow`, `circuit`, `noWarm`. Use `E.noWarm(s)` for "has no warm-up machine", `E.isExtra(s)` for an extra plan.
+- Block `cardio` runs by time and counts as `E.isStretch`: no records, sets, volume or muscle sets.
+- `flow`: after a timed move the next one starts by itself (`flowOn` in `app.js`), with Start now / Skip / Pause.
+- Plans with only stretches don't count for the week goal (`E.weekGoal`), all others do.
+- A plan that has no good version at a place says so (shoulders, biceps and triceps without weights). Don't fill it with poor exercises.
+- `BODY_ONLY` (no weight at all: reps climb, never kg) and `EACH_SIDE` are in `exercises.js`. The yoga poses are `auto: false` in `STRETCHES`: never planned in A/B/C by themselves.
 
 **Focus area** (Settings, default core)
 - The choices are core, biceps, triceps, shoulders, chest, back, legs and glutes.
@@ -204,7 +218,7 @@ Gym Log is a personal gym training app. It is a plain-JavaScript PWA with no bui
    Form used now: bench press 45° upper arms, upright forearms, elbows stop just below the bench line. Leg extension: roller just above the ankle, knee on the pivot, about 90° → almost straight. Lateral raise: about 20° in front of the body, soft elbows, stop at shoulder height. Goblet squat: thighs parallel, knees over toes, heels down.
    Machine helpers in `figure.js`: `rack` (weight stack), `station` (cable), `ropeEnds`, `grips`, `seat`, `backPad`. `stationAt` puts a cable station anywhere, `dHandles`, `bar` and `lever` are more handles. `onBall()` in `kit.js` puts a foot on its ball. `front`, `side` and `back` turn that view past a machine that stands in front of the figure. An optional fifth `cam` value moves the view forward (z).
 Oktay's rules for the figure: no red muscle highlight on it, always proper loose shorts, nothing suggestive from any angle.
-He approved the design on 24 Dec 2026 (goblet squat). Keep it for every new movement. All exercises are in 3D (78 since round 26, 102 since round 30, 103 with the pull-up).
+He approved the design on 24 Dec 2026 (goblet squat). Keep it for every new movement. All exercises are in 3D (78 since round 26, 102 since round 30, 103 with the pull-up, 134 with the home and yoga moves of v48).
 `arm.fingers` turns the hand apart from the forearm (flat hands on the mat), `leg.in` brings a bent knee across the body.
 
 ## Adding text

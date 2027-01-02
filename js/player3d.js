@@ -20,6 +20,9 @@ export const HAS_3D = new Set([
   'arm_circles', 'open_book', 'leg_swings', 'squat_bw', 'lunge_twist', 'cat_cow', 'chest_wall', 'shoulder_cross', 'triceps_overhead', 'side_stretch',
   'quad_stand', 'calf_wall', 'hip_flexor_kneel', 'knee_to_chest', 'hamstring_lying', 'figure_four', 'lying_twist', 'childs_pose', 'sphinx', 'down_dog',
   'treadmill', 'bike', 'recumbent_bike', 'rower', 'cross_trainer', 'stair_climber',
+  'push_up', 'incline_push_up', 'db_floor_press', 'db_row', 'superman', 'bird_dog', 'glute_bridge', 'clamshell', 'reverse_lunge', 'tempo_squat', 'calf_raise', 'db_curl', 'db_triceps_lying',
+  'jumping_jack', 'step_jack', 'high_knees', 'skater', 'shadow_box', 'mountain_climber',
+  'warrior_2', 'triangle', 'chair_pose', 'tree_pose', 'forward_fold', 'seated_fold', 'butterfly', 'seated_twist', 'thread_needle', 'legs_up_wall', 'savasana', 'neck_side',
 ]);
 let broken = false; // WebGL doesn't work on this device
 export const use3d = (id) => !broken && HAS_3D.has(id);

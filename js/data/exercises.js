@@ -1,7 +1,9 @@
 // Exercise library.
 // Safety tags: wrist / shoulder load, 0 = none, 1 = low, 2 = medium (shown with a tip).
-// Anything rated 3 (high) is intentionally NOT in this library (push-ups, dips, palm planks,
+// Anything rated 3 (high) is intentionally NOT in this library (dips, palm planks,
 // straight-bar curls, behind-the-neck work, upright rows, overhead triceps extensions...).
+// Exception since the extra plans (home workouts): push-ups, bird dog and mountain climbers. They rest on the hands, are never planned
+// in the A/B/C rotation, and drop out as soon as the wrist is marked as sensitive in Settings (LOAD in joints.js).
 // Muscle ids match js/musclemap.js.
 
 const E = (id, name, equip, group, pm, sm, wrist, shoulder, inc, tips, unit = 'reps') =>
@@ -25,6 +27,14 @@ export const EXERCISES = [
     ['Pulleys at shoulder height or higher.', 'Hug a big tree: arms slightly bent.', 'Don\'t let hands go behind your body line.']),
   E('low_cable_fly', 'Low-to-High Cable Fly', 'Cable station', 'Chest', ['chest'], ['front_delt'], 0, 1, 2.5,
     ['Pulleys at the bottom.', 'Bring hands up and together to chin height.', 'Targets the upper chest.']),
+
+  // for the extra plans (at home and in the gym)
+  E('push_up', 'Push-Up', 'Body weight', 'Chest', ['chest'], ['triceps', 'front_delt', 'abs'], 2, 1, 0,
+    ['One straight line from head to heels.', 'Elbows about 45° from your body.', 'Wrists sore? Hold on to dumbbells or a bar, or take the floor press.']),
+  E('incline_push_up', 'Incline Push-Up', 'Body weight + support', 'Chest', ['chest'], ['triceps', 'front_delt', 'abs'], 2, 1, 0,
+    ['Hands on a sturdy bench, sofa edge or table that cannot slide.', 'Easier than on the floor: the higher the hands, the lighter it gets.']),
+  E('db_floor_press', 'Dumbbell Floor Press', 'Dumbbells', 'Chest', ['chest'], ['triceps', 'front_delt'], 1, 1, 2,
+    ['On your back on the floor, knees bent.', 'Lower until the upper arms touch the floor lightly, then press.']),
 
   // ───────── BACK ─────────
   E('lat_pulldown_vbar', 'Lat Pulldown (close / V-bar grip)', 'Cable / lat machine', 'Back', ['lats'], ['biceps', 'upper_back', 'rear_delt'], 1, 1, 5,
@@ -55,6 +65,12 @@ export const EXERCISES = [
     ['Face the pad, neutral handles.', 'Open arms wide with slight elbow bend.', 'Light weight, slow tempo.']),
   E('back_extension', 'Back Extension (45° bench)', 'Hyperextension bench', 'Back', ['lower_back', 'glutes'], ['hamstrings'], 0, 0, 2,
     ['Arms crossed over the chest (no wrist load).', 'Lower until you feel the hamstrings, rise to a straight body line, not further.', 'Add a plate held to the chest later.']),
+
+  // for the extra plans (at home and in the gym)
+  E('db_row', 'One-Arm Dumbbell Row', 'Dumbbell', 'Back', ['lats', 'upper_back'], ['biceps', 'rear_delt'], 1, 0, 2,
+    ['One hand on a bench or chair, back flat.', 'Pull the elbow towards your hip, lower slowly.']),
+  E('superman', 'Superman', 'Mat', 'Back', ['lower_back'], ['glutes', 'upper_back'], 0, 1, 0,
+    ['Face down, lift arms, chest and legs only a little.', 'Look at the floor, hold for a second.']),
 
   // ───────── LEGS ─────────
   E('leg_press', 'Leg Press', 'Machine', 'Legs', ['quads', 'glutes'], ['hamstrings', 'adductors'], 0, 0, 5,
@@ -91,6 +107,18 @@ export const EXERCISES = [
     ['Pad on lower thighs.', 'Slow and full range.']),
   E('leg_press_calf', 'Calf Press on Leg Press', 'Machine', 'Legs', ['calves'], [], 0, 0, 5,
     ['Balls of feet at the bottom edge of the platform.', 'Keep knees soft but fixed.']),
+
+  // for the extra plans (at home and in the gym)
+  E('glute_bridge', 'Glute Bridge', 'Mat', 'Legs', ['glutes'], ['hamstrings'], 0, 0, 0,
+    ['Push through your heels until shoulders, hips and knees make one line.', 'Squeeze for a second, lower slowly.']),
+  E('clamshell', 'Clamshell', 'Mat', 'Legs', ['abductors'], ['glutes'], 0, 0, 0,
+    ['On your side, feet together, lift only the top knee.', 'Hips stay stacked.']),
+  E('reverse_lunge', 'Reverse Lunge (body weight)', 'Body weight', 'Legs', ['quads', 'glutes'], ['hamstrings', 'adductors'], 0, 0, 0,
+    ['Step back and go straight down.', 'Push back up through the front foot. Hold on to something if you wobble.']),
+  E('tempo_squat', 'Slow Squat (3 seconds down)', 'Body weight', 'Legs', ['quads', 'glutes'], ['hamstrings'], 0, 0, 0,
+    ['Count 3 seconds down and 1 second at the bottom.', 'Knees in line with your toes, heels down.']),
+  E('calf_raise', 'Calf Raise (body weight)', 'Body weight + support', 'Legs', ['calves'], [], 0, 0, 0,
+    ['Hold on to a wall or chair for balance.', 'Up high, hold for a second, lower slowly.']),
 
   // ───────── SHOULDERS ─────────
   E('shoulder_press_machine', 'Shoulder Press Machine (neutral grip)', 'Machine', 'Shoulders', ['front_delt', 'side_delt'], ['triceps'], 1, 2, 5,
@@ -131,6 +159,12 @@ export const EXERCISES = [
     ['Support yourself with the forearm or a fist on the bench, not the palm.', 'Upper arm parallel to the floor.']),
   E('single_arm_pushdown', 'Single-Arm Cable Pushdown', 'Cable station', 'Arms', ['triceps'], [], 1, 0, 1,
     ['D-handle, palm facing in or down.', 'Finish with the arm straight beside your hip.']),
+
+  // for the extra plans (at home and in the gym)
+  E('db_curl', 'Dumbbell Curl (palms up)', 'Dumbbells', 'Arms', ['biceps'], ['forearms'], 1, 0, 1,
+    ['Elbows stay beside your ribs.', 'Lower for about 3 seconds.']),
+  E('db_triceps_lying', 'Lying Dumbbell Triceps Extension', 'Dumbbells', 'Arms', ['triceps'], [], 1, 1, 1,
+    ['On your back, upper arms up, palms facing each other.', 'Only the elbows bend.']),
 
   // ───────── CORE (used by the Core Ladder) ─────────
   E('dead_bug', 'Dead Bug', 'Mat', 'Core', ['abs'], ['obliques'], 0, 0, 0,
@@ -176,6 +210,10 @@ export const EXERCISES = [
   E('db_side_bend', 'Dumbbell Side Bend', 'Dumbbell', 'Core', ['obliques'], [], 1, 0, 2,
     ['One dumbbell at your side, neutral wrist.', 'Bend sideways only, no twisting or leaning forward.', 'Light weight, full control.']),
 
+  // for the extra plans (at home and in the gym)
+  E('bird_dog', 'Bird Dog', 'Mat', 'Core', ['abs', 'lower_back'], ['glutes', 'obliques'], 2, 1, 0,
+    ['On hands and knees, reach long with the opposite arm and leg.', 'Hips stay level, move slowly.']),
+
   // ───────── STRETCH & MOBILITY (body weight) ─────────
   // Done by time, no weight. Which ones are held or moving, and how long, is in STRETCHES (program.js).
   E('arm_circles', 'Arm Circles', 'Body weight', 'Stretch', ['front_delt', 'side_delt', 'rear_delt'], ['upper_back'], 0, 1, 0,
@@ -219,6 +257,32 @@ export const EXERCISES = [
   E('down_dog', 'Downward-Facing Dog', 'Mat', 'Stretch', ['hamstrings', 'calves'], ['lats', 'front_delt'], 2, 2, 0,
     ['From hands and knees, lift your hips up and back.', 'Long back first: bent knees and lifted heels are fine.', 'Puts weight on the wrists. Sore wrist? Take the lying hamstring stretch.'], 'sec'),
 
+  // yoga poses and calm stretches for the extra plans
+  E('warrior_2', 'Warrior II', 'Mat', 'Stretch', ['adductors', 'quads'], ['glutes', 'side_delt'], 0, 1, 0,
+    ['Front knee above the ankle, in line with the foot.', 'Trunk upright between the legs, arms at shoulder height.'], 'sec'),
+  E('triangle', 'Triangle Pose', 'Mat', 'Stretch', ['hamstrings', 'obliques'], ['adductors'], 0, 1, 0,
+    ['Bend from the hips and keep both sides long.', 'Hand on the shin or a block, never on the knee.'], 'sec'),
+  E('chair_pose', 'Chair Pose', 'Mat', 'Stretch', ['quads', 'glutes'], ['upper_back', 'calves'], 0, 1, 0,
+    ['Sit back as if onto a chair, weight in the heels.', 'Arms up beside the ears or straight ahead.'], 'sec'),
+  E('tree_pose', 'Tree Pose', 'Body weight', 'Stretch', ['glutes', 'adductors'], ['calves', 'abs'], 0, 0, 0,
+    ['Foot on the inside of the calf or the thigh, never on the knee.', 'Look at one fixed point. A wall close by helps.'], 'sec'),
+  E('forward_fold', 'Standing Forward Fold', 'Body weight', 'Stretch', ['hamstrings'], ['lower_back', 'calves'], 0, 0, 0,
+    ['Fold from the hips with soft knees.', 'Let the head hang, come up slowly.'], 'sec'),
+  E('seated_fold', 'Seated Forward Fold', 'Mat', 'Stretch', ['hamstrings'], ['lower_back', 'calves'], 0, 0, 0,
+    ['Long back, fold from the hips.', 'Bend the knees a little if you like.'], 'sec'),
+  E('butterfly', 'Butterfly Stretch', 'Mat', 'Stretch', ['adductors'], [], 0, 0, 0,
+    ['Soles together, sit tall.', 'The knees sink by their own weight.'], 'sec'),
+  E('seated_twist', 'Seated Twist', 'Mat', 'Stretch', ['obliques', 'lower_back'], ['glutes', 'upper_back'], 1, 0, 0,
+    ['Grow tall first, then turn from the ribs.', 'No pulling with the arm.'], 'sec'),
+  E('thread_needle', 'Thread the Needle', 'Mat', 'Stretch', ['upper_back', 'rear_delt'], ['obliques'], 1, 1, 0,
+    ['From hands and knees, slide one arm through under the other.', 'Shoulder and side of the head rest on the mat, hips stay above the knees.'], 'sec'),
+  E('legs_up_wall', 'Legs Up the Wall', 'Mat + wall', 'Stretch', ['hamstrings'], ['calves'], 0, 0, 0,
+    ['Hips close to the wall, legs up, arms relaxed.', 'Breathe slowly. Roll to the side to get up.'], 'sec'),
+  E('savasana', 'Final Rest (Savasana)', 'Mat', 'Stretch', ['lower_back'], [], 0, 0, 0,
+    ['On your back, legs and arms a little apart, palms up.', 'Do nothing but breathe. A pillow under the knees helps.'], 'sec'),
+  E('neck_side', 'Side Neck Stretch', 'Body weight', 'Stretch', ['traps'], ['upper_back'], 0, 0, 0,
+    ['Ear towards the shoulder, eyes straight ahead.', 'The other shoulder stays down. Never pull on the head.'], 'sec'),
+
   // ───────── CARDIO (warm-up) ─────────
   E('treadmill', 'Treadmill (walk / incline walk / jog)', 'Treadmill', 'Cardio', ['quads', 'calves'], ['glutes'], 0, 0, 0, ['Easy pace, you can still talk.'], 'min'),
   E('bike', 'Upright Bike', 'Bike', 'Cardio', ['quads'], ['calves', 'glutes'], 0, 0, 0, ['Moderate resistance, 80–90 rpm.'], 'min'),
@@ -226,8 +290,26 @@ export const EXERCISES = [
   E('rower', 'Rowing Machine', 'Rower', 'Cardio', ['upper_back', 'quads'], ['lats', 'biceps'], 1, 0, 0, ['Legs → body → arms. Relaxed hook grip, flat wrists.'], 'min'),
   E('cross_trainer', 'Cross-Trainer / Elliptical', 'Cross-trainer', 'Cardio', ['quads', 'glutes'], ['calves'], 0, 0, 0, ['Light hands on the handles.'], 'min'),
   E('stair_climber', 'Stair Climber', 'Stair machine', 'Cardio', ['glutes', 'quads'], ['calves'], 0, 0, 0, ['Don\'t lean on the rails.'], 'min'),
+
+  // cardio on the spot, by time, for the extra plans
+  E('jumping_jack', 'Jumping Jacks', 'Body weight', 'Cardio', ['calves', 'quads'], ['side_delt', 'abductors'], 0, 1, 0,
+    ['Land softly with bent knees.', 'Too much for the joints? Take the step jacks.'], 'sec'),
+  E('step_jack', 'Step Jacks (no jump)', 'Body weight', 'Cardio', ['quads', 'abductors'], ['side_delt', 'calves'], 0, 1, 0,
+    ['Step out to one side while the arms go up, then change.', 'One foot always stays on the floor.'], 'sec'),
+  E('high_knees', 'High Knees', 'Body weight', 'Cardio', ['quads', 'calves'], ['abs', 'glutes'], 0, 0, 0,
+    ['Stand tall, knees up to hip height.', 'Without the jump it is a fast march: fine too.'], 'sec'),
+  E('skater', 'Skater Jumps', 'Body weight', 'Cardio', ['glutes', 'quads'], ['abductors', 'calves'], 0, 0, 0,
+    ['Jump to the side and land softly on one bent leg.', 'Find your balance before the next jump.'], 'sec'),
+  E('shadow_box', 'Shadow Boxing', 'Body weight', 'Cardio', ['front_delt', 'obliques'], ['triceps', 'calves'], 0, 1, 0,
+    ['Straight punches, left and right, hands back to the chin.', 'Turn your hips and never lock the elbow.'], 'sec'),
+  E('mountain_climber', 'Mountain Climbers', 'Mat', 'Cardio', ['abs', 'quads'], ['front_delt', 'obliques'], 2, 1, 0,
+    ['Hands under the shoulders, body in one line.', 'Bring the knees forward one after the other.'], 'sec'),
 ];
 
+/** Only your own body weight, no weight field: the goal is one rep more, never more kg. */
+export const BODY_ONLY = new Set(['push_up', 'incline_push_up', 'superman', 'glute_bridge', 'clamshell', 'reverse_lunge', 'tempo_squat', 'calf_raise']);
+/** Counted for each side. */
+export const EACH_SIDE = new Set(['db_row', 'clamshell', 'reverse_lunge']);
 /** Done with your own body weight; the weight field is only for extra weight on a belt. */
 export const BODYWEIGHT = new Set(['pull_up']);
 

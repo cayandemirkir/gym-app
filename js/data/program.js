@@ -272,6 +272,7 @@ export const CORE_EXTRAS = [
   { ex: 'db_side_bend', sets: 2, target: 12, unit: 'reps', side: true },
   { ex: 'pallof_press', sets: 2, target: 10, unit: 'reps', side: true },
   { ex: 'cable_crunch', sets: 3, target: 12, unit: 'reps' },
+  { ex: 'bird_dog', sets: 2, target: 8, unit: 'reps', side: true },
 ];
 
 // A core-only workout (started from the Core tab). Not part of the A → B → C rotation.
@@ -303,6 +304,19 @@ export const STRETCHES = {
   childs_pose: { kind: 'hold', sec: 40 },
   sphinx: { kind: 'hold', sec: 30 },
   down_dog: { kind: 'hold', sec: 30, auto: false },
+  // for the extra stretch plans (js/data/extras.js); in a normal workout only when you pick them yourself
+  warrior_2: { kind: 'hold', sec: 30, side: true, auto: false },
+  triangle: { kind: 'hold', sec: 30, side: true, auto: false },
+  chair_pose: { kind: 'hold', sec: 30, auto: false },
+  tree_pose: { kind: 'hold', sec: 30, side: true, auto: false },
+  forward_fold: { kind: 'hold', sec: 30, auto: false },
+  seated_fold: { kind: 'hold', sec: 30, auto: false },
+  butterfly: { kind: 'hold', sec: 30, auto: false },
+  seated_twist: { kind: 'hold', sec: 30, side: true, auto: false },
+  thread_needle: { kind: 'hold', sec: 30, side: true, auto: false },
+  legs_up_wall: { kind: 'hold', sec: 120, auto: false },
+  savasana: { kind: 'hold', sec: 60, auto: false },
+  neck_side: { kind: 'hold', sec: 20, side: true, auto: false },
 };
 /** How many the app plans: warm-up and end, by the length of the workout. */
 export const STRETCH_PLAN = { 30: { warm: 2, end: 1 }, 45: { warm: 3, end: 2 }, 60: { warm: 3, end: 2 } };

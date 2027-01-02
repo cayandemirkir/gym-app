@@ -1,8 +1,10 @@
 import { db } from './db.js';
-import { EX, EXERCISES, GROUPS, BODYWEIGHT } from './data/exercises.js';
+import { EX, EXERCISES, GROUPS, BODYWEIGHT, BODY_ONLY } from './data/exercises.js';
 import { TEMPLATES, ROTATION, CORE_SKILLS, CORE_ORDER, CORE_EXTRAS, SHOULDER_PREP, WARMUP_MACHINES, STRETCHES, FOCUS_AREAS, DURATIONS } from './data/program.js';
 import * as E from './engine.js';
 import { AREAS } from './data/joints.js';
+import { flowNext, flowGap } from './extras.js';
+import { extrasTab, allTimed, movesDone, timedCount, kindName, isSteady, planName, planKind } from './extrasview.js';
 import { GUIDE } from './data/guide.js';
 import * as BP from './bodyplan.js';
 import * as B from './body.js';
@@ -42,7 +44,7 @@ function timeKcal(s) {
 const exName = (id) => (EX[id] ? EX[id].name : id);
 // With a focus area other than core, "Legs + Core" reads "Legs + Biceps" (the core slots become that area).
 const tplName = (key) => {
-  const n = TEMPLATES[key]?.name || key;
+  const n = TEMPLATES[key]?.name || planName(key) || key;
   if (ROTATION.includes(key) && / \+ Core$/.test(n) && E.focusOf(state) !== 'core') return `${t(n.replace(/ \+ Core$/, ''))} + ${t(FOCUS_AREAS[E.focusOf(state)].name)}`;
   return t(n);
 };
@@ -207,6 +209,7 @@ function renderToday() {
   ${plan.length > 1 ? `<h3 class="sec-h">${t('Or pick another workout')}</h3>
   <div class="tpl-cards">${plan.map(k => { const pv = k === next ? preview : E.buildSession(k, state);
     return `<button class="tpl-card ${kindOf(k)} ${k === next ? 'on' : ''}" data-action="pick" data-v="${k}">${tplMap(pv)}<b>${tplName(k)}</b><small>${k === auto ? t('up next') : '&nbsp;'}</small></button>`; }).join('')}</div>` : ''}
+  ${plans.todayCards()}
   <section class="card stats">
     <div><b>${wk.done}<small>/${wk.goal}</small></b><span>${t('this week')}</span></div>
     <div><b>🔥 ${wk.streak}</b><span>${t('week streak')}</span></div>
@@ -249,7 +252,7 @@ function nextOpen(s, from) {
 }
 /** What the screen shows now: { warm } or { it, i, set, picked }. i = the set you picked, else the first open one. */
 function focusNow(s) {
-  if (view.openUid !== 'warmup' && !s.items.some(i => i.uid === view.openUid)) view.openUid = s.warmup?.done || E.isCoreOnly(s) ? (s.items.find(i => !isDone(i)) || s.items[0])?.uid : 'warmup';
+  if (view.openUid !== 'warmup' && !s.items.some(i => i.uid === view.openUid)) view.openUid = s.warmup?.done || E.noWarm(s) ? (s.items.find(i => !isDone(i)) || s.items[0])?.uid : 'warmup';
   if (view.openUid === 'warmup') return { warm: s.warmup };
   const it = s.items.find(i => i.uid === view.openUid);
   if (view.sel && (view.sel.uid !== it.uid || !it.sets[view.sel.i])) view.sel = null;
@@ -262,13 +265,15 @@ function swapAt(s, idx, exId) { const old = s.items[idx]; const it = s.items[idx
 /** Index of the light set that comes now, or -1. Once you start the real sets they are over. */
 const warmIdx = (it) => (it.warm && !it.sets.some(x => x.done) ? it.warm.findIndex(x => !x.done) : -1);
 const shortName = (id) => exName(id).split(' (')[0];
-const blockName = (b) => ({ main: t('Main block'), core: t('Core'), extra: focusName(), finisher: t('Finisher'), mobility: t('Warm-up moves'), stretch: t('Stretch') }[b]);
+const blockName = (b) => ({ main: t('Main block'), core: t('Core'), extra: focusName(), finisher: t('Finisher'), mobility: t('Warm-up moves'), stretch: t('Stretch'), cardio: t('Cardio') }[b]);
+/** The machine at the start: the warm-up, or the whole workout in steady cardio. */
+const warmName = (s) => (isSteady(s) ? t('Cardio') : t('Warm-up'));
 const sideName = (x) => (x.side === 'L' ? t('Left') : t('Right'));
-const hasWeight = (it) => !E.isStretch(it) && it.block !== 'core' || EX[it.exId].inc > 0;
+const hasWeight = (it) => !BODY_ONLY.has(it.exId) && !E.isStretch(it) && it.block !== 'core' || EX[it.exId].inc > 0;
 const setText = (it, x) => `${+x.w ? `${+x.w} kg × ` : ''}${x.r}${unitS(it)}`;
 const chipText = (it, x) => `${+x.w ? `${+x.w} × ` : ''}${x.r}${unitS(it)}`; // the kg is written right below
-const targetText = (it) => E.isStretch(it) ? `${it.target.r} ${t('sec')}${sideTxt(it)}` : `${it.sets.length} × ${it.block === 'core' ? it.target.r + unitS(it) + sideTxt(it) : (it.reps || []).join('–')}`;
-const steps = (s) => [...(E.isCoreOnly(s) ? [] : ['warmup']), ...s.items.map(i => i.uid)];
+const targetText = (it) => it.block === 'cardio' ? `${it.sets.length} × ${it.target.r} ${t('sec')}` : E.isStretch(it) ? `${it.target.r} ${t('sec')}${sideTxt(it)}` : `${it.sets.length} × ${it.block === 'core' ? it.target.r + unitS(it) + sideTxt(it) : (it.reps || []).join('–') + sideTxt(it)}`;
+const steps = (s) => [...(E.noWarm(s) ? [] : ['warmup']), ...s.items.map(i => i.uid)];
 
 function sessionParts(s) {
   const now = focusNow(s); const { it, i, set, warm } = now;
@@ -279,11 +284,11 @@ function sessionParts(s) {
   const all = steps(s); const at = all.indexOf(view.openUid);
   const arrow = (d) => `<button class="fx-arrow" data-action="go" data-v="${all[at + d] || ''}" ${all[at + d] ? '' : 'disabled'} aria-label="${d < 0 ? t('Previous exercise') : t('Next exercise')}">${d < 0 ? '‹' : '›'}</button>`;
   const title = (name, sub) => `<div class="fx-title">${arrow(-1)}<div><h1>${name}</h1><div class="sub"><i class="b-dot b-${it ? it.block : 'warm'}"></i>${sub}</div></div>${arrow(1)}</div>`;
-  const top = `<header class="fx-top"><div><b>${tplName(s.template)}</b><span>${t('{a}/{b} sets', { a: doneN, b: total })}</span></div>
+  const top = `<header class="fx-top"><div><b>${tplName(s.template)}</b><span>${total ? t('{a}/{b} sets', { a: doneN, b: total }) : timedCount(s)}</span></div>
     <button class="btn ghost sm" data-action="open-plan">${t('Exercises')}</button><button class="btn ghost sm" data-action="open-more" aria-label="${t('More options')}">⋯</button></header>
     <div class="fx-segs">${all.map(id => { const x = s.items.find(y => y.uid === id); const n = x ? x.sets.filter(y => y.done).length / (x.sets.length || 1) : +!!s.warmup.done;
       return `<i class="b-${x ? x.block : 'warm'} ${id === view.openUid ? 'on' : ''}"><u style="width:${n * 100}%"></u></i>`; }).join('')}</div>`;
-  if (warm) return { top, ex: title(t('Warm-up'), exName(warm.exId).split(' (')[0]) + `<div class="fx-warm-img">${anim(warm.exId, 'large')}</div>`, work: warmBody(s), info: '', note: '', noteKey: '', dock: warmDock(s, all[at + 1]) };
+  if (warm) return { top, ex: title(warmName(s), exName(warm.exId).split(' (')[0]) + `<div class="fx-warm-img">${anim(warm.exId, 'large')}</div>`, work: warmBody(s), info: '', note: '', noteKey: '', dock: warmDock(s, all[at + 1]) };
 
   const wi = now.picked ? -1 : warmIdx(it); const mate = E.mateOf(s, it);
   const warmChips = (it.sets.some(x => x.done) ? [] : it.warm || []).map((x, k) => (x.done || warmIdx(it) >= 0 ? `<button class="${x.done ? 'done' : ''} ${k === wi ? 'on' : ''}" data-action="warmset" data-uid="${it.uid}" data-i="${k}"><small>${t('Light')}</small>${x.done ? '✓ ' : ''}${x.w} × ${x.r}</button>` : '')).join('');
@@ -304,7 +309,7 @@ function sessionParts(s) {
     work = `<div class="fx-steps">${hasWeight(it) ? step('w', BODYWEIGHT.has(it.exId) ? t('extra kg') : 'kg', set.w) : ''}${step('r', it.unit === 'sec' ? t('sec') : t('reps'), set.r)}</div>`;
     const tick = (cls, label) => `<button class="btn ${cls}" data-action="set-done" data-uid="${it.uid}" data-i="${i}">${label}</button>`;
     if (set.done) dock = tick('ghost', t('Undo set')) + `<button class="btn big" data-action="pick-end">${t('OK')}</button>`;
-    else if (it.unit === 'sec' && i === it.sets.findIndex(x => !x.done)) dock = tick('ghost', t('No timer ✓')) + `<button class="btn big" data-action="hold-start" data-uid="${it.uid}">▶ ${t('Start')}</button>`;
+    else if (it.unit === 'sec' && i === it.sets.findIndex(x => !x.done)) dock = tick('ghost', t('No timer ✓')) + `<button class="btn big" data-action="hold-start" data-uid="${it.uid}">▶ ${s.flow && s.items.some(x => x.sets.some(y => y.done)) ? t('Carry on') : t('Start')}</button>`;
     else dock = tick('big', `✓ ${t('Finish set {n}', { n: i + 1 })}`);
   } else {
     const nx = nextOpen(s, it);
@@ -349,13 +354,13 @@ function syncChips(it) {
 function planSheet(s) {
   let block = null; const end = s.items.findLastIndex(i => !E.isStretch(i));
   const inline = (it) => it.block === 'stretch' && s.items.indexOf(it) < end; // a stretch you added in the middle
-  const row = (id, exId, sub, ok) => `<div class="card row link ${view.openUid === id ? 'cur' : ''}" data-action="go" data-v="${id}">${anim(exId, 'thumb')}<div class="ex-title"><div class="ex-name">${id === 'warmup' ? t('Warm-up') : exName(exId)}</div><div class="ex-sub">${sub}</div></div><span class="check ${ok ? 'on' : ''}">✓</span></div>`;
+  const row = (id, exId, sub, ok) => `<div class="card row link ${view.openUid === id ? 'cur' : ''}" data-action="go" data-v="${id}">${anim(exId, 'thumb')}<div class="ex-title"><div class="ex-name">${id === 'warmup' ? warmName(s) : exName(exId)}</div><div class="ex-sub">${sub}</div></div><span class="check ${ok ? 'on' : ''}">✓</span></div>`;
   return `<h2>${t('Exercises')}</h2>
-    ${E.isCoreOnly(s) ? '' : row('warmup', s.warmup.exId, exName(s.warmup.exId).split(' (')[0], s.warmup.done)}
+    ${E.noWarm(s) ? '' : row('warmup', s.warmup.exId, exName(s.warmup.exId).split(' (')[0], s.warmup.done)}
     ${s.items.map(it => { const paired = it.ss && s.items[s.items.indexOf(it) - 1]?.ss === it.ss; const h = paired || it.block === block || inline(it) ? '' : `<h3 class="block-h"><i class="b-dot b-${it.block}"></i>${blockName(it.block)}</h3>`; if (!paired && !inline(it)) block = it.block;
       return h + row(it.uid, it.exId, `${it.ss ? `<b class="ss">⇄ ${t('Superset')}</b> · ` : ''}${inline(it) ? t('Stretch') + ' · ' : ''}${targetText(it)}${it.block !== 'core' && +it.target.w ? ` · ${it.target.w} kg` : ''} · ${it.sets.filter(x => x.done).length}/${it.sets.length}`, isDone(it)); }).join('')}
-    <div class="add-row"><button class="btn ghost add-core" data-action="add-main">${t('+ Main exercise')}</button>
-    <button class="btn ghost add-core" data-action="add-core">${t('+ {x} exercise', { x: focusName().toLowerCase() === 'core' ? 'Core' : focusName() })}</button>
+    <div class="add-row">${allTimed(s) ? '' : `<button class="btn ghost add-core" data-action="add-main">${t('+ Main exercise')}</button>
+    <button class="btn ghost add-core" data-action="add-core">${t('+ {x} exercise', { x: focusName().toLowerCase() === 'core' ? 'Core' : focusName() })}</button>`}
     ${E.isCoreOnly(s) ? '' : `<button class="btn ghost add-core wide" data-action="add-stretch">${t('+ Stretch')}</button>`}</div>
     <div class="finish-wrap"><button class="btn big" data-action="finish">${t('Finish workout')}</button></div>`;
 }
@@ -382,7 +387,7 @@ function moreSheet(s) {
 
 /** Warm-up: free run (start / stop) or a timed run that ends with a sound. Then distance → speed and calories. */
 function warmBody(s) {
-  const w = s.warmup; const tpl = TEMPLATES[s.template];
+  const w = s.warmup; const tpl = TEMPLATES[s.template] || {};
   const running = w.startAt && !w.endAt;
   const finished = w.startAt && w.endAt;
   const mode = w.mode || 'free';
@@ -395,7 +400,7 @@ function warmBody(s) {
   } else if (finished) {
     // after the run: only the distance (and incline on the treadmill) → speed and calories
     // after the run: time, distance (and incline on the treadmill) can all be changed → speed and calories follow
-    body = `<div class="wdone"><span>✓ ${t('Warm-up logged')}</span><button class="btn ghost sm" data-action="warm-start">↺ ${t('Again')}</button></div>
+    body = `<div class="wdone"><span>✓ ${isSteady(s) ? t('Saved') : t('Warm-up logged')}</span><button class="btn ghost sm" data-action="warm-start">↺ ${t('Again')}</button></div>
       ${warmFields(w, 'warm')}
       <div class="wstats" id="warm-stats">${warmStatsHtml(E.warmupStats(w, state.settings.profile))}</div>`;
   } else {
@@ -433,7 +438,7 @@ function warmDock(s, next) {
   const w = s.warmup;
   if (w.startAt && !w.endAt) return `<button class="btn big" data-action="warm-stop">■ ${t('Stop')}</button>`;
   if (w.done) return `<button class="btn ghost" data-action="warm-done">${t('Undo')}</button><button class="btn big" data-action="go" data-v="${next}">${t('Next exercise')} ›</button>`;
-  const ok = (cls) => `<button class="btn ${cls}" data-action="warm-done">${t('Warm-up done ✓')}</button>`;
+  const ok = (cls) => `<button class="btn ${cls}" data-action="warm-done">${isSteady(s) ? t('Done') + ' ✓' : t('Warm-up done ✓')}</button>`;
   return w.endAt ? ok('big') : ok('ghost') + `<button class="btn big" data-action="warm-start">▶ ${t('Start')}</button>`;
 }
 function warmStatsHtml(st) {
@@ -470,17 +475,19 @@ const RING = 2 * Math.PI * 88;
 function holdOverlay() {
   if (!hold.uid) return '';
   const it = findItem(hold.uid); if (!it) return '';
-  const setN = it.sets.findIndex(x => !x.done) + 1; const side = it.sets[setN - 1]?.side; const str = E.isStretch(it);
-  const head = `<div class="hold-ex">${exName(it.exId)}<span>${str ? (side ? sideName({ side }) : '') : t('Set {n}', { n: setN }) + sideTxt(it)}</span></div>${str ? `<div class="hold-pic ${side === 'R' ? 'flip' : ''}">${anim(it.exId, 'thumb')}</div>` : ''}`;
+  const setN = it.sets.findIndex(x => !x.done) + 1; const side = it.sets[setN - 1]?.side; const str = E.isStretch(it); const a = view.coreDraft ? null : E.active(state);
+  const round = it.block === 'cardio' ? t('Round {a} of {b}', { a: setN, b: it.sets.length }) : '';
+  const head = `<div class="hold-ex">${exName(it.exId)}<span>${round || (str ? (side ? sideName({ side }) : '') : t('Set {n}', { n: setN }) + sideTxt(it))}</span></div>${str ? `<div class="hold-pic ${side === 'R' ? 'flip' : ''}">${anim(it.exId, 'thumb')}</div>` : ''}`;
   if (hold.phase === 'count') {
-    return `<div class="hold-ov">${head}<div class="hold-n" id="hold-n">${Math.max(1, Math.ceil((hold.countEnd - Date.now()) / 1000))}</div><div class="muted">${hold.change ? t('Now the other side') : t('Get ready')}</div>
-      <button class="btn ghost" data-action="hold-cancel">${t('Cancel')}</button></div>`;
+    return `<div class="hold-ov">${head}<div class="hold-n" id="hold-n">${Math.max(1, Math.ceil((hold.countEnd - Date.now()) / 1000))}</div><div class="muted">${hold.change ? t('Now the other side') : hold.easy ? t('Easy pace, next round soon') : hold.next ? t('Comes next') : t('Get ready')}</div>
+      ${hold.next ? `<div class="actions stack"><button class="btn" data-action="hold-now">${t('Start now')}</button><div class="two"><button class="btn ghost" data-action="hold-skip">${t('Skip this move')}</button><button class="btn ghost" data-action="hold-cancel">${t('Pause')}</button></div></div>`
+      : `<button class="btn ghost" data-action="hold-cancel">${t('Cancel')}</button>`}</div>`;
   }
   const left = (hold.endAt - Date.now()) / 1000;
   return `<div class="hold-ov">${head}
     <div class="ring"><svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="88" class="track"/><circle cx="100" cy="100" r="88" class="bar" id="hold-ring"
       stroke-dasharray="${RING}" stroke-dashoffset="${RING * (1 - Math.max(0, left) / hold.secs)}"/></svg><b id="hold-t">${mmss(Math.ceil(left))}</b></div>
-    <div class="actions stack"><button class="btn" data-action="hold-stop">${t('Stop & log')}</button><button class="btn ghost" data-action="hold-cancel">${t('Cancel')}</button></div></div>`;
+    <div class="actions stack"><button class="btn" data-action="hold-stop">${a?.flow ? t('Next ›') : t('Stop & log')}</button><button class="btn ghost" data-action="hold-cancel">${a?.flow ? t('Pause') : t('Cancel')}</button></div></div>`;
 }
 
 // On the 3D figure a sideways swipe turns the figure, so there the muscle page opens with a tap.
@@ -500,7 +507,7 @@ function renderSummary() {
   const { sess, events } = view.summary;
   const pages = finishPages(sess, events, state, { exName, tplName, fmtTime, esc });
   // which page is showing is set by syncPages(), so the HTML stays the same and the animations don't start again
-  return `<header class="fin-head"><div><h1>${t('Workout done!')} 🎉</h1><div class="sub">${tplName(sess.template)}</div></div><button class="btn ghost sm" data-action="edit-sess" data-v="${sess.id}">✎ ${t('Edit')}</button></header>
+  return `<header class="fin-head"><div><h1>${t('Workout done!')} 🎉</h1><div class="sub">${tplName(sess.template)}</div></div>${allTimed(sess) ? '' : `<button class="btn ghost sm" data-action="edit-sess" data-v="${sess.id}">✎ ${t('Edit')}</button>`}</header>
   <nav class="fin-tabs">${pages.map((p, i) => `<button data-action="sum-page" data-v="${i}"><span>${p.icon}</span>${p.title}</button>`).join('')}</nav>
   <div class="fin-wrap"><div class="done-pages">${pages.map(p => `<section class="fin-page f-${p.id}" aria-label="${esc(p.title)}">${p.html}</section>`).join('')}</div>
     <button class="fin-more" data-action="sum-next" aria-label="${t('Next page')}">›</button></div>
@@ -608,7 +615,7 @@ const typeCls = (s) => (E.isCoreOnly(s) ? 'tcore' : 't' + kindOf(s.template));
 function sessRow(s, rec) {
   const st = E.sessionStats(s); const n = Object.keys(rec.get(s.id) || {}).length; const d = new Date(s.date); const m = E.sessionMinutes(s);
   return `<button class="h-row ${typeCls(s)}" data-action="sess" data-v="${s.id}"><span class="h-date"><b>${d.getDate()}</b><small>${fmtDate(s.date, { weekday: 'short' })}</small></span>
-    <span class="h-main"><b>${tplName(s.template)}</b><small>${[m != null ? `${m} ${t('min')}` : '', plural(st.sets, '{n} set', '{n} sets')].filter(Boolean).join(' · ')}</small></span>
+    <span class="h-main"><b>${tplName(s.template)}</b><small>${[m != null ? `${m} ${t('min')}` : '', allTimed(s) ? plural(movesDone(s), '{n} move', '{n} moves') : plural(st.sets, '{n} set', '{n} sets')].filter(Boolean).join(' · ')}</small></span>
     ${n ? `<span class="h-rec">🏆 ${n}</span>` : ''}<span class="chev">›</span></button>`;
 }
 function calendar(d, cal) {
@@ -622,7 +629,7 @@ function calendar(d, cal) {
   const kinds = new Map();
   for (let n = 1; n <= days; n++) {
     const k = dayKey(new Date(cal.y, cal.m, n)); const list = byDay[k] || [];
-    for (const s of list) kinds.set(typeCls(s), tplName(s.template));
+    for (const s of list) kinds.set(typeCls(s), E.isExtra(s) ? kindName(s.template) : tplName(s.template));
     const lead1 = list.find(s => !E.isCoreOnly(s)) || list[0];
     cells += `<button class="day ${lead1 ? `has ${typeCls(lead1)}` : ''} ${k === today ? 'today' : ''}" ${lead1 ? `data-action="cal-day" data-v="${k}"` : 'disabled'}><span>${n}</span>${list.length > 1 ? '<i></i>' : ''}</button>`;
   }
@@ -737,17 +744,17 @@ function renderSessionDetail(id) {
     return it.sets.map((x, n) => (x.done ? `<i class="${rec[k] === n ? 'rec' : ''}">${rec[k] === n ? '🏆 ' : ''}${setText(it, x)}</i>` : '')).join('');
   };
   const row = (it, k) => `<button class="h-row h-ex" data-action="ex" data-v="${it.exId}">${anim(it.exId, 'thumb')}<span class="h-main"><b>${exName(it.exId)}</b><span class="h-sets">${sets(it, k)}</span></span><span class="chev">›</span></button>`;
-  let title = { main: t('Main block'), core: t('Core'), extra: focusName(s.items.find(i => i.block === 'extra')?.focus), finisher: t('Finisher'), stretch: t('Stretch') };
+  let title = { main: t('Main block'), core: t('Core'), extra: focusName(s.items.find(i => i.block === 'extra')?.focus), finisher: t('Finisher'), cardio: t('Cardio'), stretch: t('Stretch') };
   if (s.items.some(i => i.block === 'mobility')) title = { mobility: t('Warm-up moves'), ...title };
   const items = Object.keys(title).map(b => { const l = s.items.map((it, k) => (it.block === b ? row(it, k) : '')).join('');
     return l && `<h3 class="block-h">${title[b]}</h3><section class="card h-list">${l}</section>`; }).join('');
   return `<header class="top"><button class="btn ghost sm" data-action="back">‹ ${t('nav:Back')}</button><h1 class="h-title ${typeCls(s)}">${tplName(s.template)}</h1>
     <div class="sub">${fmtDate(s.date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}${s.endedAt ? ` · ${fmtTime(s.startedAt)}–${fmtTime(s.endedAt)}` : ''}</div></header>
-  <section class="card"><div class="b-stats h-stats">${stat(mins, t('minutes'))}${stat(st.sets, t('sets'))}${stat(st.volume ? num(st.volume) : 0, t('kg in total'))}${stat(kcal ? '~' + kcal : 0, 'kcal')}</div>
-    ${E.isCoreOnly(s) ? '' : view.warmEdit === s.id ? `<div class="h-warm"><div class="row"><b>${t('Warm-up')} · ${exName(w.exId).split(' (')[0]}</b><button class="btn sm" data-action="hw-edit" data-v="">${t('Done')}</button></div>
+  <section class="card"><div class="b-stats h-stats">${stat(mins, t('minutes'))}${allTimed(s) ? stat(movesDone(s), t('moves')) : stat(st.sets, t('sets'))}${stat(st.volume ? num(st.volume) : 0, t('kg in total'))}${stat(kcal ? '~' + kcal : 0, 'kcal')}</div>
+    ${E.noWarm(s) ? '' : view.warmEdit === s.id ? `<div class="h-warm"><div class="row"><b>${warmName(s)} · ${exName(w.exId).split(' (')[0]}</b><button class="btn sm" data-action="hw-edit" data-v="">${t('Done')}</button></div>
         ${warmFields(w, 'hw', s.id)}<div class="wstats" id="hw-stats">${warmStatsHtml(ws)}</div></div>`
-      : `<p class="muted small center">${t('Warm-up')}: ${exName(w.exId).split(' (')[0]} · ${w.sec > 0 ? mmss(w.sec) : (w.minutes || 0) + ' ' + t('min')}${w.km ? ` · ${w.km} km` : ''}${ws.kmh ? ` · ${ws.kmh.toFixed(1)} km/h` : ''}${ws.kcal ? ` · ~${ws.kcal} kcal` : ''}${w.done ? ' ✓' : ''} <button class="btn ghost sm" data-action="hw-edit" data-v="${s.id}">✎ ${t('Edit')}</button></p>`}</section>
-  <button class="btn ghost ed-open" data-action="edit-sess" data-v="${s.id}">✎ ${t('Edit weights and reps')}</button>
+      : `<p class="muted small center">${warmName(s)}: ${exName(w.exId).split(' (')[0]} · ${w.sec > 0 ? mmss(w.sec) : (w.minutes || 0) + ' ' + t('min')}${w.km ? ` · ${w.km} km` : ''}${ws.kmh ? ` · ${ws.kmh.toFixed(1)} km/h` : ''}${ws.kcal ? ` · ~${ws.kcal} kcal` : ''}${w.done ? ' ✓' : ''} <button class="btn ghost sm" data-action="hw-edit" data-v="${s.id}">✎ ${t('Edit')}</button></p>`}</section>
+  ${allTimed(s) ? '' : `<button class="btn ghost ed-open" data-action="edit-sess" data-v="${s.id}">✎ ${t('Edit weights and reps')}</button>`}
   ${items}
   <button class="btn danger-ghost h-del" data-action="del-sess" data-v="${s.id}">${t('Delete this session')}</button>`;
 }
@@ -755,6 +762,9 @@ function renderSessionDetail(id) {
 // ───────── ACTIVITIES (js/outdoorview.js) ─────────
 const acts = activityTab({ state, view, esc, num: (n) => num(n), fmtDate, fmtTime, localDay: E.localDay, saveMeta, saveActs, confirmSheet, toast, render,
   saveStrava: async (k, v) => { await db.set(k, v); state[k] = v; }, busy: () => !!E.active(state) });
+
+// ───────── EXTRA PLANS (js/extrasview.js) ─────────
+const plans = extrasTab({ state, view, still, exName, targetText, blockName, saveMeta: () => saveMeta(), begin: (s) => beginSession(s) });
 
 // ───────── BODY ─────────
 const inTime = (h) => (h < 20 ? t('in ~{n} h', { n: Math.max(1, Math.round(h)) }) : Math.round(h / 24) <= 1 ? t('in ~1 day') : t('in ~{n} days', { n: Math.round(h / 24) }));
@@ -1218,7 +1228,7 @@ function renderMore() {
   <p class="muted small center credits">${t('3D figure: MakeHuman (CC0) · three.js (MIT) · Anatomy map: react-body-highlighter (MIT, © 2020 GV79) · Fonts: OFL.')}</p>`;
 }
 /** Kind of workout → colour class (A teal/orange, B legs, C violet). */
-const kindOf = (k) => (TEMPLATES[k]?.kind || k);
+const kindOf = (k) => (TEMPLATES[k]?.kind || planKind(k) || k);
 const areaName = (id) => t(AREAS.find(a => a.id === id)?.name || id);
 /** Settings → Me & health: the areas you marked, and a list to add one. */
 function injuryRows() {
@@ -1321,6 +1331,7 @@ function renderSheet() {
   } else if (sh.type === 'months') { body = monthSheet();
   } else if (sh.type === 'body') { body = bodySheet(sh.d, sh.draft, sh.note);
   } else if (acts.sheets[sh.type]) { body = acts.sheets[sh.type](sh);
+  } else if (plans.sheets[sh.type]) { body = plans.sheets[sh.type](sh);
   } else if (sh.type === 'body-import') { body = importSheet();
   } else if (sh.type === 'superset' && E.active(state)) { body = supersetSheet(E.active(state), sh.uid);
   } else if (sh.type === 'locked') {
@@ -1508,7 +1519,7 @@ function tickHold() {
   if (left <= 0) {
     hold.planned = false; if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
     const name = exName(findItem(hold.uid)?.exId); const secs = hold.secs;
-    logHold(secs); toast(`🔔 ${t('Time! {x} · {s} s logged', { x: name, s: Math.round(secs) })}`); render();
+    const flow = !view.coreDraft && E.active(state)?.flow; logHold(secs); if (!flow) toast(`🔔 ${t('Time! {x} · {s} s logged', { x: name, s: Math.round(secs) })}`); render();
   }
 }
 /** After a finished set: record?, rest timer, and on to the next exercise after the last set. */
@@ -1536,9 +1547,17 @@ function logHold(secs) {
   const i = it.sets.findIndex(x => !x.done); if (i < 0) return;
   it.sets[i].r = secs; it.sets[i].done = true;
   afterSet(it, i);
+  const s = view.coreDraft ? null : E.active(state); if (s?.flow && E.isStretch(it)) { flowOn(s, it); saveActiveSoon(); return; }
   // the other side of a stretch starts by itself, after a moment to turn around
-  if (E.isStretch(it) && it.sets[i].side && it.sets.some(x => !x.done)) { stopRest(); const st = it.sets.find(x => !x.done); st.r = hold.secs || it.target.r; Object.assign(hold, { uid: it.uid, phase: 'count', change: true, secs: Math.max(5, +st.r), countEnd: Date.now() + CHANGE_SIDE * 1000, shown: 0 }); }
+  if (E.isStretch(it) && it.sets[i].side && it.sets.some(x => !x.done)) { stopRest(); const st = it.sets.find(x => !x.done); st.r = hold.secs || it.target.r; Object.assign(hold, { uid: it.uid, phase: 'count', change: true, next: false, easy: false, secs: Math.max(5, +st.r), countEnd: Date.now() + CHANGE_SIDE * 1000, shown: 0 }); }
   saveActiveSoon();
+}
+/** Guided flow: the next pose or round starts by itself after a short gap. At the end it offers to finish. */
+function flowOn(s, from) {
+  stopRest(); const it = flowNext(s, view.flowSkip || []); hold.next = false;
+  if (!it || !E.isStretch(it)) { if (!s.items.some(i => i.sets.some(x => !x.done))) actions.finish(); return; }
+  const st = it.sets.find(x => !x.done); const side = it === from && !!st.side; view.openUid = it.uid; view.sel = null;
+  Object.assign(hold, { uid: it.uid, phase: 'count', change: side, next: true, easy: it === from && !side && it.block === 'cardio', secs: Math.max(5, +st.r || it.target.r), countEnd: Date.now() + flowGap(from, it) * 1000, shown: 0 });
 }
 let warmPlanned = false;
 function tickWarm() {
@@ -1551,7 +1570,7 @@ function tickWarm() {
     warmPlanned = false;
     finishWarm(w, w.startAt + (w.plan || 8) * 60000);
     if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
-    toast(`🔔 ${t('Warm-up time is up! Enter the distance if you like.')}`); render(); return;
+    toast(`🔔 ${isSteady(a) ? t('Time is up! Enter the distance if you like.') : t('Warm-up time is up! Enter the distance if you like.')}`); render(); return;
   }
   const out = document.getElementById('warm-t'); if (out) out.textContent = mmss(w.mode === 'timed' ? left : el);
 }
@@ -1572,6 +1591,12 @@ function confirmSheet(title, text, yes, fn, danger = false, alt = null, keep = '
 const findItem = (uid) => (view.coreDraft?.item.uid === uid ? view.coreDraft.item : E.active(state)?.items.find(i => i.uid === uid));
 const updateWarmStats = () => { const a = E.active(state); const el = document.getElementById('warm-stats'); if (a && el) el.innerHTML = warmStatsHtml(E.warmupStats(a.warmup, state.settings.profile)); };
 
+/** Saves a new workout and opens it. */
+async function beginSession(sess) {
+  const first = sess.items.find(i => i.block === 'main'); // light sets before the first main lift
+  if (first && hasWeight(first) && state.settings.warmSets !== false) setWarm(first);
+  state.sessions.push(sess); view.openUid = null; view.sel = null; await db.putSession(sess); window.scrollTo(0, 0);
+}
 const actions = {
   tab: (v) => {
     // During a workout you stay in it: other tabs are locked until you finish or discard it.
@@ -1604,10 +1629,7 @@ const actions = {
   slide: (key) => { const el = document.querySelector(`[data-swipe="${key}"]`); if (el) el.scrollTo({ left: view.slide[key] ? 0 : el.scrollWidth, behavior: 'smooth' }); },
   tip: (v) => { view.sheet = { type: 'tip', k: v }; },
   start: async (v) => {
-    const sess = E.buildSession(v, state);
-    const first = sess.items.find(i => i.block === 'main'); // light sets before the first main lift
-    if (first && state.settings.warmSets !== false) setWarm(first);
-    state.sessions.push(sess); view.openUid = null; view.pick = null; await db.putSession(sess);
+    await beginSession(E.buildSession(v, state)); view.pick = null;
     if (state.settings.nextOverride) { state.settings.nextOverride = null; await saveMeta(); }
     window.scrollTo(0, 0);
   },
@@ -1638,8 +1660,8 @@ const actions = {
   'hold-start': (_, el) => {
     const it = findItem(el.dataset.uid); if (!it) return;
     const st = it.sets.find(x => !x.done); if (!st) return;
-    sound.unlock();
-    Object.assign(hold, { uid: it.uid, phase: 'count', change: false, secs: Math.max(5, +st.r || it.target.r || 30), countEnd: Date.now() + 3000, shown: 0 });
+    sound.unlock(); view.flowSkip = [];
+    Object.assign(hold, { uid: it.uid, phase: 'count', change: false, next: false, easy: false, secs: Math.max(5, +st.r || it.target.r || 30), countEnd: Date.now() + 3000, shown: 0 });
     stopRest();
   },
   'hold-stop': () => {
@@ -1648,6 +1670,8 @@ const actions = {
     if (secs >= 3) logHold(Math.min(secs, hold.secs)); else { hold.uid = null; hold.phase = null; }
   },
   'hold-cancel': () => { hold.uid = null; hold.phase = null; },
+  'hold-now': () => { hold.countEnd = Date.now(); tickHold(); },
+  'hold-skip': () => { const s = E.active(state); const it = findItem(hold.uid); hold.uid = null; hold.phase = null; (view.flowSkip ||= []).push(it.uid); flowOn(s, it); },
   'test-gong': () => { sound.unlock(); sound.countdown(3000, endKind(), 'test'); },
   'cal-move': (v) => { const c = view.cal; const d = new Date(c.y, c.m + +v, 1); view.cal = { y: d.getFullYear(), m: d.getMonth() }; view.histAll = false; },
   'cal-pick': () => { view.sheet = { type: 'months' }; },
@@ -1740,7 +1764,8 @@ const actions = {
     const inp = el.closest('.fx-step').querySelector('input'); inp.value = st[el.dataset.f]; syncChips(it);
     saveActiveSoon();
   },
-  'warm-machine': (v) => { const w = E.active(state).warmup; w.exId = v; if (v !== 'treadmill') delete w.incline; saveActiveSoon(); },
+  'warm-machine': (v) => { const w = E.active(state).warmup; const was = w.exId; w.exId = v; if (v !== 'treadmill') delete w.incline;
+    E.active(state).items.forEach(i => { if (i.block === 'cardio' && i.exId === was) i.exId = v; }); saveActiveSoon(); }, // intervals stay on the same machine
   'warm-mode': (v) => { E.active(state).warmup.mode = v; saveActiveSoon(); },
   'warm-plan': (v) => { const w = E.active(state).warmup; w.plan = Math.min(60, Math.max(1, (w.plan || 8) + +v)); saveActiveSoon(); },
   'warm-start': () => {
@@ -1776,7 +1801,7 @@ const actions = {
     confirmSheet(t('Remove set {n}?', { n: last + 1 }), t('You already finished this set: {x}.', { x: setText(it, it.sets[last]) }), t('Remove'), () => drop(last), true);
   },
   'see-plan': () => document.getElementById('today-plan')?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
-  info: (v) => { view.sheet = { type: 'info', id: v }; },
+  info: (v) => { view.sheet = { type: 'info', id: v, back: view.sheet?.type === 'extras' ? view.sheet : null }; }, // closing it goes back to the plan
   swap: (_, el) => { view.sheet = { type: 'swap', uid: el.dataset.uid }; },
   'do-swap': (v) => {
     const a = E.active(state); const idx = a.items.findIndex(i => i.uid === view.sheet.uid);
@@ -1884,10 +1909,11 @@ const actions = {
   }, true),
   'rest-add': () => { rest.endAt += 15000; rest.total = Math.max(rest.total, (rest.endAt - Date.now()) / 1000); rest.planned = false; sound.cancelCountdown('rest'); tickRest(); },
   'rest-skip': () => { rest.endAt = 0; rest.planned = false; sound.cancelCountdown('rest'); document.getElementById('rest')?.classList.add('hidden'); },
-  'close-sheet': () => { view.sheet = null; },
+  'close-sheet': () => { view.sheet = view.sheet?.back || null; },
   'hw-edit': async (v) => { if (!v && view.warmEdit) { const s = state.sessions.find(x => x.id === view.warmEdit); if (s) await db.putSession(s); } view.warmEdit = v || null; },
   'confirm-yes': async () => { if (view.sheet.keep && Date.now() - view.sheet.at < 600) return; const fn = view.sheet.fn; view.sheet = null; await fn(); },
   ...acts.actions,
+  ...plans.actions,
   'confirm-alt': async () => { const fn = view.sheet.alt.fn; view.sheet = null; await fn(); },
 };
 

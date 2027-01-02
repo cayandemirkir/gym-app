@@ -7,6 +7,8 @@ import { UPPER } from './moves-upper.js';
 import { CORE } from './moves-core.js';
 import { CARDIO } from './moves-cardio.js';
 import { STRETCH } from './moves-stretch.js';
+import { HOME } from './moves-home.js';
+import { YOGA } from './moves-yoga.js';
 const L = lerp;
 const KNEE = [.11, .665, .508], SHIN = [-4, 84]; // leg extension: where the knees sit, shin angle at the start and end
 const CURL = [82, -14]; // seated leg curl: shin angle at the start and end
@@ -36,7 +38,7 @@ function legMachine(g, range, front) {
 }
 
 export const MOVES = {
-  ...LEGS, ...UPPER, ...CORE, ...CARDIO, ...STRETCH,
+  ...LEGS, ...UPPER, ...CORE, ...CARDIO, ...STRETCH, ...HOME, ...YOGA,
   goblet_squat: {
     cam: [38, 8, 3.0, .87], tempo: [2, .4, 1.3, .4], phases: ['Lower slowly', 'Stand up'],
     build(g) { const d = dumbbell(1.35); g.add(d); return (f) => { const [a, b] = f.handles; d.position.copy(a.p).add(b.p).multiplyScalar(.5).add(V(0, -.075, 0).applyQuaternion(f.rw.chest)); d.quaternion.copy(f.rw.chest).multiply(new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), Math.PI / 2)); }; },

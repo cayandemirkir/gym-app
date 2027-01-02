@@ -7,6 +7,8 @@ import * as P from './progress.js';
 import { bodyMap } from './musclemap.js';
 import { barChart } from './chart.js';
 import { t, tDyn, locale } from './i18n.js';
+import { PLANS } from './data/extras.js';
+import { allTimed, movesDone, isSteady } from './extrasview.js';
 
 // Things to compare the weight you moved today with (kg), and calories per piece of food.
 const HEAVY = [['a golden retriever', 30, '🐕'], ['a washing machine', 70, '🧺'], ['a motorbike', 200, '🏍️'], ['a grand piano', 400, '🎹'], ['a small car', 1200, '🚗'], ['a hippo', 1500, '🦛'], ['an elephant', 5000, '🐘'], ['a city bus', 12000, '🚌']];
@@ -15,21 +17,23 @@ const FOODS = [['a banana', 105, '🍌'], ['a slice of pizza', 285, '🍕'], ['a
 const ROAD = [[5, 'an elephant', '🐘'], [12, 'a city bus', '🚌'], [30, 'a humpback whale', '🐋'], [90, 'a locomotive', '🚂'], [150, 'a blue whale', '🐳'], [204, 'the Statue of Liberty', '🗽'], [420, 'the space station', '🛰️'], [2900, 'a moon rocket', '🚀'], [10100, 'the Eiffel Tower', '🗼']];
 const GOALS = [10, 25, 50, 75, 100, 150, 200, 300, 500, 750, 1000];
 const BLOCKS = [['main', 'Main'], ['core', 'Core'], ['finisher', 'Finisher']]; // extra (focus area) has the place and colour of core
-const blockOf = (it) => (it.block === 'extra' ? 'core' : it.block === 'finisher' || it.block === 'core' ? it.block : 'main');
+const TIMED = [['cardio', 'Cardio'], ['stretch', 'Stretch'], ['mobility', 'Warm-up moves']]; // yoga, recovery and cardio plans
+const blockOf = (it) => (TIMED.some(([b]) => b === it.block) ? it.block : it.block === 'extra' ? 'core' : it.block === 'finisher' || it.block === 'core' ? it.block : 'main');
 
 /** All numbers of the Finish screen. Stretches never count. */
 export function finishStats(sess, state, now = new Date()) {
-  const items = sess.items.filter(i => !E.isStretch(i)); const st = E.sessionStats(sess);
+  const timed = allTimed(sess); const items = timed ? sess.items : sess.items.filter(i => !E.isStretch(i)); const st = E.sessionStats(sess);
   let reps = 0, heavy = null;
   for (const it of items) for (const x of it.sets) {
     if (!x.done || it.unit !== 'reps') continue;
     reps += +x.r || 0; if (+x.w && (!heavy || +x.w > heavy.w)) heavy = { w: +x.w, ex: it.exId };
   }
   const parts = items.map(it => ({ block: blockOf(it), done: it.sets.filter(x => x.done).length, all: it.sets.length })).filter(p => p.all);
+  if (isSteady(sess)) parts.unshift({ block: 'cardio', done: +!!sess.warmup.done, all: 1 }); // the machine itself
   const muscles = B.BODY_GROUPS.map(g => ({ name: g.name, n: B.muscleSets([sess], g.ids) })).filter(g => g.n).sort((a, b) => b.n - a.n);
   // the same workout, up to 7 times; sets instead of kg when there is no weight in it
-  const same = E.done(state).filter(s => s.template === sess.template && s.date <= sess.date).slice(-7); const key = st.volume ? 'volume' : 'sets';
-  const past = same.map(s => ({ date: s.date, value: E.sessionStats(s)[key] })); const prev = past.length > 1 ? past[past.length - 2].value : 0;
+  const same = E.done(state).filter(s => s.template === sess.template && s.date <= sess.date).slice(-7); const key = timed ? 'mins' : st.volume ? 'volume' : 'sets';
+  const past = same.map(s => ({ date: s.date, value: timed ? E.sessionMinutes(s) || 0 : E.sessionStats(s)[key] })); const prev = past.length > 1 ? past[past.length - 2].value : 0;
   // each exercise with a weight against the workout before
   const changes = [...new Set(items.filter(i => i.block === 'main' || i.block === 'extra').map(i => i.exId))].map(id => {
     const { unit, list } = P.series(id, state); const at = list.findIndex(p => p.id === sess.id);
@@ -38,7 +42,7 @@ export function finishStats(sess, state, now = new Date()) {
   const all = E.done(state); const n = all.filter(s => !E.isCoreOnly(s)).length;
   const { from } = B.weekRange(0, now); const trained = new Set(all.map(s => E.localDay(new Date(s.date))));
   const days = Array.from({ length: 7 }, (_, i) => { const d = new Date(from.getFullYear(), from.getMonth(), from.getDate() + i); const k = E.localDay(d); return { date: d, on: trained.has(k), today: k === E.localDay(now) }; });
-  return { ...st, reps, heavy, parts, planned: parts.reduce((a, p) => a + p.all, 0), muscles, key, past, pct: prev && st[key] ? Math.round((past[past.length - 1].value / prev - 1) * 100) : null, changes,
+  return { ...st, timed, moves: timed ? movesDone(sess) : 0, reps, heavy, parts, planned: timed ? parts.length : parts.reduce((a, p) => a + p.all, 0), muscles, key, past, pct: prev && past[past.length - 1].value ? Math.round((past[past.length - 1].value / prev - 1) * 100) : null, changes,
     mins: E.sessionMinutes(sess), kcal: E.sessionCalories(sess, state.settings.profile),
     life: all.reduce((v, s) => v + E.sessionStats(s).volume, 0), lifeMin: all.reduce((v, s) => v + (E.sessionMinutes(s) || 0), 0),
     n, goal: GOALS.find(m => m > n) || null, week: E.weekGoal(state, now), days };
@@ -69,13 +73,13 @@ export function finishPages(sess, events, state, h) {
   const ring = x.parts.map((p, i) => { const a = i * step + gap, b = (i + 1) * step - gap; return arc(84, a, b, `k-${p.block} off`, 22) + (p.done ? arc(84, a, a + (b - a) * p.done / p.all, `k-${p.block}`, 22) : ''); }).join('');
   const mins = `${x.mins ?? '–'}`;
   pages.push({ id: 'today', icon: '⏱', title: t('Today'), html: `
-    <div class="fin-big"><svg class="fin-ring" viewBox="-100 -100 200 200" role="img" aria-label="${mins} ${t('minutes')}, ${x.sets}/${x.planned} ${t('sets')}"><g class="turn">${ring}</g>
+    <div class="fin-big"><svg class="fin-ring" viewBox="-100 -100 200 200" role="img" aria-label="${mins} ${t('minutes')}, ${x.timed ? x.moves : x.sets}/${x.planned} ${x.timed ? t('moves') : t('sets')}"><g class="turn">${ring}</g>
       <text y="6" class="n">${mins}</text><text y="28" class="l">${t('minutes')}</text>${sess.endedAt && sess.startedAt ? `<text y="46" class="s">${h.fmtTime(sess.startedAt)} – ${h.fmtTime(sess.endedAt)}</text>` : ''}</svg></div>
-    <div class="fin-key">${BLOCKS.map(([k, name]) => { const l = x.parts.filter(p => p.block === k); return l.length ? `<span><i class="k-${k}"></i>${k === 'core' && sess.items.some(i => i.block === 'extra') && !sess.items.some(i => i.block === 'core') ? t('Focus') : t(name)} <b>${l.reduce((a, p) => a + p.done, 0)}/${l.reduce((a, p) => a + p.all, 0)}</b> ${t('sets')}</span>` : ''; }).join('')}</div>
+    <div class="fin-key">${(x.timed ? TIMED : BLOCKS).map(([k, name]) => { const l = x.parts.filter(p => p.block === k); return l.length ? `<span><i class="k-${k}"></i>${k === 'core' && sess.items.some(i => i.block === 'extra') && !sess.items.some(i => i.block === 'core') ? t('Focus') : t(name)} <b>${x.timed ? `${l.filter(p => p.done).length}/${l.length}</b> ${t('moves')}` : `${l.reduce((a, p) => a + p.done, 0)}/${l.reduce((a, p) => a + p.all, 0)}</b> ${t('sets')}`}</span>` : ''; }).join('')}</div>
     <div class="fin-shapes">
       ${x.volume ? shape('kb', '<path d="M31 42C22 6 78 6 69 42" class="handle"/><circle cx="50" cy="76" r="42"/>', num(x.volume), 'kg', 82) : ''}
       ${x.kcal ? shape('fl', `<path d="${FLAME}"/>`, `~${num(x.kcal)}`, 'kcal', 86) : ''}
-      ${x.reps ? shape('st', `<polygon points="${STAR}"/>`, num(x.reps), t('reps'), 72) : shape('st', `<polygon points="${STAR}"/>`, num(x.sets), t('sets'), 72)}
+      ${x.reps ? shape('st', `<polygon points="${STAR}"/>`, num(x.reps), t('reps'), 72) : shape('st', `<polygon points="${STAR}"/>`, num(x.timed ? x.moves : x.sets), x.timed ? t('moves') : t('sets'), 72)}
     </div>` });
 
   // ── Muscles: the body, coloured by today's sets, and the muscles that did most
@@ -88,9 +92,14 @@ export function finishPages(sess, events, state, h) {
         <p>${t('Sets today. A helping muscle counts half.')}</p></div>` });
   }
 
+  else if (x.timed && PLANS[sess.template]?.cat === 'stretch' && x.moves) { // yoga and recovery: what you stretched
+    const ids = sess.items.filter(i => i.sets.some(s => s.done)).flatMap(i => EX[i.exId].pm);
+    pages.push({ id: 'muscles', icon: '🧘', title: t('Muscles'), html: `<h3>${t('You stretched these')}</h3><div class="fin-map b-map">${bodyMap(m => (m.some(k => ids.includes(k)) ? 'h2' : 'h0'), [t('Muscles stretched'), t('FRONT'), t('BACK')])}</div>` });
+  }
+
   // ── Progress: this workout against the times before, every lift against last time, the heaviest lift on a bar
   const medals = [...recs.map(e => ['🏆', tDyn(e.text)]), ...events.filter(e => e.type !== 'pr').map(e => [e.type === 'level' ? '⬆️' : '🏅', tDyn(e.text)])];
-  const unit = x.key === 'volume' ? 'kg' : t('sets'); const day = (d) => new Date(d).toLocaleDateString(locale(), { day: 'numeric', month: 'short' });
+  const unit = x.key === 'volume' ? 'kg' : x.key === 'mins' ? t('min') : t('sets'); const day = (d) => new Date(d).toLocaleDateString(locale(), { day: 'numeric', month: 'short' });
   const bars = x.past.map(p => ({ value: p.value, tip: `${num(p.value)} ${unit}`, name: day(p.date), tick: day(p.date) }));
   // the four biggest moves up and down, best first; the middle line is "same as last time"
   const show = x.changes.length > 4 ? [...x.changes].sort((a, b) => Math.abs(b.pct) - Math.abs(a.pct)).slice(0, 4).sort((a, b) => b.pct - a.pct) : x.changes; const far = Math.max(5, ...show.map(c => Math.abs(c.pct)));
@@ -98,8 +107,8 @@ export function finishPages(sess, events, state, h) {
   const side = (s) => Array.from({ length: plates }, (_, i) => { const H = 62 - i * 9; return `<rect x="${s * (74 + i * 13) - 5}" y="${36 - H / 2}" width="10" height="${H}" rx="3.5" class="p${i % 2}"/>`; }).join('');
   pages.push({ id: 'progress', icon: '📈', title: t('Progress'), html: `
     ${medals.length ? `<div class="fin-medals">${medals.slice(0, 1).map(([ic, x2]) => `<span>${ic} ${esc(x2)}</span>`).join('')}${medals.length > 1 ? `<span class="n">+${medals.length - 1}</span>` : ''}</div>` : ''}
-    ${bars.length > 1 ? `<div class="fin-vs">${x.pct != null ? `<b>${pct(x.pct)}</b>` : ''}<span>${x.key === 'volume' ? t('kg lifted, against the last time') : t('sets, against the last time')}</span></div>
-      <div class="fin-chart">${barChart(bars, { label: x.key === 'volume' ? t('kg lifted in total') : t('sets'), height: 150 })}</div>`
+    ${bars.length > 1 ? `<div class="fin-vs">${x.pct != null ? `<b>${pct(x.pct)}</b>` : ''}<span>${x.key === 'volume' ? t('kg lifted, against the last time') : x.key === 'mins' ? t('minutes, against the last time') : t('sets, against the last time')}</span></div>
+      <div class="fin-chart">${barChart(bars, { label: x.key === 'volume' ? t('kg lifted in total') : x.key === 'mins' ? t('minutes') : t('sets'), height: 150 })}</div>`
     : `<div class="fin-first"><span>🌱</span><b>${t('First time with this workout')}</b><p>${t('Next time you will see here how much you moved up.')}</p></div>`}
     ${show.length ? `<div class="fin-lifts"><h3>${t('Strength against last time')}</h3>${show.map((c, i) => `<div><span>${esc(h.exName(c.ex))}</span><em><i class="${c.pct < 0 ? 'down' : 'up'}" style="width:${(Math.abs(c.pct) / far * 46).toFixed(1)}%;--d:${i}"></i></em><b>${c.pct ? pct(c.pct) : '='}</b></div>`).join('')}</div>` : ''}
     ${x.heavy ? `<div class="fin-bell"><svg viewBox="-140 0 280 72" aria-hidden="true"><rect x="-136" y="33" width="272" height="6" rx="3" class="bar"/>${side(-1)}${side(1)}<rect x="-58" y="14" width="116" height="44" rx="22" class="mid"/><text y="44">${num(x.heavy.w, 2)} kg</text></svg><span>${t('heaviest lift')} · ${esc(h.exName(x.heavy.ex))}</span></div>` : ''}` });

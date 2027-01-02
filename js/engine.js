@@ -1,5 +1,6 @@
 // Program engine: picks today's workout, rotates exercises, calculates targets, runs the core ladder.
-import { EX, EXERCISES, BODYWEIGHT } from './data/exercises.js';
+import { EX, EXERCISES, BODYWEIGHT, EACH_SIDE } from './data/exercises.js';
+import { PLANS, fitsPlace } from './data/extras.js';
 import { AREAS, loadOf } from './data/joints.js';
 import { TEMPLATES, ROTATION, DAY_PLANS, STRENGTH, FINISHER, WARMUP_MACHINES, CORE_SKILLS, CORE_ORDER, CORE_EXTRAS, CORE_TEMPLATE, FOCUS_AREAS, FOCUS_SET, FOCUS_TEMPLATE, STRETCHES, STRETCH_PLAN, STRETCH_WARM, STRETCH_WARM_HOLD } from './data/program.js';
 import { strengthTarget, corePart } from './target.js';
@@ -40,13 +41,13 @@ export const PATTERN_PRESETS = [['A', 'B', 'C'], ['A', 'C', 'B'], ['A', 'C', 'A'
 /**
  * This week's workouts against your goal (days a week), and the streak: weeks in a row that reached the goal.
  * The week runs Monday to Sunday (local time). This week counts once it reaches the goal; until then the streak
- * is the weeks before, so it never drops in the middle of a week.
+ * is the weeks before, so it never drops in the middle of a week. A plan with only stretches or yoga is not a workout here.
  */
 export function weekGoal(state, now = new Date()) {
   const goal = daysOf(state);
   const monday = (d) => { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x.getTime(); };
   const per = new Map();
-  for (const s of done(state)) { const k = monday(new Date(s.date)); per.set(k, (per.get(k) || 0) + 1); }
+  for (const s of done(state)) { if (PLANS[s.template]?.cat === 'stretch') continue; const k = monday(new Date(s.date)); per.set(k, (per.get(k) || 0) + 1); }
   const thisWeek = monday(now); const doneNow = per.get(thisWeek) || 0;
   let streak = doneNow >= goal ? 1 : 0;
   for (let w = new Date(thisWeek); ; ) { w.setDate(w.getDate() - 7); const k = monday(w); if ((per.get(k) || 0) >= goal) streak++; else break; }
@@ -94,6 +95,7 @@ export function setPattern(pattern, state) {
  *  After the LAST set of an exercise (moving to a different exercise) the "between exercises" rest is used. */
 export function restFor(item, settings, between = false) {
   const r = { ...DEFAULT_REST(), ...(settings?.rest || {}) };
+  if (item.block === 'cardio') return item.rest || 20;
   if (isStretch(item)) return between ? 15 : 10; // just time to change position
   if (between && item.block !== 'finisher') return +r.between || 120;
   if (item.block === 'core') return +r.core || 60;
@@ -119,6 +121,10 @@ export const strengthDone = (state) => done(state).filter(s => STRENGTH.includes
 export const STRENGTH_BLOCKS = ['main', 'extra'];
 /** Sessions logged from the Core / focus tab on their own (not an A/B/C workout). */
 export const isCoreOnly = (sess) => sess.template === CORE_TEMPLATE || sess.template === FOCUS_TEMPLATE;
+/** An extra plan (js/data/extras.js): never part of the rotation, the training number or the phase. */
+export const isExtra = (sess) => !!PLANS[sess.template];
+/** No warm-up machine in this one: core-only workouts and extra plans at home. */
+export const noWarm = (sess) => isCoreOnly(sess) || !!sess.noWarm;
 export const active = (state) => state.sessions.find(s => s.status === 'active');
 
 export function phaseFor(count) { return count < 15 ? 1 : count < 30 ? 2 : 3; }
@@ -306,16 +312,20 @@ export function buildSession(tplKey, state) {
   const cardio = bodyPlan(state).cardio; // … or for a longer warm-up
   const safe = available(WARMUP_MACHINES, state); const machines = safe.length ? safe : WARMUP_MACHINES;
   return {
-    id: uid() + Date.now().toString(36), date: todayISO(), status: 'active', template: tplKey, number: d.length + 1, phase,
+    ...newSession(tplKey, d.length + 1, state),
     warmup: { exId: machines[0], minutes: cardio ? CARDIO_MIN : WARM_MIN, done: false, ...(cardio ? { mode: 'timed', plan: CARDIO_MIN } : {}) },
-    items, startedAt: Date.now(), notes: '', plannedMin: mins,
+    items, plannedMin: mins,
   };
 }
+
+/** An empty workout that starts now. */
+export const newSession = (template, number, state) => ({ id: uid() + Date.now().toString(36), date: todayISO(), status: 'active', template, number, phase: phaseFor(strengthDone(state).length), startedAt: Date.now(), notes: '', items: [] });
 
 // ───────── stretches ─────────
 // Blocks: 'mobility' (right after the warm-up machine) and 'stretch' (the end, or added by you at any moment).
 // They run by time and stay out of records, set and weight totals, weekly muscle sets and weight targets.
-export const isStretch = (it) => it.block === 'mobility' || it.block === 'stretch';
+// 'cardio' (moves on the spot and intervals in the extra plans) runs by time in the same way.
+export const isStretch = (it) => it.block === 'mobility' || it.block === 'stretch' || it.block === 'cardio';
 /** One stretch. With a left and a right side each side is its own set. */
 export function stretchItem(exId, block = 'stretch', sec = null) {
   const d = STRETCHES[exId] || { sec: 30 }; const r = sec || d.sec; const one = (side) => ({ w: '', r, done: false, ...(side ? { side } : {}) });
@@ -343,7 +353,7 @@ const autoOk = (id, state) => STRETCHES[id].auto !== false && !isOut(id, state);
 export function stretchRound(pool, block, state) {
   let turn = {}, last = [];
   for (const s of done(state)) {
-    const its = s.items.filter(isStretch); if (its.length) last = its.map(i => i.exId);
+    const its = s.items.filter(i => isStretch(i) && STRETCHES[i.exId]); if (its.length) last = its.map(i => i.exId);
     for (const it of its) {
       if (it.block !== block || !pool.includes(it.exId)) continue;
       turn[it.exId] = (turn[it.exId] || 0) + (it.sets.some(x => x.done) ? 2 : 1);
@@ -367,7 +377,7 @@ function warmStretches(items, mins, state) {
   return out.map(id => stretchItem(id, 'mobility', STRETCHES[id].kind === 'hold' ? STRETCH_WARM_HOLD : null));
 }
 /** Held stretches at the end: the next ones in the round. Other muscles than last time first, then the ones you trained most today. */
-function endStretches(items, mins, state) {
+export function endStretches(items, mins, state) {
   const load = muscleLoad(items); const pool = Object.keys(STRETCHES).filter(id => STRETCHES[id].kind === 'hold' && autoOk(id, state));
   const { turn, last } = stretchRound(pool, 'stretch', state); const out = [];
   const left = pool.filter(id => !items.some(i => i.exId === id)); const before = last.filter(id => pool.includes(id));
@@ -428,7 +438,8 @@ export function mainSuggestions(sess, state) {
 /** Library exercises of one muscle group (Chest, Back, Legs, Shoulders, Arms). */
 export function mainByGroup(group, state) {
   if (!LIFT_GROUPS.includes(group)) return [];
-  return EXERCISES.filter(e => e.group === group && e.unit !== 'sec' && !isOut(e.id, state)).map(e => e.id);
+  const place = active(state)?.place; // an extra plan at home: only what you have there
+  return EXERCISES.filter(e => e.group === group && e.unit !== 'sec' && fitsPlace(e, place) && !isOut(e.id, state)).map(e => e.id);
 }
 /** A main exercise you add during a workout. Weight and reps come from your history, like any main lift. */
 export function addedMainItem(exId, state) {
@@ -438,7 +449,7 @@ export function addedMainItem(exId, state) {
 export function strengthItem(exId, slot, block, state) {
   const t = strengthTarget(exId, slot.reps, block, state);
   return {
-    uid: uid(), block, slotId: slot.id, exId, unit: 'reps', rest: slot.rest || 90, reps: slot.reps,
+    uid: uid(), block, slotId: slot.id, exId, unit: 'reps', rest: slot.rest || 90, reps: slot.reps, ...(EACH_SIDE.has(exId) ? { side: true } : {}),
     target: t, sets: Array.from({ length: Math.max(Math.min(2, slot.sets), slot.sets - (t.cut || 0)) }, () => ({ w: t.w, r: t.r, done: false })),
   };
 }
@@ -451,7 +462,9 @@ export function slotFor(item) {
 
 export function alternatives(item, state) {
   let ids = [];
-  if (isStretch(item)) {
+  if (item.block === 'cardio') {
+    ids = EX[item.exId].unit === 'min' ? WARMUP_MACHINES.slice() : EXERCISES.filter(e => e.group === 'Cardio' && e.unit === 'sec').map(e => e.id);
+  } else if (isStretch(item)) {
     const same = Object.keys(STRETCHES).filter(id => STRETCHES[id].kind === STRETCHES[item.exId]?.kind); const near = (id) => +EX[id].pm.some(m => EX[item.exId].pm.includes(m));
     ids = [...same.sort((a, b) => near(b) - near(a)), ...Object.keys(STRETCHES)];
   } else if (item.block === 'core') {
@@ -478,14 +491,15 @@ export function alternatives(item, state) {
  */
 export function swapChoices(item, sess, state, max = 4) {
   const have = new Set(sess.items.map(i => i.exId)); const pm = EX[item.exId].pm;
-  const same = (id) => +EX[id].pm.some(m => pm.includes(m));
+  const same = (id) => +EX[id].pm.some(m => pm.includes(m)); const away = sess.place && sess.place !== 'gym'; // at home: only what you have there
   let ids = alternatives(item, state);
   if (item.block === 'core') ids = ids.sort((a, b) => same(b) - same(a));
   else if (!isStretch(item)) ids = [...ids, ...mainByGroup(EX[item.exId].group, state).filter(same)];
-  return [...new Set(ids)].filter(id => id !== item.exId && !have.has(id) && !isOut(id, state)).slice(0, max);
+  return [...new Set(ids)].filter(id => id !== item.exId && !have.has(id) && (away ? fitsPlace(EX[id], sess.place) && !hurts(id, state).length : !isOut(id, state))).slice(0, max);
 }
 
 export function swapItem(item, newExId, state) {
+  if (item.block === 'cardio') return { ...item, exId: newExId, sets: item.sets.map(x => ({ ...x, done: false })) };
   if (isStretch(item)) return { ...stretchItem(newExId, item.block, item.block === 'mobility' && STRETCHES[newExId]?.kind === 'hold' ? STRETCH_WARM_HOLD : null), uid: item.uid, ...(item.added ? { added: true } : {}) };
   if (item.block === 'core') {
     const ex = EX[newExId];
@@ -556,7 +570,7 @@ function sessionEvents(sess, state) {
   if (coreItems.length) {
     events.push(...ladderUpdate(coreItems, state));
     // Only the core slots of a B/C workout move the pointer; core-only workouts and added moves don't.
-    if (!isCoreOnly(sess)) state.core.pointer = (state.core.pointer + coreItems.filter(i => !i.added).length) % CORE_ORDER.length;
+    if (STRENGTH.includes(sess.template)) state.core.pointer = (state.core.pointer + coreItems.filter(i => !i.added).length) % CORE_ORDER.length;
     events.push(...countCoreSession(coreItems.some(it => it.sets.some(x => x.done)), state));
   }
   return events;
@@ -729,10 +743,9 @@ export function sessionCalories(s, profile) {
   const mins = sessionMinutes(s);
   if (mins == null) return null;
   const rph = restKcalPerHour(profile);
-  const core = isCoreOnly(s);
-  const warm = !core && s.warmup?.done ? Math.min(+s.warmup.minutes || 0, mins) : 0;
+  const warm = !noWarm(s) && s.warmup?.done ? Math.min(+s.warmup.minutes || 0, mins) : 0;
   const warmKcal = warm ? warmupStats(warm < (+s.warmup.minutes || 0) ? { ...s.warmup, minutes: warm, sec: null } : s.warmup, profile).kcal : 0;
-  const kcal = warmKcal + rph * ((s.template === CORE_TEMPLATE ? MET.core : MET.strength) * (mins - warm) + MET.core * (s.coreMin || 0)) / 60;
+  const kcal = warmKcal + rph * ((PLANS[s.template]?.met || (s.template === CORE_TEMPLATE ? MET.core : MET.strength)) * (mins - warm) + MET.core * (s.coreMin || 0)) / 60;
   return Math.round(kcal);
 }
 

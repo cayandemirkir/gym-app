@@ -31,6 +31,9 @@ export const LOAD = {
   pec_deck: { shoulder: 1 },
   cable_fly: { shoulder: 1, elbow: 1 },
   low_cable_fly: { shoulder: 1, elbow: 1 },
+  push_up: { wrist: 2, shoulder: 1, elbow: 1 },
+  incline_push_up: { wrist: 2, shoulder: 1, elbow: 1 },
+  db_floor_press: { shoulder: 1, elbow: 1, wrist: 1, hand: 1 },
   // back
   pull_up: { shoulder: 2, elbow: 1, wrist: 1, hand: 2, upper_back: 1 },
   lat_pulldown_vbar: { shoulder: 1, elbow: 1, hand: 1 },
@@ -46,6 +49,8 @@ export const LOAD = {
   face_pull: { shoulder: 1, hand: 1 },
   reverse_pec_deck: { shoulder: 1 },
   back_extension: { lower_back: 2, hip: 1 },
+  db_row: { lower_back: 1, hand: 1, wrist: 1, elbow: 1 },
+  superman: { lower_back: 2, neck: 1, shoulder: 1 },
   // legs
   leg_press: { knee: 2, hip: 1, lower_back: 1 },
   hack_squat: { knee: 2, hip: 1, lower_back: 1, shoulder: 1, neck: 1 },
@@ -64,6 +69,11 @@ export const LOAD = {
   standing_calf: { ankle: 2, lower_back: 2, shoulder: 1, neck: 1 },
   seated_calf: { ankle: 2 },
   leg_press_calf: { ankle: 2 },
+  glute_bridge: { lower_back: 1, knee: 1 },
+  clamshell: { hip: 1 },
+  reverse_lunge: { knee: 2, hip: 1, ankle: 1 },
+  tempo_squat: { knee: 2, hip: 1 },
+  calf_raise: { ankle: 2 },
   // shoulders
   shoulder_press_machine: { shoulder: 2, elbow: 1, wrist: 1, neck: 1 },
   landmine_press: { shoulder: 1, elbow: 1, wrist: 1, lower_back: 1, knee: 1 },
@@ -84,6 +94,8 @@ export const LOAD = {
   triceps_machine: { elbow: 2, wrist: 1 },
   db_kickback: { elbow: 2, wrist: 1, hand: 1 },
   single_arm_pushdown: { elbow: 2, wrist: 1 },
+  db_curl: { elbow: 2, wrist: 1, hand: 1 },
+  db_triceps_lying: { elbow: 2, wrist: 1, shoulder: 1, hand: 1 },
   // core
   dead_bug: { lower_back: 1 },
   plank_knees: { shoulder: 1, elbow: 1 },
@@ -105,6 +117,7 @@ export const LOAD = {
   russian_twist: { lower_back: 2, neck: 1 },
   bicycle_crunch: { neck: 2, lower_back: 1 },
   db_side_bend: { lower_back: 2, hand: 1 },
+  bird_dog: { wrist: 2, knee: 1, shoulder: 1, lower_back: 1 },
   // stretch & mobility
   arm_circles: { shoulder: 1 },
   open_book: { shoulder: 1, upper_back: 1 },
@@ -126,6 +139,18 @@ export const LOAD = {
   childs_pose: { knee: 2, ankle: 1, shoulder: 1, hip: 1 },
   sphinx: { lower_back: 2, elbow: 1, neck: 1 },
   down_dog: { wrist: 2, shoulder: 2, ankle: 1, elbow: 1 },
+  warrior_2: { knee: 2, hip: 1, shoulder: 1 },
+  triangle: { lower_back: 1, hip: 1, neck: 1, knee: 1 },
+  chair_pose: { knee: 2, shoulder: 1, lower_back: 1 },
+  tree_pose: { ankle: 1, knee: 1, hip: 1 },
+  forward_fold: { lower_back: 2, hip: 1 },
+  seated_fold: { lower_back: 2, hip: 1 },
+  butterfly: { hip: 1, knee: 1 },
+  seated_twist: { lower_back: 2, hip: 1, wrist: 1 },
+  thread_needle: { neck: 1, shoulder: 1, knee: 1, wrist: 1, upper_back: 1 },
+  legs_up_wall: { hip: 1 },
+  savasana: {},
+  neck_side: { neck: 2 },
   // cardio
   treadmill: { knee: 1, ankle: 1, hip: 1 },
   bike: { knee: 1 },
@@ -133,6 +158,12 @@ export const LOAD = {
   rower: { lower_back: 2, knee: 1, hand: 1, wrist: 1 },
   cross_trainer: { knee: 1, ankle: 1, hip: 1 },
   stair_climber: { knee: 2, ankle: 2, hip: 1 },
+  jumping_jack: { ankle: 2, knee: 2, hip: 1, shoulder: 1 },
+  step_jack: { knee: 1, shoulder: 1 },
+  high_knees: { ankle: 2, knee: 2, hip: 1 },
+  skater: { ankle: 2, knee: 2, hip: 1 },
+  shadow_box: { shoulder: 1, elbow: 1, wrist: 1 },
+  mountain_climber: { wrist: 2, shoulder: 1, hip: 1 },
 };
 
 /** How much an exercise loads one area: 0, 1 or 2. */

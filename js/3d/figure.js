@@ -103,12 +103,13 @@ export class Figure {
   }
   /**
    * pose = { hip:[x,y,z], tilt (deg, forward +), turn, roll (whole body, deg), flex, twist, side (spine deg), head, arm, leg }
-   * twist and turn: + looks to the left. side and roll: + leans to the right. head: world angle, or null to follow the chest.
+   * twist and turn: + looks to the left. side and roll: + leans to the right. head: world angle, or null to follow the chest; headTurn and headSide turn and tip it.
    * chestAt:[x,y,z] keeps the chest there instead of the hips (for moves that curl the pelvis).
    * arm/leg describe the left side (x > 0) and are mirrored, unless armR / legR is given.
    * arm: { at:[x,y,z] handle centre | u,f: direction vectors, pole, axis (index to little finger), curl, inChest | inHips, up }
    *      fingers: direction of the hand when it doesn't follow the forearm (a flat palm on the floor)
    * leg: { at:[x,y,z] ankle, yaw, pitch, pole } or, in the frame of the pelvis, { hip, knee, out, in, ankle } as joint angles
+   *      toes, top: directions of the toes and of the top of the foot, for a foot that isn't on the floor (instead of yaw, pitch)
    *      (out: away from the midline, in: a bent hip brings the knee across)
    */
   pose(p) {
@@ -117,7 +118,7 @@ export class Figure {
     const trunk = () => { this.bone.hips.position.copy(this.pw.hips); this.#set('hips', base); let q = base; for (const [b, k] of [['spine', .35], ['mid', .35], ['chest', .3]]) { q = q.clone().multiply(turned(flex * k, twist * k, side * k)); this.#set(b, q); } };
     this.pw.hips.set(...(p.hip || [0, 0, 0])); trunk();
     if (p.chestAt) { this.pw.hips.add(V(...p.chestAt)).sub(this.pw.chest); trunk(); }
-    const chest = this.rw.chest, head = p.head === null ? chest.clone() : turned(p.head, p.headTurn ?? p.turn, p.roll); this.#set('neck', chest.clone().slerp(head, .5)); this.#set('head', head);
+    const chest = this.rw.chest, head = p.head === null ? chest.clone() : turned(p.head, p.headTurn ?? p.turn, p.headSide ?? p.roll); this.#set('neck', chest.clone().slerp(head, .5)); this.#set('head', head);
     this.handles = [];
     for (const S of this.sides) {
       const { s, sign } = S, mir = (a) => V(a[0] * sign, a[1], a[2]);
@@ -154,7 +155,7 @@ export class Figure {
       const yaw = (G.yaw || 0) * Math.PI / 180, k = Figure.ik(this.pw['thigh' + s], mir(G.at), S.T1, S.T2, mir(G.pole || [Math.sin(yaw), 0, Math.cos(yaw)]));
       const fwd = V(0, 0, 1);
       this.#set('thigh' + s, frame(S.th, fwd, k.u, k.side)); this.#set('shin' + s, frame(S.sh, fwd, k.f, k.side));
-      const foot = Q().setFromEuler(new THREE.Euler((G.pitch || 0) * Math.PI / 180, yaw * sign, 0, 'YXZ')); this.#set('foot' + s, foot); this.#set('toe' + s, foot.clone().multiply(rotX(-(G.toe || 0))));
+      const foot = G.toes ? frame(fwd, V(0, 1, 0), mir(G.toes), mir(G.top)) : Q().setFromEuler(new THREE.Euler((G.pitch || 0) * Math.PI / 180, yaw * sign, 0, 'YXZ')); this.#set('foot' + s, foot); this.#set('toe' + s, foot.clone().multiply(rotX(-(G.toe || 0))));
     }
   }
 }
