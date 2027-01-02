@@ -110,5 +110,56 @@ test('every text of the Activities tab has a Turkish translation', () => {
   const src = readFileSync(new URL('../js/outdoorview.js', import.meta.url), 'utf8'); const keys = [...src.matchAll(/\bt\('((?:[^'\\]|\\.)*)'/g)].map(m => m[1].replace(/\\'/g, "'"));
   const all = [...keys, ...Object.values(O.TYPES), '{n} activity', '{n} activities', 'tab:Activity']; assert.ok(all.length > 70);
   const dict = readFileSync(new URL('../js/i18n.js', import.meta.url), 'utf8'); setLang('tr');
-  for (const k of all) { assert.ok(dict.includes(`'${k.replace(/'/g, "\\'")}':`), k); assert.ok(t(k)); } setLang('en');
+  for (const k of [...all, ...['offline', 'limit', 'fail', 'out'].map(w => src.match(new RegExp(`\\b${w}: '([^']+)'`))[1])]) { assert.ok(dict.includes(`'${k.replace(/'/g, "\\'")}':`), k); assert.ok(t(k)); } setLang('en');
+});
+
+// ───────── Strava, with a made-up server ─────────
+import * as S from '../js/strava.js';
+import worker from '../server/strava-worker.js';
+const row = (id, over = {}) => ({ id, name: 'Test ' + id, sport_type: 'Run', start_date: iso(id * 7200), distance: 5000, moving_time: 1500, total_elevation_gain: 12.4, average_heartrate: 141.6, map: { summary_polyline: '_p~iF~ps|U_ulLnnqC' }, ...over });
+/** Strava itself, behind the real Worker code. Every refresh key works only once. */
+function fake(rows) {
+  const st = { refresh: 'r0', access: 'a0', n: 0, calls: [], down: false }; const env = { STRAVA_ID: '7', STRAVA_SECRET: 'hush' };
+  const strava = async (url, o = {}) => {
+    const u = new URL(url); st.calls.push(u.pathname + u.search); const res = (x, s = 200) => new Response(JSON.stringify(x), { status: s });
+    if (u.pathname === '/oauth/token') { const b = o.body; assert.equal(b.get('client_secret'), 'hush'); if (b.get('grant_type') === 'refresh_token' ? b.get('refresh_token') !== st.refresh : b.get('code') !== 'code123456') return res({}, 400); st.n++; st.refresh = 'r' + st.n; st.access = 'a' + st.n; return res({ access_token: st.access, refresh_token: st.refresh, expires_at: Date.now() / 1000 + 21600, athlete: { lastname: 'private' } }); }
+    if (u.pathname === '/oauth/revoke') return new Response('');
+    if (o.headers.Authorization !== 'Bearer ' + st.access) return res({}, 401); if (st.down) return res({}, 429);
+    if (u.pathname.endsWith('/athlete/activities')) { const p = +u.searchParams.get('page'); return res(rows.slice((p - 1) * 200, p * 200)); }
+    if (u.pathname.endsWith('/streams')) return res({ distance: { data: [0, 500, 1000, 1500, 2000, 2500] }, altitude: { data: [5, 6, 7, 8, 9, 9.6] } });
+    return res({ ...rows[0], calories: 333.4, splits_metric: [{ distance: 1000, moving_time: 300 }, { distance: 1002, moving_time: 290 }, { distance: 300, moving_time: 80 }] });
+  };
+  const through = async (url, o) => { const old = globalThis.fetch; globalThis.fetch = strava; try { return await worker.fetch(new Request(url, o), env); } finally { globalThis.fetch = old; } };
+  return { st, through, env };
+}
+test('Strava: sign in, all pages, and a new key when the old one ends', async () => {
+  const { st, through } = fake([...Array.from({ length: 230 }, (_, i) => row(i + 1)), row(900, { sport_type: 'WeightTraining' }), row(901, { sport_type: 'MountainBikeRide' })]);
+  let auth = null; const api = S.client({ get: () => auth, set: async (x) => { auth = x; }, fetch: through });
+  const c = S.parseConnect('  https://gym-x.someone.workers.dev#code123456 '); assert.deepEqual(c, { url: 'https://gym-x.someone.workers.dev', code: 'code123456' });
+  assert.equal(S.parseConnect('https://evil.example#code123456'), null); assert.equal(S.parseConnect('https://evil.example/x.workers.dev#code123456'), null);
+  await api.connect(c); assert.equal(auth.refresh, 'r1');
+  const l = await api.all(); assert.equal(l.length, 231); assert.equal(l.at(-1).type, 'ride'); assert.deepEqual([l[0].id, l[0].km, l[0].hr, l[0].src], ['s1', 5, 142, 'strava']); assert.ok(l[0].route);
+  auth.exp = 0; await Promise.all([api.all(), api.one('s1')]); assert.equal(st.n, 2); assert.equal(auth.refresh, 'r2'); // both at once: one new key only
+  assert.deepEqual((await api.one('s1')).splits, [300, 289]); assert.equal((await api.one('s1')).kcal, 333); assert.equal((await api.one('s1')).ele.length, 6);
+  st.access = 'gone'; await api.all(); assert.equal(st.n, 3);
+  st.down = true; await assert.rejects(api.all(), /429/); st.down = false;
+  st.refresh = 'other'; auth.exp = 0; await assert.rejects(api.all(), S.SignedOut);
+  await assert.rejects(api.connect({ url: c.url, code: 'usedbefore1' }), S.SignedOut);
+});
+test('Strava: nothing stays longer than 7 days; your own activities always do', () => {
+  const now = Date.now(); const c = { at: now - S.KEEP + 5000, list: [S.fromStrava(row(1))], more: { s1: { at: now, kcal: 5 } } };
+  assert.equal(S.fresh(c, now), c); assert.equal(S.fresh({ ...c, at: now - S.KEEP }, now).list.length, 0); assert.deepEqual(S.fresh(null), S.EMPTY());
+  assert.deepEqual(S.fresh({ ...c, more: { s1: { at: now - S.KEEP } } }, now).more, {});
+  const own = [O.clean({ id: 'mine', date: iso(7200 + 30), km: 5.1, sec: 1490, type: 'run' })]; assert.deepEqual(S.together(own, c), own);
+  assert.equal(S.together([], c)[0].kcal, 5); assert.equal(S.together(own, { at: now, more: {}, list: [S.fromStrava(row(1)), S.fromStrava(row(3))] }).length, 2);
+});
+test('server: gives away no secret, only reads, only for the app', async () => {
+  const { through, st, env } = fake([row(1)]); const at = (p, o) => through('https://x.workers.dev' + p, o);
+  const login = await at('/login'); const to = new URL(login.headers.get('location')); assert.equal(to.host, 'www.strava.com'); assert.equal(to.searchParams.get('redirect_uri'), 'https://x.workers.dev/callback'); assert.ok(!to.href.includes('hush'));
+  const back = await (await at('/callback?code=code123456&scope=read,activity:read_all')).text(); assert.ok(back.includes('https://x.workers.dev#code123456'));
+  assert.equal((await at('/callback?code=%3Cscript%3Ealert(1)%3C/script%3E&scope=activity:read_all')).status, 400); assert.equal((await at('/callback?code=code123456&scope=read')).status, 400);
+  const k = await (await at('/token', { method: 'POST', body: '{"code":"code123456"}' })).json(); assert.deepEqual(Object.keys(k).sort(), ['access_token', 'expires_at', 'refresh_token']);
+  const ok = { headers: { Authorization: 'Bearer ' + st.access } }; const res = await at('/api/activities', ok); assert.equal(res.status, 200); assert.equal(res.headers.get('access-control-allow-origin'), 'https://cayandemirkir.github.io');
+  assert.equal((await at('/api/activities')).status, 401); assert.equal((await at('/api/athlete', ok)).status, 404); assert.equal((await at('/api/activities/1', { ...ok, method: 'DELETE' })).status, 404); assert.equal((await at('/api/activities/1/../../athlete', ok)).status, 404);
+  delete env.STRAVA_SECRET; assert.equal((await at('/')).status, 500);
 });

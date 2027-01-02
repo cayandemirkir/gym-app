@@ -13,6 +13,7 @@ import * as P from './progress.js';
 import { finishPages } from './finish.js';
 import { cleanList } from './outdoor.js';
 import { activityTab } from './outdoorview.js';
+import * as S from './strava.js';
 import { muscleMap, muscleLegend, bodyMap, MUSCLE_NAMES } from './musclemap.js';
 import { HAS_3D, use3d, preview3d, still3d, savePreviews, hydrate3d } from './player3d.js';
 import { THEMES, FONTS, applyLook } from './theme.js';
@@ -21,7 +22,7 @@ import { t, tDyn, setLang, LANGS, locale } from './i18n.js';
 import * as sound from './sound.js';
 
 // ───────── state ─────────
-const state = { sessions: [], settings: E.DEFAULT_SETTINGS(), core: E.DEFAULT_CORE(), notes: {}, acts: [] };
+const state = { sessions: [], settings: E.DEFAULT_SETTINGS(), core: E.DEFAULT_CORE(), notes: {}, acts: [], strava: null, stravaActs: S.EMPTY() };
 const view = { tab: 'today', detail: null, openUid: null, sheet: null, summary: null, libGroup: 'All', histMode: 'progress', weekStat: 'workouts', exStat: 'value', exRange: 0, slide: {}, histOpen: {}, cal: null, coreDraft: null, toast: null, patDraft: null, sel: null, pr: null, bodyWeek: 0, bodyMode: 'worked', metric: 'weight', histAll: false, histGroup: 'All', scrolls: [], edit: null };
 const rest = { endAt: 0, label: '', total: 0, said: 0 };
 // Timer for timed exercises (plank, carries…): phase 'count' = 3-2-1, phase 'run' = counting down the chosen time.
@@ -67,6 +68,9 @@ async function load() {
   state.core = E.mergeCore(await db.get('core', {}));
   state.notes = await db.get('notes', {});
   state.acts = cleanList(await db.get('activities', []));
+  state.strava = await db.get('strava', null);
+  const kept = await db.get('stravaActs', null); state.stravaActs = S.fresh(kept);
+  if (kept && state.stravaActs !== kept) await db.set('stravaActs', state.stravaActs); // Strava: nothing older than 7 days stays
   if (!FONTS.some(f => f.id === state.settings.font)) state.settings.font = 'sf'; // a font that was removed → iPhone font
   if (!THEMES.some(x => x.id === state.settings.theme)) state.settings.theme = 'sand'; // a theme that was removed → Sand
   // Dec 2026: Sand became the default look. Switch once; a theme you pick later stays.
@@ -749,7 +753,8 @@ function renderSessionDetail(id) {
 }
 
 // ───────── ACTIVITIES (js/outdoorview.js) ─────────
-const acts = activityTab({ state, view, esc, num: (n) => num(n), fmtDate, fmtTime, localDay: E.localDay, saveMeta, saveActs, confirmSheet, toast, render });
+const acts = activityTab({ state, view, esc, num: (n) => num(n), fmtDate, fmtTime, localDay: E.localDay, saveMeta, saveActs, confirmSheet, toast, render,
+  saveStrava: async (k, v) => { await db.set(k, v); state[k] = v; }, busy: () => !!E.active(state) });
 
 // ───────── BODY ─────────
 const inTime = (h) => (h < 20 ? t('in ~{n} h', { n: Math.max(1, Math.round(h)) }) : Math.round(h / 24) <= 1 ? t('in ~1 day') : t('in ~{n} days', { n: Math.round(h / 24) }));
@@ -2044,5 +2049,7 @@ document.addEventListener('change', async (e) => {
 // ───────── boot ─────────
 await load();
 render();
+acts.sync();
+document.addEventListener('visibilitychange', () => { if (!document.hidden) acts.sync(); });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
 setTimeout(savePreviews, 4000); // after the first screen is up

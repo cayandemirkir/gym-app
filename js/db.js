@@ -46,8 +46,8 @@ export const db = {
       const t = d.transaction(['sessions', 'kv'], 'readwrite');
       const ss = t.objectStore('sessions'); const kv = t.objectStore('kv');
       try {
-        // A backup from before the Activities tab has no activities: then the ones on this phone stay.
-        if (!activities) { const old = kv.get('activities'); old.onsuccess = () => { if (old.result) kv.put(old.result); }; }
+        // The Strava sign-in and its 7-day copy are never in a backup, so they stay. A backup from before the Activities tab has no activities: then the ones on this phone stay too.
+        for (const k of ['strava', 'stravaActs', ...(activities ? [] : ['activities'])]) { const old = kv.get(k); old.onsuccess = () => { if (old.result) kv.put(old.result); }; }
         ss.clear(); kv.clear();
         for (const s of sessions) ss.put(s);
         kv.put({ key: 'settings', value: settings });

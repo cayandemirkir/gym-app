@@ -1,6 +1,6 @@
 // Runs, rides, walks and other activities outside the gym: numbers only, no DOM.
 // Saved on the phone in `kv` under the key `activities` (a list, newest first). Gym workouts and their rules never use it.
-// { id, date (UTC ISO), type, name?, km?, sec? (moving), up? (m climbed), hr?, hrMax?, kcal?, route? (encoded line), ele? [[km, m]…], splits? [sec per km…], src: 'file' | 'hand' }
+// { id, date (UTC ISO), type, name?, km?, sec? (moving), up? (m climbed), hr?, hrMax?, kcal?, route? (encoded line), ele? [[km, m]…], splits? [sec per km…], src: 'file' | 'hand' } ('strava' only in the 7-day cache, see strava.js)
 import { restKcalPerHour, warmMet, warmupStats, DEFAULT_PROFILE } from './engine.js';
 
 export const TYPES = { run: 'Run', ride: 'Ride', walk: 'Walk', hike: 'Hike', swim: 'Swim', other: 'nav:Other' };
@@ -13,7 +13,7 @@ const r = (n, d) => (n == null ? undefined : Math.round(n * 10 ** d) / 10 ** d);
 export function clean(a) {
   const at = a && typeof a === 'object' ? new Date(a.date).getTime() : NaN;
   if (!Number.isFinite(at)) return null;
-  const out = { id: typeof a.id === 'string' && a.id ? a.id : `${at}-${Math.random().toString(36).slice(2, 8)}`, date: new Date(at).toISOString(), type: Object.hasOwn(TYPES, a.type) ? a.type : 'other', src: a.src === 'hand' ? 'hand' : 'file' };
+  const out = { id: typeof a.id === 'string' && a.id ? a.id : `${at}-${Math.random().toString(36).slice(2, 8)}`, date: new Date(at).toISOString(), type: Object.hasOwn(TYPES, a.type) ? a.type : 'other', src: a.src === 'hand' || a.src === 'strava' ? a.src : 'file' };
   const put = (k, v) => { if (v !== undefined) out[k] = v; };
   put('km', r(num(a.km, 0.01, 2000), 3)); put('sec', r(num(a.sec, 1, 7 * 86400), 0));
   if (!out.km && !out.sec) return null;
