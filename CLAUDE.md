@@ -25,7 +25,7 @@ Gym Log is a personal gym training app. It is a plain-JavaScript PWA with no bui
    - Never remove or rename an existing field that old sessions use.
    - A one-time change to a saved setting needs a flag so it runs only once. Example: `settings.lookV = 2` switched the theme to Sand once.
 4. Bump `VERSION` in `sw.js` every time app files change, so phones pick up the update.
-   It is `'v41'` as of 29 Dec 2026.
+   It is `'v42'` as of 2 Jan 2027.
 5. Run `npm test` (Node's built-in test runner) before handing files over.
 
 ## Files
@@ -176,6 +176,7 @@ Gym Log is a personal gym training app. It is a plain-JavaScript PWA with no bui
 - Tab order: Today, Core (focus), Coach, History, Body. Settings opens from Today, the Library from Settings.
 - Workout screen (`sessionParts`, `FX`): one exercise and one set at a time, big weight/reps with − / +, one main button in `#fx-dock`, rest timer inside the page.
   The bar on top has one segment for the warm-up and one per exercise, coloured by block (`--bwarm/--bmain/--bcore/--bfin/--bstr`).
+  The muscles page beside the 3D figure shows the body, Front / Back and Main / Helping at once; it must never need scrolling (check the pull-up, it has the most muscles).
   "Exercises" opens the whole list (`planSheet`), ⋯ opens rarely used options (`moreSheet`). Records show at once (`E.isRecord`).
 - Body tab (`renderBody`, numbers in `js/body.js`): weekly summary, muscles worked / resting, weight, body composition and tape measurements (`settings.body`, one entry a day, all fields optional, part of the backup).
   "Bring in values" (`importSheet`): one day opens in the form to check, more days ask first; `B.mergeBody` never replaces a saved value. A web app has no direct access to Apple Health, Evolt has no export (its screenshots are read instead). Strava was removed at Oktay's request. Never put real measurements in code or tests. No red on bodies. Settings opens from the button on Today.
