@@ -47,6 +47,17 @@ export function miniLine(points) {
   return `<svg class="chart mini" viewBox="0 0 ${W} ${H}" aria-hidden="true"><path d="${d} L${f1(x(n))},${H} L${f1(x(0))},${H} Z" class="area"/><path d="${d}" class="line"/><circle cx="${f1(x(n))}" cy="${f1(y(vals[n]))}" r="4.5" class="dot"/></svg>`;
 }
 
+/** Height along a route. points: [[km, m]…]; tip(km, m) → the two lines shown when you touch it. */
+export function heightChart(points, { label = '', loc = 'en-GB', tip } = {}) {
+  const H = 120, pr = 12, pt = 10, pb = 20; const num = (v) => v.toLocaleString(loc, { maximumFractionDigits: 1 });
+  let lo = Math.min(...points.map(p => p[1])), hi = Math.max(...points.map(p => p[1])); if (hi - lo < 20) { const mid = (hi + lo) / 2; lo = mid - 10; hi = mid + 10; } // a flat route looks flat
+  const grid = ticks(lo, hi).filter((_, i, l) => l.length < 4 || i % 2 === 0); const pl = 10 + Math.max(...grid.map(v => num(v).length)) * 6; const km = points[points.length - 1][0] || 1;
+  const x = (k) => pl + k / km * (W - pl - pr), y = (v) => pt + (1 - (v - lo) / (hi - lo)) * (H - pt - pb); const d = points.map((p, i) => `${i ? 'L' : 'M'}${f1(x(p[0]))},${f1(y(p[1]))}`).join(' ');
+  return svg(H, label, points.map(p => [+f1(x(p[0])), +f1(y(p[1])), ...tip(p[0], p[1])]),
+    `${grid.map(v => `<line x1="${pl}" x2="${W - pr}" y1="${f1(y(v))}" y2="${f1(y(v))}" class="axis"/><text x="${pl - 6}" y="${f1(y(v) + 3.5)}" text-anchor="end" class="tick">${num(v)}</text>`).join('')}
+    <path d="${d} L${f1(x(km))},${H - pb} L${pl},${H - pb} Z" class="area"/><path d="${d}" class="line"/><text x="${pl}" y="${H - 5}" class="tick">0 km</text><text x="${W - pr}" y="${H - 5}" text-anchor="end" class="tick">${num(km)} km</text>`);
+}
+
 /** Bars, one per week. bars: [{ value, tip, name, tick? }]; the last one is this week. goal = dashed line. */
 export function barChart(bars, { goal = 0, label = '', height = 140 } = {}) {
   const H = height, pt = 30, pb = 20; const top = Math.max(goal, ...bars.map(b => b.value), 1); const slot = W / bars.length, w = slot - 8; const base = H - pb;

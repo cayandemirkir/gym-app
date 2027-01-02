@@ -40,17 +40,20 @@ export const db = {
   set: (key, value) => tx('kv', 'readwrite', s => s.put({ key, value })),
   allKv: () => tx('kv', 'readonly', s => s.getAll()),
   /** Replace everything with a backup in ONE transaction: if any write fails, nothing is deleted. */
-  async replaceAll({ sessions, settings, core, notes }) {
+  async replaceAll({ sessions, settings, core, notes, activities }) {
     const d = await open();
     return new Promise((resolve, reject) => {
       const t = d.transaction(['sessions', 'kv'], 'readwrite');
       const ss = t.objectStore('sessions'); const kv = t.objectStore('kv');
       try {
+        // A backup from before the Activities tab has no activities: then the ones on this phone stay.
+        if (!activities) { const old = kv.get('activities'); old.onsuccess = () => { if (old.result) kv.put(old.result); }; }
         ss.clear(); kv.clear();
         for (const s of sessions) ss.put(s);
         kv.put({ key: 'settings', value: settings });
         kv.put({ key: 'core', value: core });
         kv.put({ key: 'notes', value: notes || {} });
+        if (activities) kv.put({ key: 'activities', value: activities });
       } catch (err) { t.abort(); reject(err); return; }
       t.oncomplete = () => resolve();
       t.onerror = () => reject(t.error);

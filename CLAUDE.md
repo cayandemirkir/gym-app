@@ -19,13 +19,13 @@ Gym Log is a personal gym training app. It is a plain-JavaScript PWA with no bui
    - The repo is public: no personal health information, no `.DS_Store`.
 3. **Never delete or break the training data saved on the phone.** Every change must be backward compatible:
    - IndexedDB name `gymapp`, `DB_VERSION = 1`. Do not rename or bump it.
-   - Stores: `sessions` (keyPath `id`) and `kv` (keyPath `key`; keys `settings`, `core`, `notes`).
+   - Stores: `sessions` (keyPath `id`) and `kv` (keyPath `key`; keys `settings`, `core`, `notes`, `activities`).
    - Dates are UTC ISO strings. Keep them that way.
    - New fields must be optional and have defaults. `load()` in `js/app.js` merges saved settings over `DEFAULT_SETTINGS()`.
    - Never remove or rename an existing field that old sessions use.
    - A one-time change to a saved setting needs a flag so it runs only once. Example: `settings.lookV = 2` switched the theme to Sand once.
 4. Bump `VERSION` in `sw.js` every time app files change, so phones pick up the update.
-   It is `'v43'` as of 2 Jan 2027.
+   It is `'v44'` as of 2 Jan 2027.
 5. Run `npm test` (Node's built-in test runner) before handing files over.
 
 ## Files
@@ -44,6 +44,9 @@ Gym Log is a personal gym training app. It is a plain-JavaScript PWA with no bui
 | `js/coach.js` | Numbers for the Coach tab: review, mood, weekly rhythm, change against last time, weekly challenge. |
 | `js/progress.js` | Numbers for the graphs in History: one line per exercise (`series`), overall strength, last weeks. |
 | `js/finish.js` | The Finish screen: numbers of the workout (`finishStats`) and its pages (`finishPages`). |
+| `js/outdoor.js` | Numbers for the Activities tab: cleaning, merging without doubles, route packing (encoded polyline, at most 400 points) and drawing, splits, weeks, calories. |
+| `js/trackimport.js` | Reads GPX, TCX, FIT (also .gz) and the whole Strava download (.zip with `activities.csv`). Loaded only when needed, saves nothing itself. |
+| `js/outdoorview.js` | The Activities tab: pages, sheets and its actions (`activityTab(...)`, used by `app.js`). |
 | `js/app.js` | All screens, rendering, actions and event handlers (~87 KB). Uses `data-action` for clicks and `data-field` for inputs. |
 | `js/engine.js` | Training logic with no DOM: building sessions, rotation, progression, the core ladder, calories, backup validation. Covered by the tests. |
 | `js/db.js` | IndexedDB wrapper: get/set kv, sessions, and an atomic `replaceAll` used by backup import. |
@@ -174,7 +177,10 @@ Gym Log is a personal gym training app. It is a plain-JavaScript PWA with no bui
   - During a workout (rest times, warm-up sets, sounds, screen)
   - Look & language
   - Backup & data
-- Tab order: Today, Core (focus), Coach, History, Body. Settings opens from Today, the Library from Settings.
+- Activities tab (`view.tab = 'out'`): runs, rides, walks, hikes, swims. Saved in `kv` → `activities` (list, fields at the top of `js/outdoor.js`), part of the backup; restoring an older backup without them keeps the ones on the phone. They don't change gym streaks, records, targets or the plan. Files and entries by hand; saved activities are never overwritten by an import.
+  The route is drawn without internet; the OpenStreetMap picture behind it only after "Show the map" (`settings.mapTiles`, attribution must stay visible, never load tiles ahead). Never put real routes or activities in code or tests: the repo is public.
+  Strava's API needs a client secret (so a server) and a paid Strava subscription, and its data may be kept for 7 days at most (API policy 6.2, checked 2 Jan 2027). Nothing from the API is used now.
+- Tab order: Today, Core (focus), Activities, Coach, History, Body. Settings opens from Today, the Library from Settings.
 - Workout screen (`sessionParts`, `FX`): one exercise and one set at a time, big weight/reps with − / +, one main button in `#fx-dock`, rest timer inside the page.
   The bar on top has one segment for the warm-up and one per exercise, coloured by block (`--bwarm/--bmain/--bcore/--bfin/--bstr`).
   The muscles page beside the 3D figure shows the body, Front / Back and Main / Helping at once; it must never need scrolling (check the pull-up, it has the most muscles).

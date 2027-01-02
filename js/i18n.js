@@ -10,7 +10,7 @@ export const locale = () => (lang === 'tr' ? 'tr-TR' : 'en-GB');
 const fill = (s, vars) => (vars ? s.replace(/\{(\w+)\}/g, (_, k) => (vars[k] ?? '')) : s);
 export function t(s, vars) {
   const tr = lang === 'tr' ? TR[s] : null;
-  return fill(tr ?? s.replace(/^(nav|mm|gym|tag):/, ''), vars); // 'nav:' marks a word that means something else elsewhere (Back button vs. Back muscles)
+  return fill(tr ?? s.replace(/^(nav|mm|gym|tag|tab):/, ''), vars); // 'nav:' marks a word that means something else elsewhere (Back button vs. Back muscles)
 }
 
 /** Texts made by the program engine (targets, wins), translated by pattern. */
@@ -305,7 +305,7 @@ const TR = {
   'More options': 'Diğer seçenekler', 'Previous exercise': 'Önceki hareket', 'Next exercise': 'Sıradaki hareket', 'New record!': 'Yeni rekor!', 'Finish set {n}': '{n}. seti bitir',
   'Skip rest': 'Dinlenmeyi geç', 'No timer ✓': 'Sayaçsız ✓', 'Undo set': 'Seti geri al', 'Exercise done': 'Hareket tamam', 'All sets done': 'Bütün setler tamam', 'Goal': 'Hedef', 'Last time': 'Geçen sefer', 'My note': 'Notum', 'Workout': 'Antrenman',
   'Add a core exercise': 'Core hareketi ekle', 'Again': 'Tekrar', 'Age': 'Yaş', 'All sessions': 'Tüm seanslar',
-  'All sessions, core levels and notes will be deleted from this phone. Export a backup first if unsure.': 'Tüm seanslar, core seviyeleri ve notlar bu telefondan silinir. Emin değilsen önce yedek al.',
+  'All sessions, activities, core levels and notes will be deleted from this phone. Export a backup first if unsure.': 'Tüm seanslar, core seviyeleri ve notlar bu telefondan silinir. Emin değilsen önce yedek al.',
   'All workouts': 'Tüm antrenmanlar',
   '3D figure: MakeHuman (CC0) · three.js (MIT) · Anatomy map: react-body-highlighter (MIT, © 2020 GV79) · Fonts: OFL.': '3D figür: MakeHuman (CC0) · three.js (MIT) · Anatomi haritası: react-body-highlighter (MIT, © 2020 GV79) · Yazı tipleri: OFL.',
   'Anything you want to remember for this exercise next time, like the seat height or pin number on the machine. It shows up inside your workout.': 'Bu hareket için bir dahaki sefere hatırlamak istediğin her şey, örneğin koltuk yüksekliği ya da makinedeki pim numarası. Antrenman sırasında görünür.',
@@ -551,6 +551,34 @@ const TR = {
   'For every exercise with a weight, the app compares each workout with your first time. The line is the average of all those exercises.': 'Uygulama, ağırlıkla yaptığın her harekette her antrenmanı ilk seferinle karşılaştırır. Çizgi bu hareketlerin ortalamasıdır.',
   'It uses your estimated 1-rep max, so more reps count as progress too, not only more weight.': 'Tahmini 1 tekrar maksimumunu kullanır; yani sadece daha çok ağırlık değil, daha çok tekrar da gelişim sayılır.',
   'A dip after a break or a tired day is normal.': 'Ara verdikten sonra ya da yorgun bir günde düşüş normaldir.',
+  // activities outside the gym
+  'tab:Activity': 'Aktivite', 'Activities': 'Aktiviteler', 'activities': 'aktivite', '{n} activity': '{n} aktivite', '{n} activities': '{n} aktivite',
+  'Run': 'Koşu', 'Ride': 'Bisiklet', 'Walk': 'Yürüyüş', 'Hike': 'Doğa yürüyüşü', 'Swim': 'Yüzme', 'nav:Other': 'Diğer',
+  'pace': 'tempo', 'speed': 'hız','distance': 'mesafe', 'time': 'süre', 'climbed': 'tırmanış', 'heart rate': 'nabız', 'heart rate (max {n})': 'nabız (en çok {n})',
+  'Your runs, rides and walks': 'Koşuların, sürüşlerin, yürüyüşlerin',
+  'Bring them in from Strava or your watch with their route, or write them down yourself. Everything stays on this phone.': 'Strava\'dan ya da saatinden rotasıyla birlikte ekle ya da kendin yaz. Her şey bu telefonda kalır.',
+  'Add an activity': 'Aktivite ekle', 'Last week: {x}': 'Geçen hafta: {x}', 'Show older ({n})': 'Daha eskileri göster ({n})',
+  'Route': 'Rota', 'nav:Finish': 'Bitiş', 'nav:Start': 'Başlangıç', 'Show the map': 'Haritayı göster', 'Hide the map': 'Haritayı gizle',
+  'The map comes from OpenStreetMap over the internet. They then see which area you look at, nothing else from the app.': 'Harita internetten, OpenStreetMap\'ten gelir. Onlar sadece hangi bölgeye baktığını görür, uygulamadan başka bir şey görmez.',
+  'Every kilometre': 'Her kilometre', 'Every {n} km': 'Her {n} km',
+  'In {u}, without the time you stood still. The fastest part is highlighted.': '{u} olarak, durduğun süreler hariç. En hızlı bölüm vurgulu.',
+  'Height': 'Yükseklik', 'Change name or type': 'Adını ya da türünü değiştir', 'Delete this activity': 'Bu aktiviteyi sil', 'Delete this activity?': 'Bu aktivite silinsin mi?',
+  'This removes it from this phone. It stays in Strava or wherever it came from.': 'Bu telefondan silinir. Strava\'da ya da geldiği yerde kalır.',
+  'Outside the gym this week': 'Bu hafta salon dışında', 'Nothing outside the gym this week yet': 'Bu hafta salon dışında henüz bir şey yok',
+  'Add activities': 'Aktivite ekle', 'From a file': 'Dosyadan', 'Choose files': 'Dosya seç', 'By hand': 'Elle', 'Write one down': 'Kendin yaz',
+  'GPX, TCX or FIT from Strava, Garmin or another app, or the whole Strava download (.zip). You can choose several.': 'Strava, Garmin ya da başka bir uygulamadan GPX, TCX veya FIT; ya da Strava\'nın toplu indirmesi (.zip). Birden fazla seçebilirsin.',
+  'One activity from Strava': 'Strava\'dan tek aktivite', 'Everything from Strava at once': 'Strava\'daki her şey bir kerede',
+  'Open strava.com in Safari and sign in. It does not work in the Strava app.': 'Safari\'de strava.com\'u aç ve giriş yap. Strava uygulamasında bu seçenek yok.',
+  'Open the activity → ⋯ → <b>Export GPX</b>.': 'Aktiviteyi aç → ⋯ → <b>Export GPX</b>.', 'Choose that file here.': 'O dosyayı burada seç.',
+  'strava.com → Settings → My Account → Download your account → Get Started.': 'strava.com → Settings → My Account → Download your account → Get Started.',
+  'Tap only <b>Request download</b>. Deleting the account is on the same page; leave that alone.': 'Sadece <b>Request download</b>\'a bas. Aynı sayfada hesap silme de olabilir, ona dokunma.',
+  'Strava sends an email with a link, often after a few hours. Save the .zip and choose it here. You don\'t need to unpack it.': 'Strava, genelde birkaç saat içinde, e-postayla bir bağlantı yollar. Zip dosyasını kaydet ve burada seç. Açmana gerek yok.',
+  'You can do this again later: what is already here is not added twice. Gym workouts in it are left out.': 'Bunu sonra tekrar yapabilirsin: burada olanlar iki kez eklenmez. İçindeki salon antrenmanları alınmaz.',
+  'Edit activity': 'Aktiviteyi düzenle', 'New activity': 'Yeni aktivite', 'Type': 'Tür','Hours': 'Saat','Climbed (m)': 'Tırmanış (m)', 'Name (optional)': 'Ad (isteğe bağlı)',
+  'Fill in a distance or a time, and a day that is not in the future.': 'Mesafe ya da süre gir; tarih gelecekte olmasın.', 'Saved.': 'Kaydedildi.',
+  '{n} files could not be read.': '{n} dosya okunamadı.', 'No activity found in it. Choose a GPX, TCX or FIT file, or the .zip from Strava.': 'İçinde aktivite bulunamadı. GPX, TCX veya FIT dosyası ya da Strava\'nın zip dosyasını seç.',
+  'Add {n} activities?': '{n} aktivite eklensin mi?', '{n} are already here and stay as they are.': '{n} tanesi zaten burada, olduğu gibi kalır.',
+  'The files could not be read. Nothing was changed.': 'Dosyalar okunamadı. Hiçbir şey değişmedi.',
   // your measurements and the plan
   'Lose fat': 'Yağ yakmak', 'Build muscle': 'Kas yapmak', 'Both, slowly': 'İkisi birden, yavaş yavaş', 'Stay fit, change nothing': 'Formda kalmak, plan değişmesin',
   '{n} min warm-up': '{n} dk ısınma',

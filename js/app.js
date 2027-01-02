@@ -11,6 +11,8 @@ import * as C from './coach.js';
 import { HOLD_DAYS, BREAK_DAYS } from './target.js';
 import * as P from './progress.js';
 import { finishPages } from './finish.js';
+import { cleanList } from './outdoor.js';
+import { activityTab } from './outdoorview.js';
 import { muscleMap, muscleLegend, bodyMap, MUSCLE_NAMES } from './musclemap.js';
 import { HAS_3D, use3d, preview3d, still3d, savePreviews, hydrate3d } from './player3d.js';
 import { THEMES, FONTS, applyLook } from './theme.js';
@@ -19,7 +21,7 @@ import { t, tDyn, setLang, LANGS, locale } from './i18n.js';
 import * as sound from './sound.js';
 
 // ───────── state ─────────
-const state = { sessions: [], settings: E.DEFAULT_SETTINGS(), core: E.DEFAULT_CORE(), notes: {} };
+const state = { sessions: [], settings: E.DEFAULT_SETTINGS(), core: E.DEFAULT_CORE(), notes: {}, acts: [] };
 const view = { tab: 'today', detail: null, openUid: null, sheet: null, summary: null, libGroup: 'All', histMode: 'progress', weekStat: 'workouts', exStat: 'value', exRange: 0, slide: {}, histOpen: {}, cal: null, coreDraft: null, toast: null, patDraft: null, sel: null, pr: null, bodyWeek: 0, bodyMode: 'worked', metric: 'weight', histAll: false, histGroup: 'All', scrolls: [], edit: null };
 const rest = { endAt: 0, label: '', total: 0, said: 0 };
 // Timer for timed exercises (plank, carries…): phase 'count' = 3-2-1, phase 'run' = counting down the chosen time.
@@ -64,6 +66,7 @@ async function load() {
   state.settings = { ...E.DEFAULT_SETTINGS(), ...saved };
   state.core = E.mergeCore(await db.get('core', {}));
   state.notes = await db.get('notes', {});
+  state.acts = cleanList(await db.get('activities', []));
   if (!FONTS.some(f => f.id === state.settings.font)) state.settings.font = 'sf'; // a font that was removed → iPhone font
   if (!THEMES.some(x => x.id === state.settings.theme)) state.settings.theme = 'sand'; // a theme that was removed → Sand
   // Dec 2026: Sand became the default look. Switch once; a theme you pick later stays.
@@ -83,6 +86,8 @@ async function saveMeta() {
   await db.set('core', state.core);
   await db.set('notes', state.notes);
 }
+/** Runs, rides and walks: saved first, shown only when that worked. */
+async function saveActs(list) { await db.set('activities', list); state.acts = list; }
 let saveTimer;
 function saveActiveSoon() {
   clearTimeout(saveTimer);
@@ -149,6 +154,7 @@ const ICONS = {
   today: '<path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11"/>',
   history: '<path d="M4 19V5M4 19h16M8 15l3.5-4 3 2.5L20 7"/>',
   core: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1" fill="currentColor"/>',
+  out: '<circle cx="6" cy="18.5" r="2.3"/><circle cx="18" cy="5.5" r="2.3"/><path d="M8.3 18.5H15a3.3 3.3 0 0 0 0-6.6H9a3.2 3.2 0 0 1 0-6.4h6.7"/>',
   coach: '<circle cx="9" cy="14.5" r="6"/><circle cx="9" cy="14.5" r="1.7"/><path d="M9 8.5h12v4.2h-6.3M9 3v2M4.6 4.4l1 1.7"/>',
   library: '<path d="M5 4.5h4v15H5zM10.5 4.5h4v15h-4zM16 5.5l3.4-.9 3.1 14.4-3.4.8z"/>',
   more: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/>',
@@ -156,7 +162,7 @@ const ICONS = {
 };
 const icon = (k) => `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[k]}</svg>`;
 const tabbar = () => { const locked = !!E.active(state);
-  return `<nav class="tabbar ${locked ? 'locked' : ''}">${[['today', t('Today')], ['core', focusName()], ['coach', t('nav:Coach')], ['history', t('History')], ['body', t('nav:Body')]]
+  return `<nav class="tabbar ${locked ? 'locked' : ''}">${[['today', t('Today')], ['core', focusName()], ['out', t('tab:Activity')], ['coach', t('nav:Coach')], ['history', t('History')], ['body', t('nav:Body')]]
   .map(([k, l]) => `<button class="${view.tab === k ? 'on' : ''}" data-action="tab" data-v="${k}">${icon(k)}${l}</button>`).join('')}</nav>`; };
 
 // ───────── TODAY ─────────
@@ -202,6 +208,7 @@ function renderToday() {
     <div><b>🔥 ${wk.streak}</b><span>${t('week streak')}</span></div>
     <div><b>${d.length}</b><span>${t('sessions')}</span></div>
   </section>
+  ${acts.todayCard()}
   <section class="card today-plan" id="today-plan">
     <h3>${t("Today's plan")}</h3>
     <ul class="plan">
@@ -740,6 +747,9 @@ function renderSessionDetail(id) {
   ${items}
   <button class="btn danger-ghost h-del" data-action="del-sess" data-v="${s.id}">${t('Delete this session')}</button>`;
 }
+
+// ───────── ACTIVITIES (js/outdoorview.js) ─────────
+const acts = activityTab({ state, view, esc, num: (n) => num(n), fmtDate, fmtTime, localDay: E.localDay, saveMeta, saveActs, confirmSheet, toast, render });
 
 // ───────── BODY ─────────
 const inTime = (h) => (h < 20 ? t('in ~{n} h', { n: Math.max(1, Math.round(h)) }) : Math.round(h / 24) <= 1 ? t('in ~1 day') : t('in ~{n} days', { n: Math.round(h / 24) }));
@@ -1305,6 +1315,7 @@ function renderSheet() {
   } else if (sh.type === 'mix-done') { body = mixDoneSheet(sh);
   } else if (sh.type === 'months') { body = monthSheet();
   } else if (sh.type === 'body') { body = bodySheet(sh.d, sh.draft, sh.note);
+  } else if (acts.sheets[sh.type]) { body = acts.sheets[sh.type](sh);
   } else if (sh.type === 'body-import') { body = importSheet();
   } else if (sh.type === 'superset' && E.active(state)) { body = supersetSheet(E.active(state), sh.uid);
   } else if (sh.type === 'locked') {
@@ -1384,6 +1395,7 @@ function render() {
     else if (view.tab === 'today') html = renderToday();
     else if (view.tab === 'history') html = renderHistory();
     else if (view.tab === 'core') html = renderCore();
+    else if (view.tab === 'out') html = acts.page();
     else if (view.tab === 'body') html = renderBody();
     else if (view.tab === 'coach') html = renderCoach();
     else if (view.tab === 'library') html = renderLibrary();
@@ -1853,7 +1865,7 @@ const actions = {
   'inj-healed': async (v) => { state.settings.injuries = E.injuriesOf(state).filter(x => x.area !== v); await saveMeta(); toast(t('Great! Exercises for your {x} are back in the plan.', { x: areaName(v).toLowerCase() })); },
   'inj-notyet': async (v) => { const x = E.injuriesOf(state).find(i => i.area === v); if (x) x.at = E.strengthDone(state).length; await saveMeta(); },
   export: async () => {
-    const data = { app: 'gymapp', version: 1, exportedAt: new Date().toISOString(), sessions: state.sessions, settings: state.settings, core: state.core, notes: state.notes };
+    const data = { app: 'gymapp', version: 1, exportedAt: new Date().toISOString(), sessions: state.sessions, settings: state.settings, core: state.core, notes: state.notes, activities: state.acts };
     const name = `gym-backup-${E.localDay()}.json`;
     const file = new File([JSON.stringify(data)], name, { type: 'application/json' });
     try {
@@ -1862,7 +1874,7 @@ const actions = {
       state.settings.lastBackup = new Date().toISOString(); await saveMeta();
     } catch (_) { /* user cancelled share */ }
   },
-  reset: () => confirmSheet(t('Erase everything?'), t('All sessions, core levels and notes will be deleted from this phone. Export a backup first if unsure.'), t('Erase all'), async () => {
+  reset: () => confirmSheet(t('Erase everything?'), t('All sessions, activities, core levels and notes will be deleted from this phone. Export a backup first if unsure.'), t('Erase all'), async () => {
     await db.clearAll(); location.reload();
   }, true),
   'rest-add': () => { rest.endAt += 15000; rest.total = Math.max(rest.total, (rest.endAt - Date.now()) / 1000); rest.planned = false; sound.cancelCountdown('rest'); tickRest(); },
@@ -1870,6 +1882,7 @@ const actions = {
   'close-sheet': () => { view.sheet = null; },
   'hw-edit': async (v) => { if (!v && view.warmEdit) { const s = state.sessions.find(x => x.id === view.warmEdit); if (s) await db.putSession(s); } view.warmEdit = v || null; },
   'confirm-yes': async () => { if (view.sheet.keep && Date.now() - view.sheet.at < 600) return; const fn = view.sheet.fn; view.sheet = null; await fn(); },
+  ...acts.actions,
   'confirm-alt': async () => { const fn = view.sheet.alt.fn; view.sheet = null; await fn(); },
 };
 
@@ -2004,6 +2017,7 @@ document.addEventListener('change', async (e) => {
     finally { say(''); el.value = ''; }
     return;
   }
+  if (f === 'act-files') { await acts.pickFiles(el); return; }
   if (f === 'health-file') {
     const file = el.files[0]; if (!file) return; const sheet = view.sheet;
     const say = (x) => { const p = document.getElementById('health-progress'); if (p) p.textContent = x; };

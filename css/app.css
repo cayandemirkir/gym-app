@@ -817,3 +817,19 @@ body.sum-on { overflow: hidden; }
 .ed-row { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-top: 1px solid var(--line); } .ed-row .setbtn { flex: none; } .ed-row > span { flex: 1; font-size: 14px; color: var(--muted); white-space: nowrap; } .ed-row label { display: flex; align-items: center; gap: 5px; } .ed-row label small { width: 34px; color: var(--muted); font-size: 12px; } .ed-row input.num { width: 72px; } .ed-row:not(.on) input.num { opacity: .5; }
 .ed-add { margin-top: 6px; min-height: 44px; }
 .ed-dock { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; display: flex; gap: 10px; max-width: 640px; margin: 0 auto; padding: 10px 14px calc(var(--safe-b) + 12px); background: var(--tabbar-bg); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-top: 1px solid var(--line); } .ed-dock .btn.big { flex: 2; width: auto; } .ed-dock .btn.ghost { flex: 1; }
+
+/* ───────── Activities: runs, rides, walks ───────── */
+.tabbar button { min-width: 0; padding: 0 1px; white-space: nowrap; }
+.o-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.o-empty { text-align: center; padding: 26px 18px; } .o-empty svg { width: 190px; max-width: 70%; } .o-empty path { fill: none; stroke: var(--accent); stroke-width: 3; stroke-linecap: round; } .o-empty circle { fill: var(--accent); } .o-empty p { color: var(--muted); margin: 6px 0 16px; }
+.o-shape { width: 56px; height: 56px; flex: none; border-radius: 12px; background: var(--card2); } .o-shape path { fill: none; stroke: var(--accent); stroke-width: 2.4; stroke-linejoin: round; stroke-linecap: round; } .o-shape.none, .o-ic { display: grid; place-items: center; font-size: 24px; }
+.o-nums { display: block; font-size: 14px; margin-top: 3px; font-variant-numeric: tabular-nums; } .o-nums b { font-weight: 700; }
+.b-stats.p-3 b small { font-size: 13px; }
+.o-name { overflow-wrap: anywhere; } .o-stats { row-gap: 14px; margin: 4px 0; }
+.o-mapcard { padding: 0; overflow: hidden; } .o-map { position: relative; background: var(--card2); } .o-map svg { display: block; width: 100%; height: auto; }
+.o-map path { fill: none; stroke-linejoin: round; stroke-linecap: round; } .o-map .way { stroke: var(--accent); stroke-width: 3.5; } .o-map .halo { stroke: var(--card); stroke-width: 7; } .o-map.on .halo { stroke: #fff; opacity: .85; }
+.o-map circle { stroke: #fff; stroke-width: 2.5; } .o-map .start { fill: #2a9d5c; } .o-map .end { fill: #33302c; }
+.o-osm { position: absolute; right: 0; bottom: 0; padding: 2px 6px; font-size: 11px; background: rgba(255,255,255,.85); color: #222; text-decoration: none; }
+.o-key { display: flex; align-items: center; gap: 14px; padding: 10px 14px; font-size: 13px; } .o-key i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; } .o-key .start { background: #2a9d5c; } .o-key .end { background: #33302c; box-shadow: 0 0 0 1px var(--line); } .o-key .btn { margin-left: auto; } .o-mapcard > p { margin: 0; padding: 0 14px 12px; }
+.o-split { display: grid; grid-template-columns: 28px 1fr 46px; align-items: center; gap: 10px; min-height: 28px; font-size: 14px; font-variant-numeric: tabular-nums; } .o-split span { color: var(--muted); } .o-split div { height: 12px; } .o-split i { display: block; height: 100%; border-radius: 4px; background: var(--accent); opacity: .4; } .o-split.best i { opacity: 1; } .o-split b { text-align: right; }
+.o-form { margin-bottom: 10px; } .o-form label { min-width: 0; } .o-form input { width: 100%; min-width: 0; }

@@ -22,6 +22,7 @@ export function validateBackup(data) {
   }
   if (data.settings != null && typeof data.settings !== 'object') throw new Error('Backup settings are broken');
   if (data.core != null && typeof data.core !== 'object') throw new Error('Backup core data is broken');
+  if (data.activities != null && !Array.isArray(data.activities)) throw new Error('Backup activities are broken');
   return { ...data, settings: data.settings || {}, core: data.core || {}, notes: data.notes || {} };
 }
 
