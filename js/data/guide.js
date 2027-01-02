@@ -487,4 +487,156 @@ export const GUIDE = {
     ],
     src: ['https://fitbod.me/exercises/cable-hip-extension', 'https://totalshape.com/training/how-to-do-cable-kickbacks', LOG + 'cable-glute-kickback/'],
   },
+  hip_abduction: {
+    do: [
+      ['Sit all the way back: lower back and hips against the pad.', 'Sonuna kadar geri otur: belin ve kalçan yastığa değsin.'],
+      ['Sit tall, tighten your belly and hold the handles lightly.', 'Dik otur, karnını sık, tutacakları hafifçe tut.'],
+      ['Push your knees out smoothly and pause for a moment.', 'Dizlerini yumuşakça dışa it, bir an bekle.'],
+      ['Let them back in slowly, about twice as long as the push.', 'Yavaşça geri getir: dönüş, itişin iki katı kadar sürsün.'],
+    ],
+    dont: [
+      ['Do not rock your upper body to get the weight moving.', 'Ağırlığı oynatmak için gövdeni sallama.'],
+      ['Do not let your hips lift or tilt: that means it is too heavy.', 'Kalçanı kaldırma veya yana yatırma: bu, ağırlığın fazla olduğunu gösterir.'],
+      ['Do not let the weights slam down between reps.', 'Tekrarlar arasında ağırlıkları çarptırma.'],
+    ],
+    src: ['https://fitbod.me/exercises/machine-hip-abductor', LOG + 'hip-abduction-machine/', 'https://biologyinsights.com/how-to-use-the-hip-abduction-machine-properly/'],
+  },
+  hip_adduction: {
+    do: [
+      ['Set the start so you feel only a light stretch in your inner thighs.', 'Başlangıcı, iç bacağında sadece hafif bir gerilme hissedecek şekilde ayarla.'],
+      ['Sit all the way back and hold the handles to stay still.', 'Sonuna kadar geri otur, sabit kalmak için tutacakları tut.'],
+      ['Squeeze your knees together and pause for a second.', 'Dizlerini birbirine doğru sık, bir saniye bekle.'],
+      ['Open slowly, for 2 to 3 seconds.', 'Yavaşça aç: 2–3 saniye sürsün.'],
+    ],
+    dont: [
+      ['Do not start too wide: a sharp pull in the groin means move it in.', 'Çok açık başlama: kasıkta keskin bir çekilme varsa açıklığı azalt.'],
+      ['Do not let the pads snap open or slam together.', 'Yastıkların birden açılmasına veya çarpmasına izin verme.'],
+      ['Do not let your hips slide or lift off the seat.', 'Kalçan koltukta kaymasın, koltuktan kalkmasın.'],
+    ],
+    src: ['https://fitbod.me/exercises/machine-hip-adductor', 'https://www.puregym.com/exercises/legs/inner-outer-thigh/seated-hip-adduction/', LOG + 'hip-adduction-machine/'],
+  },
+  seated_calf: {
+    do: [
+      ['Put the balls of your feet on the step, heels hanging free.', 'Ayak önünü basamağa koy, topukların boşta olsun.'],
+      ['Set the pad snug on your thighs, just above the knees.', 'Yastığı dizlerinin hemen üstüne, uyluğuna tam oturt.'],
+      ['Lower your heels until you feel a stretch and pause there.', 'Topuklarını gerilme hissedene kadar indir, orada kısa bekle.'],
+      ['Then rise as high as you can, with control.', 'Sonra kontrollü şekilde çıkabildiğin kadar yüksel.'],
+    ],
+    dont: [
+      ['Do not bounce at the bottom.', 'Altta yaylanma.'],
+      ['Do not use so much weight that you only do half the way.', 'Hareketi yarım yaptıracak kadar ağır yükleme.'],
+    ],
+    src: ['https://www.hevyapp.com/exercises/seated-calf-raises/', LOG + 'seated-calf-raise/'],
+  },
+  leg_press_calf: {
+    do: [
+      ['Put only the front of your feet on the lower edge of the plate.', 'Plakanın alt kenarına sadece ayağının ön kısmını koy.'],
+      ['Keep your back and head on the pad.', 'Sırtın ve başın yastıkta kalsın.'],
+      ['Press with your toes, then let your heels come back until you feel a light stretch.', 'Ayak ucunla it, sonra topuklarını hafif bir gerilme hissedene kadar geri bırak.'],
+    ],
+    dont: [
+      ['Do not lock your knees back: keep them almost straight and still.', 'Dizlerini geriye kilitleme: neredeyse düz ve sabit kalsınlar.'],
+      ['Do not bend and push with your knees.', 'Dizlerini büküp onlarla itme.'],
+      ['Do not jerk or bounce the weight.', 'Ağırlığı sarsarak veya yaylanarak oynatma.'],
+    ],
+    src: [NASM + 'exercise-library/leg-press-calf-raise', LOG + 'calf-raise-in-leg-press/'],
+  },
+
+  // ───────── SHOULDERS ─────────
+  shoulder_press_machine: {
+    do: [
+      ['Set the seat so the handles are at shoulder height or just above.', 'Koltuğu, tutacaklar omuz hizasında veya biraz üstünde olacak şekilde ayarla.'],
+      ['Use the handles that face each other: elbows point forward, wrists straight.', 'Birbirine bakan tutacakları kullan: dirsekler öne baksın, bilekler düz olsun.'],
+      ['Shoulder blades down and back, back on the pad.', 'Kürek kemiklerin aşağıda ve geride, sırtın yastıkta olsun.'],
+      ['Press until your arms are almost straight, then lower slowly.', 'Kolların neredeyse düz olana kadar it, sonra yavaşça indir.'],
+    ],
+    dont: [
+      ['Do not lock your elbows at the top.', 'Üstte dirseklerini kilitleme.'],
+      ['Do not arch your lower back away from the pad to push more.', 'Daha çok itmek için belini yastıktan ayırma.'],
+      ['Do not go lower than your shoulders feel good with: stop if it hurts.', 'Omzunun rahat ettiğinden fazla inme: acırsa bırak.'],
+    ],
+    src: [ACE + '187/seated-machine-close-grip-shoulder-press/', ACE + '186/seated-shoulder-press/', LOG + 'machine-shoulder-press/'],
+  },
+  db_shoulder_press_neutral: {
+    do: [
+      ['Keep your back on the pad, belly tight, feet flat.', 'Sırtın yastıkta, karnın sıkı, ayakların yerde düz olsun.'],
+      ['Elbows a little in front of your body, palms facing each other.', 'Dirseklerin gövdenin biraz önünde, avuçların birbirine baksın.'],
+      ['Keep your wrists straight above your elbows.', 'Bileklerin düz ve dirseklerinin üstünde kalsın.'],
+      ['Stop just before your arms lock, then lower slowly.', 'Kolların kilitlenmeden hemen önce dur, sonra yavaşça indir.'],
+    ],
+    dont: [
+      ['Do not lean back or arch your lower back.', 'Geriye yaslanma, belini çukurlaştırma.'],
+      ['Do not bounce at the bottom or push with your legs.', 'Altta yaylanma, bacaklarınla itme.'],
+      ['Do not pull your elbows behind your body.', 'Dirseklerini gövdenin arkasına çekme.'],
+    ],
+    src: [PT + 'shoulders-for-men/seated-dumbbell-press', LOG + 'seated-dumbbell-shoulder-press/', ACE + '186/seated-shoulder-press/'],
+  },
+  landmine_press: {
+    do: [
+      ['Squeeze your belly and your glutes before you press.', 'İtmeden önce karnını ve kalçanı sık.'],
+      ['Lean slightly into the bar, wrist straight above the elbow.', 'Bara hafifçe yaslan, bileğin düz ve dirseğinin üstünde olsun.'],
+      ['Press up and forward along the path of the bar, until the arm is almost straight.', 'Barın yolunu izleyerek yukarı ve öne it, kolun neredeyse düz olana kadar.'],
+      ['Lower slowly until your hand is close to your shoulder.', 'Elin omzuna yaklaşana kadar yavaşça indir.'],
+    ],
+    dont: [
+      ['Do not arch your back or lift your ribs to finish the press.', 'İtişi bitirmek için belini bükme, kaburgalarını kaldırma.'],
+      ['Do not let your elbow go behind your body.', 'Dirseğin gövdenin arkasına geçmesin.'],
+      ['Do not press straight up as in an overhead press.', 'Baş üstü itiş gibi dimdik yukarı itme.'],
+    ],
+    src: [PT + 'shoulders-for-men/how-to-do-the-landmine-press', 'https://repfitness.com/blogs/training/how-to-landmine-press', LOG + 'one-arm-landmine-press/'],
+  },
+  cable_lateral: {
+    do: [
+      ['Stand side-on to the cable and start with your hand slightly in front of your body.', 'Kabloya yan dur, elin gövdenin biraz önünde başlasın.'],
+      ['Keep a small bend in the elbow and let the elbow lead.', 'Dirseğin hafif bükük kalsın, hareketi dirseğin yönetsin.'],
+      ['Stop at shoulder height.', 'Omuz hizasında dur.'],
+      ['Lower it slowly, for about 3 seconds.', 'Yavaşça indir: yaklaşık 3 saniye.'],
+    ],
+    dont: [
+      ['Do not shrug your shoulder up to your ear.', 'Omzunu kulağına doğru kaldırma.'],
+      ['Do not swing or lean your body to help.', 'Yardım için gövdeni sallama veya yatırma.'],
+      ['Do not use heavy weight: this is a light exercise.', 'Ağır yükleme: bu hafif bir harekettir.'],
+    ],
+    src: [PT + 'shoulders-for-men/cable-lateral-raises', LOG + 'cable-lateral-raise/'],
+  },
+  db_lateral: {
+    do: [
+      ['Stand tall, belly tight, shoulder blades down and back.', 'Dik dur, karnın sıkı, kürek kemiklerin aşağıda ve geride.'],
+      ['Keep your elbows slightly bent and let them lead.', 'Dirseklerin hafif bükük kalsın ve hareketi onlar yönetsin.'],
+      ['Stop when your arms are level with your shoulders.', 'Kolların omuz hizasına gelince dur.'],
+      ['Lower the weights slowly.', 'Ağırlıkları yavaşça indir.'],
+    ],
+    dont: [
+      ['Do not swing or arch your lower back.', 'Sallanma, belini bükme.'],
+      ['Do not go above shoulder height.', 'Omuz hizasını geçme.'],
+      ['Do not bend your wrists.', 'Bileklerini bükme.'],
+    ],
+    src: [ACE + '26/lateral-raise/', LOG + 'dumbbell-lateral-raise/'],
+  },
+  lateral_machine: {
+    do: [
+      ['Set the seat so the pads lie on the outside of your arms, near the elbows.', 'Koltuğu, yastıklar kollarının dışında, dirseklerine yakın olacak şekilde ayarla.'],
+      ['Chest up, back straight.', 'Göğsün yukarıda, sırtın düz olsun.'],
+      ['Raise your upper arms until they are level with the floor and pause.', 'Üst kollarını yere paralel olana kadar kaldır, kısa bekle.'],
+      ['Lower it slowly.', 'Yavaşça indir.'],
+    ],
+    dont: [
+      ['Do not pull with your hands: the elbows do the pushing.', 'Ellerinle çekme: iten dirseklerin olsun.'],
+      ['Do not load it heavy: a light weight is enough here.', 'Ağır yükleme: burada hafif ağırlık yeter.'],
+    ],
+    src: ['https://fitbod.me/exercises/machine-lateral-raise', LOG + 'machine-lateral-raise/'],
+  },
+  cable_ext_rotation: {
+    do: [
+      ['Set the handle at elbow height and stand side-on.', 'Tutacağı dirsek hizasına ayarla, yan dur.'],
+      ['Bend your elbow to 90° and keep it close to your side.', 'Dirseğini 90° bük ve gövdene yakın tut.'],
+      ['Turn your forearm out slowly and come back slowly.', 'Ön kolunu yavaşça dışa çevir, yavaşça geri gel.'],
+      ['Use a very light weight.', 'Çok hafif ağırlık kullan.'],
+    ],
+    dont: [
+      ['Do not let your elbow drift away from your side.', 'Dirseğin gövdenden uzaklaşmasın.'],
+      ['Do not go on if it hurts: this exercise should be free of pain.', 'Acırsa devam etme: bu hareket ağrısız olmalı.'],
+    ],
+    src: ['https://www.orthoinfo.org/bodypart/shoulder/rotator-cuff-and-shoulder-conditioning-program', LOG + 'cable-external-shoulder-rotation/'],
+  },
 };
