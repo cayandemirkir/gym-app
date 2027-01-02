@@ -1,6 +1,6 @@
 // Languages. The app is written in English; t('English text') returns the translation for the chosen language.
 // Missing translations simply show the English text, so nothing can break.
-// Exercise names and how-to tips stay in English (that's how they are named on most gym machines).
+// Exercise names stay in English (that's how they are named on most gym machines). The how-to lines have both languages in js/data/guide.js.
 
 export const LANGS = [{ id: 'en', name: 'English' }, { id: 'tr', name: 'Türkçe' }];
 let lang = 'en';
@@ -322,7 +322,10 @@ const TR = {
   'Enter the distance from the machine to see your average speed and pace.': 'Ortalama hızını ve temponu görmek için makinedeki mesafeyi gir.',
   'Erase all': 'Hepsini sil', 'Erase all data': 'Tüm verileri sil', 'Erase everything?': 'Her şey silinsin mi?',
   'Every finished set counts. Stopping a hold early is fine: write the seconds you did.': 'Biten her set sayılır. Süreli bir hareketi erken bırakmak sorun değil: yaptığın saniyeyi yaz.',
-  'Exercise names and how-to tips stay in English.': 'Hareket adları ve nasıl yapılır ipuçları İngilizce kalır.',
+  'Exercise names stay in English.': 'Hareket adları İngilizce kalır.',
+  'Always': 'Mutlaka yap',
+  'Never': 'Sakın yapma',
+  'Checked with': 'Kontrol edilen kaynaklar',
   'Exercises': 'Hareketler', 'Export backup': 'Yedeği dışa aktar', 'Extra core move': 'Ek core hareketi', 'Female': 'Kadın',
   'Finish workout': 'Antrenmanı bitir', 'Finish workout?': 'Antrenman bitsin mi?', 'Finisher': 'Bitiriş', 'Finisher · 2 rounds, light & quick': 'Bitiriş · 2 tur, hafif ve hızlı',
   'Font': 'Yazı tipi', 'Free run': 'Serbest', 'Free run: start and stop yourself. Timed: pick the minutes, a sound plays at the end.': 'Serbest: kendin başlat ve durdur. Süreli: dakikayı seç, sonunda ses çalar.',

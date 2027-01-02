@@ -25,7 +25,7 @@ Gym Log is a personal gym training app. It is a plain-JavaScript PWA with no bui
    - Never remove or rename an existing field that old sessions use.
    - A one-time change to a saved setting needs a flag so it runs only once. Example: `settings.lookV = 2` switched the theme to Sand once.
 4. Bump `VERSION` in `sw.js` every time app files change, so phones pick up the update.
-   It is `'v42'` as of 2 Jan 2027.
+   It is `'v43'` as of 2 Jan 2027.
 5. Run `npm test` (Node's built-in test runner) before handing files over.
 
 ## Files
@@ -50,6 +50,7 @@ Gym Log is a personal gym training app. It is a plain-JavaScript PWA with no bui
 | `js/data/joints.js` | `AREAS` (neck, shoulder, elbow, wrist, hand/grip, upper back, lower back, hip, knee, ankle) and `LOAD`: for every exercise the areas it stresses, 2 = high, 1 = some. `loadOf(exId, area)`. A new exercise needs a line here (a test checks it). |
 | `js/data/program.js` | Workout templates A/B/C and the extra templates for other weeks (F1/F2 full body, U1/U2 upper, L2 legs, PU push, PL pull; `kind` = colour A/B/C), `DAY_PLANS` (days a week → order), `STRENGTH` (all strength templates), `CORE`, `FOCUS`, finisher, core skills and ladders, warm-up machines, shoulder prep, focus areas, durations. |
 | `js/data/exercises.js` | Exercise library: name, equipment, group, muscles, wrist and shoulder load, weight step, image id, tips. |
+| `js/data/guide.js` | `GUIDE`: the How-to of each exercise as must do (`do`) and must not do (`dont`), every line `[English, Turkish]`, plus `src` (at least 2 expert pages it was checked against, shown as links). Rule from Oktay: look every exercise up one by one on the web before writing or changing a line, and check the 3D movement against the same sources. Without an entry the old `tips` show. |
 | `js/data/anatomy.js`, `js/musclemap.js` | Muscle map drawing. |
 | `js/player3d.js` | Shows the 3D figure in the large animation box. One WebGL canvas for the whole app, moved into the new page after each `render()`. `HAS_3D` lists the exercises that have a 3D movement. If 3D can't run, a still picture stays. There are no old GIFs or photos any more (removed in v34). |
 | `img/moves/<id>.webp` | Small moving pictures of the 3D movements for lists (144 px, see-through background, made from the same `MOVES`). `preview3d()` in `js/player3d.js` gives the path; a missing picture shows the muscle map. Stored on the phone in the `gym-preview-v1` cache (`savePreviews()`), so a changed picture needs a new cache name in both `js/player3d.js` and `sw.js`. |

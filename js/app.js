@@ -3,6 +3,7 @@ import { EX, EXERCISES, GROUPS, BODYWEIGHT } from './data/exercises.js';
 import { TEMPLATES, ROTATION, CORE_SKILLS, CORE_ORDER, CORE_EXTRAS, SHOULDER_PREP, WARMUP_MACHINES, STRETCHES, FOCUS_AREAS, DURATIONS } from './data/program.js';
 import * as E from './engine.js';
 import { AREAS } from './data/joints.js';
+import { GUIDE } from './data/guide.js';
 import * as BP from './bodyplan.js';
 import * as B from './body.js';
 import * as F from './focus.js';
@@ -117,6 +118,16 @@ const still = (exId, cls = 'thumb') => (HAS_3D.has(exId) ? picture(exId, cls, st
 const picture = (exId, cls, src) => `<div class="anim p3d ${cls}"><img src="${src}" alt="" loading="lazy" decoding="async" onerror="window.__noPicture(this,'${exId}','${cls}')"></div>`;
 const noPicture = (exId, cls) => `<div class="anim noimg ${cls}">${muscleMap(EX[exId]?.pm, EX[exId]?.sm)}</div>`;
 window.__noPicture = (img, exId, cls) => { img.parentNode.outerHTML = noPicture(exId, cls); }; // offline and not stored yet: the muscles instead
+/** How to: what you must do and must not do (js/data/guide.js). An exercise without an entry there shows its short tips. */
+function howTo(ex, compact) {
+  const g = GUIDE[ex.id], tr = locale() === 'tr-TR' ? 1 : 0;
+  if (!g) return `<ul class="tips ${compact ? 'compact' : ''}">${ex.tips.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`;
+  const list = (k, title) => `<h4 class="how-h ${k}">${title}</h4><ul class="how ${k}">${g[k].map(x => `<li>${esc(x[tr])}</li>`).join('')}</ul>`;
+  const name = (u) => { const h = new URL(u).hostname.replace(/^(www|blog|learn|health|my|orthoinfo)\./, ''); return SOURCE_NAMES[h] || h; };
+  return `<div class="how-box ${compact ? 'compact' : ''}">${list('do', t('Always'))}${list('dont', t('Never'))}
+    ${compact ? '' : `<p class="how-src">${t('Checked with')}: ${[...new Map(g.src.map(u => [name(u), u]))].map(([n, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(n)}</a>`).join(' · ')}</p>`}</div>`;
+}
+const SOURCE_NAMES = { 'acefitness.org': 'ACE', 'nasm.org': 'NASM', 'nfpt.com': 'NFPT', 'clevelandclinic.org': 'Cleveland Clinic', 'mayoclinic.org': 'Mayo Clinic', 'hss.edu': 'HSS', 'aaos.org': 'AAOS', 'nhs.uk': 'NHS', 'exrx.net': 'ExRx', 'physio-pedia.com': 'Physiopedia', 'issaonline.com': 'ISSA', 'strengthlog.com': 'StrengthLog', 'athleanx.com': 'Athlean-X (PT)', 'harvard.edu': 'Harvard Health', 'yogajournal.com': 'Yoga Journal' };
 function safety(ex) {
   const out = [];
   if (ex.wrist === 0) out.push(`<span class="tag ok">${t('Wrist-free')}</span>`);
@@ -859,7 +870,7 @@ function renderExercise(id) {
   <div class="pad muted">${ex.equip} · ${t(ex.group)}</div>
   ${first ? progress : ''}${anim(id, 'large')}${first ? '' : progress}
   <section class="card"><h3>${ex.group === 'Stretch' ? t('Muscles stretched') : t('Muscles worked')}</h3>${muscleMap(ex.pm, ex.sm)}${muscleLegend(ex.pm, ex.sm)}</section>
-  <section class="card"><h3>${t('How to')}</h3><div class="tags">${safety(ex)}</div><ul class="tips">${ex.tips.map(x => `<li>${esc(x)}</li>`).join('')}</ul></section>
+  <section class="card"><h3>${t('How to')}</h3><div class="tags">${safety(ex)}</div>${howTo(ex)}</section>
   <section class="card"><h3>${t('My notes')} ${infoBtn('notes')}</h3>
     <textarea data-field="note" data-v="${id}" placeholder="${t('e.g. seat 4, back pad 2, use the left machine')}">${esc(state.notes[id] || '')}</textarea></section>
   ${h.length ? `<section class="card"><h3>${t('All sessions')}</h3>${h.slice().reverse().map(x => `<div class="last-row"><span>${fmtDate(x.date, { day: 'numeric', month: 'short', year: '2-digit' })}</span><span>${x.sets.map(s => (+s.w ? `${+s.w}×` : '') + s.r).join(' · ')}</span></div>`).join('')}</section>` : ''}
@@ -960,7 +971,7 @@ function renderCoreLog() {
   <h1 class="pad">${ex.name}</h1>
   <div class="pad muted">${it.sets.length} × ${it.target.r}${it.unit === 'sec' ? ' s' : ''}${sideTxt(it)}</div>
   <section class="card core-media">${swipeMedia(it.exId, 'core-' + it.exId)}
-    <ul class="tips compact">${ex.tips.map(x => `<li>${esc(x)}</li>`).join('')}</ul></section>
+    ${howTo(ex, true)}</section>
   <h2 class="block-h">${t('Your sets today')} ${infoBtn('corelog')}</h2>
   <section class="card">
     ${state.notes[it.exId] ? `<div class="setup">📝 ${t('My note:')} ${esc(state.notes[it.exId])}</div>` : ''}
@@ -1183,7 +1194,7 @@ function renderMore() {
     <label class="field">${t('Font')}${sel('look-font', FONTS.map(f => [f.id, f.name]), s.font)}</label>
     <div class="font-sample">Chest Press · 3 × 10 · 42.5 kg<span>Aa 12</span></div>
     <label class="field">${t('Language')}${sel('lang', LANGS.map(l => [l.id, l.name]), s.lang)}</label>
-    <p class="muted small">${t('Exercise names and how-to tips stay in English.')}</p>`)}
+    <p class="muted small">${t('Exercise names stay in English.')}</p>`)}
   ${setGroup('backup', t('Backup & data'), s.lastBackup ? fmtDate(s.lastBackup) : t('No backup yet'), `
     <div class="actions"><button class="btn" data-action="export">${t('Export backup')}</button>
     <label class="btn ghost">${t('Import backup')}<input type="file" accept="application/json,.json" data-field="import" hidden></label>${infoBtn('backup')}</div>
@@ -1278,7 +1289,7 @@ function renderSheet() {
     const ex = EX[sh.id];
     body = `<div class="info-sheet"><h2>${ex.name}</h2><div class="muted small">${ex.equip} · ${t(ex.group)}</div>${anim(sh.id, 'large')}
       <h3>${ex.group === 'Stretch' ? t('Muscles stretched') : t('Muscles worked')}</h3><div class="info-m">${muscleMap(ex.pm, ex.sm)}${muscleLegend(ex.pm, ex.sm)}</div>
-      <h3>${t('How to')}</h3><div class="tags">${safety(ex)}</div><ul class="tips">${ex.tips.map(x => `<li>${esc(x)}</li>`).join('')}</ul>
+      <h3>${t('How to')}</h3><div class="tags">${safety(ex)}</div>${howTo(ex)}
       <button class="btn ghost" data-action="ex" data-v="${sh.id}">${t('Full page, history & setup notes ›')}</button></div>`;
   } else if (sh.type === 'swap') {
     const a = E.active(state); const it = a.items.find(i => i.uid === sh.uid);

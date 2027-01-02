@@ -1,7 +1,7 @@
 // Service worker: makes the app work offline in the gym.
 // It only caches app files and images. Your workout data lives in IndexedDB and is never touched here.
 // Bump VERSION whenever you change app files so phones pick up the update.
-const VERSION = 'v42';
+const VERSION = 'v43';
 const APP = 'gym-app-' + VERSION;
 const PREVIEW = 'gym-preview-v1'; // ready-made 3D pictures (img/moves and img/moves/still), stored by js/player3d.js. Same name there; change both when a picture changes
 const OCR = 'gym-ocr-v1'; // reads screenshots of body scans (js/ocr, ~7 MB), stored the first time it is used. New files there need a new name
@@ -9,7 +9,7 @@ const FILES = [
   './', './index.html', './manifest.webmanifest', './css/app.css',
   './js/app.js', './js/db.js', './js/engine.js', './js/body.js', './js/focus.js', './js/progress.js', './js/finish.js', './js/coach.js', './js/target.js', './js/bodyplan.js', './js/bodyimport.js', './js/musclemap.js', './js/chart.js', './js/player3d.js', './js/theme.js', './js/i18n.js', './js/sound.js',
   ...['inter', 'plus-jakarta-sans', 'dm-sans'].flatMap(f => [`./fonts/${f}-latin.woff2`, `./fonts/${f}-latin-ext.woff2`]),
-  './js/data/exercises.js', './js/data/program.js', './js/data/anatomy.js', './js/data/joints.js',
+  './js/data/exercises.js', './js/data/program.js', './js/data/anatomy.js', './js/data/joints.js', './js/data/guide.js',
   // 3D exercise figure
   ...['stage.js', 'figure.js', 'moves.js', 'kit.js', 'moves-legs.js', 'moves-upper.js', 'moves-core.js', 'moves-cardio.js', 'moves-stretch.js', 'RoundedBoxGeometry.js', 'three.module.min.js', 'three.core.min.js', 'body.json'].map(f => './js/3d/' + f),
   './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png',

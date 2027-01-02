@@ -945,3 +945,12 @@ test('Finish screen: numbers, and pages also without weights or history', () => 
   const none = E.buildSession('A', st); st.sessions.push(none); E.finishSession(none, st); none.items.forEach(i => i.sets.forEach(s => { s.done = false; }));
   assert.equal(finishStats(none, st).pct, null); for (const p of finishPages(none, [], st, h)) assert.doesNotMatch(p.html, /NaN|undefined|Infinity/);
 });
+
+test('how-to guide: every entry has both languages, must do, must not do and at least two sources', async () => {
+  const { GUIDE } = await import('../js/data/guide.js');
+  for (const [id, g] of Object.entries(GUIDE)) {
+    assert.ok(EX[id], id); assert.ok(g.do.length >= 3 && g.do.length <= 5 && g.dont.length >= 2 && g.dont.length <= 4, id);
+    for (const l of [...g.do, ...g.dont]) { assert.equal(l.length, 2, id); for (const x of l) assert.ok(x.length > 8 && x.length < 170, `${id}: ${x}`); assert.notEqual(l[0], l[1]); }
+    assert.ok(new Set(g.src).size >= 2, id); g.src.forEach(u => assert.match(u, /^https:\/\//, id));
+  }
+});
