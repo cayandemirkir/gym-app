@@ -642,4 +642,309 @@ export const GUIDE = {
     ],
     src: ['https://www.orthoinfo.org/bodypart/shoulder/rotator-cuff-and-shoulder-conditioning-program', LOG + 'cable-external-shoulder-rotation/'],
   },
+  standing_calf: {
+    do: [
+      ['Put the balls of your feet on the step, heels hanging free.', 'Ayak önünü basamağa koy, topukların boşta olsun.'],
+      ['Lower your heels below the step until your calves stretch and pause.', 'Topuklarını baldırın gerilene kadar basamağın altına indir, kısa bekle.'],
+      ['Rise in one smooth motion, as high as you can, and pause again.', 'Tek ve yumuşak bir hareketle çıkabildiğin kadar yüksel, yine bekle.'],
+      ['At the top, press through the big toe side of your feet.', 'Üstte ağırlığı ayak başparmağı tarafına ver.'],
+    ],
+    dont: [
+      ['Do not bounce: that loads the Achilles tendon.', 'Yaylanma: bu, Aşil tendonuna yük bindirir.'],
+      ['Do not cut the movement short because the weight is heavy.', 'Ağırlık fazla diye hareketi yarım bırakma.'],
+      ['Do not sway your body to get up.', 'Yükselmek için gövdeni sallama.'],
+    ],
+    src: [PT + 'legs-for-men/how-to-do-standing-calf-raises', 'https://experiencelife.lifetime.life/article/break-it-down-the-calf-raise/', LOG + 'standing-calf-raise/'],
+  },
+
+  // ───────── ARMS ─────────
+  ez_curl: {
+    do: [
+      ['Hold the angled parts of the bar, palms up, wrists straight.', 'Barın eğimli yerlerinden tut, avuçlar yukarı, bilekler düz.'],
+      ['Belly tight, shoulder blades back, elbows close to your sides.', 'Karın sıkı, kürek kemikleri geride, dirsekler gövdeye yakın olsun.'],
+      ['Curl to about shoulder height and squeeze for a moment.', 'Yaklaşık omuz hizasına kadar bük, bir an sık.'],
+      ['Lower slowly until your arms are long again.', 'Kolların tekrar uzayana kadar yavaşça indir.'],
+    ],
+    dont: [
+      ['Do not swing your body: then the bar is too heavy.', 'Gövdeni sallama: sallıyorsan bar fazla ağır.'],
+      ['Do not let your elbows drift forward or back.', 'Dirseklerin öne veya arkaya kaymasın.'],
+      ['Do not bend your wrists.', 'Bileklerini bükme.'],
+    ],
+    src: [PT + 'how-to-do-ez-bar-curls', LOG + 'ez-curl/'],
+  },
+  rope_hammer_curl: {
+    do: [
+      ['Take a step back so the cable stays tight.', 'Kablo gergin kalsın diye bir adım geri dur.'],
+      ['Thumbs on top, palms facing each other, wrists straight.', 'Başparmaklar üstte, avuçlar birbirine baksın, bilekler düz olsun.'],
+      ['Keep your upper arms still and bend only your elbows.', 'Üst kolların sabit kalsın, sadece dirseklerini bük.'],
+      ['Lower the rope slowly.', 'İpi yavaşça indir.'],
+    ],
+    dont: [
+      ['Do not let your upper arms move back to cheat the weight up.', 'Hile yapmak için üst kollarını arkaya kaçırma.'],
+      ['Do not lean back or swing.', 'Geriye yaslanma, sallanma.'],
+    ],
+    src: [LOG + 'cable-curl-with-rope/', PT + 'how-to-do-the-cable-curl', ACE + '10/hammer-curl/'],
+  },
+  db_hammer_curl: {
+    do: [
+      ['Start with long arms, palms facing your body.', 'Kolların uzun, avuçların gövdene bakar şekilde başla.'],
+      ['Belly tight, shoulders down and back.', 'Karnın sıkı, omuzların aşağıda ve geride olsun.'],
+      ['Keep your wrists straight, in line with your forearms.', 'Bileklerin düz, ön kolunla aynı çizgide kalsın.'],
+      ['Curl with control and lower slowly.', 'Kontrollü bük, yavaşça indir.'],
+    ],
+    dont: [
+      ['Do not swing your elbows forward or your body back.', 'Dirseklerini öne, gövdeni arkaya sallama.'],
+      ['Do not shrug your shoulders.', 'Omuzlarını kaldırma.'],
+      ['Do not turn your wrists during the lift.', 'Hareket sırasında bileklerini çevirme.'],
+    ],
+    src: [ACE + '10/hammer-curl/', LOG + 'hammer-curl/'],
+  },
+  machine_curl: {
+    do: [
+      ['Set the seat so your upper arms and chest rest on the pad.', 'Koltuğu, üst kolların ve göğsün yastığa oturacak şekilde ayarla.'],
+      ['Put your elbows in line with the joint of the machine.', 'Dirseklerini makinenin döndüğü noktayla aynı hizaya koy.'],
+      ['Press your upper arms into the pad while you curl.', 'Bükerken üst kollarını yastığa bastır.'],
+      ['Lower slowly until your arms are almost straight.', 'Kolların neredeyse düz olana kadar yavaşça indir.'],
+    ],
+    dont: [
+      ['Do not lift your upper arms or your body to help.', 'Yardım için üst kollarını veya gövdeni kaldırma.'],
+      ['Do not let the weight drop and pull your elbows straight.', 'Ağırlığı düşürüp dirseklerini birden açtırma.'],
+      ['Do not bend your wrists.', 'Bileklerini bükme.'],
+    ],
+    src: [LOG + 'machine-bicep-curl/', 'https://barbend.com/preacher-curl/', 'https://fitbod.me/exercises/preacher-curl'],
+  },
+  cable_curl: {
+    do: [
+      ['Take a step back so the cable stays tight all the way.', 'Kablo hep gergin kalsın diye bir adım geri dur.'],
+      ['Stand tall, hands shoulder-width, elbows at your sides.', 'Dik dur, eller omuz genişliğinde, dirsekler yanlarında olsun.'],
+      ['Curl with control and hold for a moment at the top.', 'Kontrollü bük, üstte bir an bekle.'],
+      ['Lower the bar slowly.', 'Barı yavaşça indir.'],
+    ],
+    dont: [
+      ['Do not lean back or swing.', 'Geriye yaslanma, sallanma.'],
+      ['Do not let your elbows flare out or slide back.', 'Dirseklerin dışa açılmasın, arkaya kaymasın.'],
+      ['Do not let the cable pull the bar down fast.', 'Kablonun barı hızla aşağı çekmesine izin verme.'],
+    ],
+    src: [PT + 'how-to-do-the-cable-curl', LOG + 'cable-curl-with-bar/'],
+  },
+  concentration_curl: {
+    do: [
+      ['Sit with both feet flat and lean forward from your hips.', 'İki ayağın yere düz basacak şekilde otur, kalçandan öne eğil.'],
+      ['Rest the back of your arm against your inner thigh.', 'Kolunun arkasını iç bacağına daya.'],
+      ['Curl towards your shoulder and squeeze for a moment.', 'Omzuna doğru bük, bir an sık.'],
+      ['Lower slowly until the arm is long.', 'Kolun uzayana kadar yavaşça indir.'],
+    ],
+    dont: [
+      ['Do not use your thigh as a lever to push the weight up.', 'Bacağını, ağırlığı yukarı itmek için kaldıraç gibi kullanma.'],
+      ['Do not let your arm leave your thigh.', 'Kolun bacağından ayrılmasın.'],
+      ['Do not swing your upper body.', 'Gövdeni sallama.'],
+    ],
+    src: ['https://www.puregym.com/exercises/arms-and-shoulders/bicep-curl/concentration-curls/', LOG + 'concentration-curl/', PT + 'concentration-curls-arent-working-for-you-heres-why'],
+  },
+  rope_pushdown: {
+    do: [
+      ['Stand tall, knees soft, belly tight.', 'Dik dur, dizler hafif bükük, karın sıkı olsun.'],
+      ['Keep your elbows close to your sides: only they move.', 'Dirseklerin gövdene yakın kalsın: sadece onlar açılıp kapansın.'],
+      ['Push down slowly until your arms are straight.', 'Kolların düz olana kadar yavaşça aşağı it.'],
+      ['Let the rope come up with control.', 'İpi kontrollü şekilde yukarı bırak.'],
+    ],
+    dont: [
+      ['Do not hang over the rope with your body weight.', 'Gövde ağırlığınla ipin üstüne abanma.'],
+      ['Do not arch your lower back.', 'Belini bükme.'],
+      ['Do not use so much weight that you need to swing.', 'Sallanmanı gerektirecek kadar ağır yükleme.'],
+    ],
+    src: [ACE + '3/triceps-pressdown/', LOG + 'tricep-pushdown-with-rope/'],
+  },
+  vbar_pushdown: {
+    do: [
+      ['Feet shoulder-width, belly tight, back straight.', 'Ayaklar omuz genişliğinde, karın sıkı, sırt düz olsun.'],
+      ['Keep your elbows pinned to your sides.', 'Dirseklerini gövdene sabitle.'],
+      ['Push straight down until your arms are long.', 'Kolların uzayana kadar dümdüz aşağı it.'],
+      ['Come back slowly to chest height.', 'Yavaşça göğüs hizasına dön.'],
+    ],
+    dont: [
+      ['Do not push the bar away from your body.', 'Barı gövdenden uzağa itme.'],
+      ['Do not arch your back or lean far forward.', 'Belini bükme, fazla öne eğilme.'],
+      ['Do not use swing or your legs to help.', 'Sallanarak veya bacaklarınla yardım etme.'],
+    ],
+    src: [LOG + 'tricep-pushdown-with-bar/', 'https://barbend.com/triceps-pushdown/', ACE + '3/triceps-pressdown/'],
+  },
+  triceps_machine: {
+    do: [
+      ['Set the seat so your feet are flat and your upper arms lie on the pad.', 'Koltuğu, ayakların yere düz basacak ve üst kolların yastığa oturacak şekilde ayarla.'],
+      ['Sit tall and hold the handles with palms facing in.', 'Dik otur, tutacakları avuçların içe bakacak şekilde tut.'],
+      ['Straighten your arms until just before they lock.', 'Kollarını kilitlenmeden hemen öncesine kadar aç.'],
+      ['Come back slowly.', 'Yavaşça geri dön.'],
+    ],
+    dont: [
+      ['Do not lock your elbows.', 'Dirseklerini kilitleme.'],
+      ['Do not lift your upper arms off the pad.', 'Üst kollarını yastıktan kaldırma.'],
+      ['Do not push with your upper body: take less weight instead.', 'Gövdenle itme: bunun yerine ağırlığı azalt.'],
+    ],
+    src: ['https://fitbod.me/exercises/machine-tricep-extension', 'https://themanual.com/fitness/tricep-extension-machine-guide'],
+  },
+  db_kickback: {
+    do: [
+      ['One knee and one hand on the bench, back straight, head in line.', 'Bir dizin ve bir elin sehpada, sırtın düz, başın aynı çizgide olsun.'],
+      ['Keep your upper arm close to your body and level with it.', 'Üst kolun gövdene yakın ve onunla paralel kalsın.'],
+      ['Straighten your elbow slowly, then bend it back to 90°.', 'Dirseğini yavaşça aç, sonra 90°ye geri bük.'],
+      ['Keep your wrist straight.', 'Bileğin düz kalsın.'],
+    ],
+    dont: [
+      ['Do not swing the weight or move your upper arm.', 'Ağırlığı sallama, üst kolunu oynatma.'],
+      ['Do not turn your body or let your lower back sag.', 'Gövdeni döndürme, belini çökertme.'],
+      ['Do not go on if your shoulder hurts.', 'Omzun acırsa devam etme.'],
+    ],
+    src: [ACE + '55/triceps-kickback/', 'https://webmd.com/fitness-exercise/how-to-do-triceps-kickbacks'],
+  },
+  single_arm_pushdown: {
+    do: [
+      ['Step back until the cable is tight and put the other hand on your hip.', 'Kablo gerilene kadar geri dur, diğer elini beline koy.'],
+      ['Keep your upper arm close to your side.', 'Üst kolunu gövdene yakın tut.'],
+      ['Move only the elbow and push straight down.', 'Sadece dirseğini oynat ve dümdüz aşağı it.'],
+      ['Come back slowly.', 'Yavaşça geri dön.'],
+    ],
+    dont: [
+      ['Do not push the handle away from your body.', 'Tutacağı gövdenden uzağa itme.'],
+      ['Do not sway or turn your body to help.', 'Yardım için gövdeni sallama veya döndürme.'],
+    ],
+    src: ['https://barbend.com/triceps-pushdown/', LOG + 'tricep-pushdown-with-bar/'],
+  },
+
+  // ───────── CORE ─────────
+  dead_bug: {
+    do: [
+      ['Keep your lower back on the floor from start to finish.', 'Belin baştan sona yerde kalsın.'],
+      ['Arms up, hips and knees at 90°, belly tight.', 'Kollar yukarıda, kalça ve dizler 90°, karın sıkı olsun.'],
+      ['Reach out with the opposite arm and leg, slowly, for 2 to 3 seconds.', 'Çapraz kol ve bacağını 2–3 saniyede yavaşça uzat.'],
+      ['Keep breathing and stop just above the floor.', 'Nefes almaya devam et, yere değmeden hemen önce dur.'],
+    ],
+    dont: [
+      ['Do not let your lower back arch: reach less far instead.', 'Belinin kalkmasına izin verme: gerekirse daha az uzan.'],
+      ['Do not rush.', 'Acele etme.'],
+      ['Do not hold your breath.', 'Nefesini tutma.'],
+    ],
+    src: [NASM + 'exercise-library/dead-bug', 'https://your-pt.com/exercises/dead-bug/'],
+  },
+  plank_knees: {
+    do: [
+      ['Keep a straight line from your head to your knees.', 'Başından dizlerine kadar düz bir çizgi ol.'],
+      ['Elbows under your shoulders, eyes on the floor.', 'Dirsekler omuzların altında, bakışların yerde olsun.'],
+      ['Squeeze your belly and your glutes.', 'Karnını ve kalçanı sık.'],
+      ['Breathe calmly and evenly.', 'Sakin ve düzenli nefes al.'],
+    ],
+    dont: [
+      ['Do not let your hips sag or stick up.', 'Kalçan çökmesin, havaya da kalkmasın.'],
+      ['Do not hold on once your form is gone: stop and rest.', 'Duruşun bozulunca zorlama: bırak ve dinlen.'],
+    ],
+    src: ['https://www.harvardhealth.org/blog/straight-talk-on-planking-2019111318304', 'https://www.hingehealth.com/resources/articles/plank/'],
+  },
+  plank: {
+    do: [
+      ['Keep a straight line from your head to your heels.', 'Başından topuklarına kadar düz bir çizgi ol.'],
+      ['Elbows under your shoulders, push the floor away with your forearms.', 'Dirsekler omuzların altında, ön kollarınla yeri it.'],
+      ['Squeeze your belly and your glutes.', 'Karnını ve kalçanı sık.'],
+      ['Look down and breathe evenly.', 'Yere bak, düzenli nefes al.'],
+    ],
+    dont: [
+      ['Do not let your hips sag: that loads your lower back.', 'Kalçanı çökertme: bu, beline yük bindirir.'],
+      ['Do not push your hips up in the air.', 'Kalçanı havaya dikme.'],
+      ['Do not hold for minutes: good form for up to 30 seconds is enough.', 'Dakikalarca durma: iyi duruşla 30 saniyeye kadar yeter.'],
+    ],
+    src: ['https://www.harvardhealth.org/blog/straight-talk-on-planking-2019111318304', 'https://www.hingehealth.com/resources/articles/plank/'],
+  },
+  side_plank_knees: {
+    do: [
+      ['Put your elbow right under your shoulder.', 'Dirseğini tam omzunun altına koy.'],
+      ['Push through your knee and forearm and lift your hips.', 'Dizin ve ön kolunla iterek kalçanı kaldır.'],
+      ['Keep your head in line with your spine.', 'Başın omurganla aynı çizgide olsun.'],
+      ['Belly tight, keep breathing.', 'Karın sıkı, nefes almaya devam et.'],
+    ],
+    dont: [
+      ['Do not roll your hips forward or back.', 'Kalçanı öne veya arkaya döndürme.'],
+      ['Do not let your hips or your head drop.', 'Kalçanı ve başını düşürme.'],
+    ],
+    src: [ACE + '100/side-plank-modified/', 'https://www.hingehealth.com/resources/articles/side-plank/'],
+  },
+  side_plank: {
+    do: [
+      ['Forearm on the floor, elbow right under your shoulder.', 'Ön kol yerde, dirsek tam omzunun altında olsun.'],
+      ['Legs straight, feet stacked; push your hips up.', 'Bacaklar düz, ayaklar üst üste; kalçanı yukarı it.'],
+      ['Look straight ahead so your neck stays long.', 'Boynun uzun kalsın diye karşıya bak.'],
+      ['Belly tight, keep breathing.', 'Karın sıkı, nefes almaya devam et.'],
+    ],
+    dont: [
+      ['Do not roll your hips forward or back.', 'Kalçanı öne veya arkaya döndürme.'],
+      ['Do not let your hips sink: go to your knees if it is too hard.', 'Kalçanı düşürme: çok zorsa dizlerinin üstüne geç.'],
+    ],
+    src: ['https://www.hingehealth.com/resources/articles/side-plank/', ACE + '100/side-plank-modified/'],
+  },
+  ab_crunch_machine: {
+    do: [
+      ['Set the seat so the pivot is level with your waist.', 'Koltuğu, makinenin dönme noktası bel hizana gelecek şekilde ayarla.'],
+      ['Breathe out and roll your ribs towards your hips.', 'Nefes ver ve kaburgalarını kalçana doğru yuvarla.'],
+      ['Pause, then go back slowly for 2 to 3 seconds.', 'Kısa bekle, sonra 2–3 saniyede yavaşça geri dön.'],
+      ['Hold the handles only lightly.', 'Tutacakları sadece hafifçe tut.'],
+    ],
+    dont: [
+      ['Do not pull with your arms.', 'Kollarınla çekme.'],
+      ['Do not just fold at the hips: your back should round.', 'Sadece kalçadan katlanma: sırtın yuvarlanmalı.'],
+      ['Do not press your chin hard into your chest.', 'Çeneni göğsüne bastırma.'],
+    ],
+    src: ['https://gravitus.com/guides/exercises/abdominal-crunch-machine/', LOG + 'machine-crunch/'],
+  },
+  reverse_crunch: {
+    do: [
+      ['Start with your knees above your hips, bent at 90°.', 'Dizlerin kalçanın üstünde, 90° bükük başla.'],
+      ['Breathe out and roll your hips up towards your ribs.', 'Nefes ver ve kalçanı kaburgalarına doğru yuvarla.'],
+      ['Roll back down slowly.', 'Yavaşça geri in.'],
+    ],
+    dont: [
+      ['Do not swing your legs: your belly lifts your hips.', 'Bacaklarını savurma: kalçanı karnın kaldırsın.'],
+      ['Do not change the bend of your knees on the way.', 'Yolda diz açını değiştirme.'],
+      ['Do not let your knees drop past your hips: that pulls on your lower back.', 'Dönüşte dizlerin kalçandan öteye inmesin: bu, belini zorlar.'],
+    ],
+    src: [ACE + '76/reverse-crunch/', 'https://stayonprotocol.com/exercises/reverse-crunch'],
+  },
+  cable_crunch: {
+    do: [
+      ['Kneel and hold the rope beside your head; your hands stay there.', 'Diz çök, ipi başının yanında tut; ellerin orada kalsın.'],
+      ['Keep your hips still and round your back: ribs towards hips.', 'Kalçan sabit kalsın, sırtını yuvarla: kaburgalar kalçaya doğru.'],
+      ['Breathe out on the way down.', 'Aşağı inerken nefes ver.'],
+      ['Come back slowly, for about 2 seconds.', 'Yaklaşık 2 saniyede yavaşça geri dön.'],
+    ],
+    dont: [
+      ['Do not sit back or fold at the hips.', 'Geriye oturma, kalçadan katlanma.'],
+      ['Do not pull the rope down with your arms.', 'İpi kollarınla aşağı çekme.'],
+      ['Do not let the cable snap you back up.', 'Kablonun seni birden geri çekmesine izin verme.'],
+    ],
+    src: [PT + 'abs-for-men/cable-cruches', LOG + 'cable-crunch/'],
+  },
+  pallof_hold: {
+    do: [
+      ['Set the cable at chest height and stand side-on to it.', 'Kabloyu göğüs hizasına ayarla ve ona yan dur.'],
+      ['Belly and glutes tight, hips and shoulders facing forward.', 'Karın ve kalça sıkı, kalça ve omuzlar öne baksın.'],
+      ['Hold your arms straight out and keep breathing.', 'Kollarını dümdüz önde tut, nefes almaya devam et.'],
+    ],
+    dont: [
+      ['Do not let the cable turn you.', 'Kablonun seni döndürmesine izin verme.'],
+      ['Do not lift your ribs or arch your lower back.', 'Kaburgalarını kaldırma, belini bükme.'],
+      ['Do not pull your shoulders up to your ears.', 'Omuzlarını kulaklarına doğru kaldırma.'],
+    ],
+    src: ['https://your-pt.com/exercises/pallof-press/', LOG + 'pallof-press/'],
+  },
+  pallof_press: {
+    do: [
+      ['Stand side-on, feet shoulder-width, handle at your chest.', 'Yan dur, ayaklar omuz genişliğinde, tutacak göğsünde olsun.'],
+      ['Tighten your belly and glutes before you press.', 'İtmeden önce karnını ve kalçanı sık.'],
+      ['Press straight out and hold 2 to 3 seconds with long arms.', 'Dümdüz öne it, kolların uzunken 2–3 saniye bekle.'],
+      ['Bring it back to your chest slowly.', 'Yavaşça göğsüne geri getir.'],
+    ],
+    dont: [
+      ['Do not turn towards the cable: not turning is the exercise.', 'Kabloya doğru dönme: egzersizin amacı dönmemek.'],
+      ['Do not pump your arms in and out fast.', 'Kollarını hızlı hızlı ileri geri götürme.'],
+      ['Do not arch your lower back or shrug.', 'Belini bükme, omuzlarını kaldırma.'],
+    ],
+    src: ['https://your-pt.com/exercises/pallof-press/', LOG + 'pallof-press/'],
+  },
 };
